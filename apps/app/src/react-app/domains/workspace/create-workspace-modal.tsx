@@ -5,7 +5,7 @@ import {
   useReducer,
   type SetStateAction,
 } from "react";
-import { ArrowLeft, FolderPlus, Loader2 } from "lucide-react";
+import { ArrowLeft, FolderPlus, GraduationCap, Loader2 } from "lucide-react";
 
 import {
   Dialog,
@@ -58,7 +58,7 @@ export function CreateWorkspaceModal(props: CreateWorkspaceModalProps) {
   const setShowProgressDetails = (value: SetStateAction<boolean>) => setLocal("showProgressDetails", value);
   const setNow = (value: SetStateAction<number>) => setLocal("now", value);
   const setProjectLabel = (value: SetStateAction<string>) => setLocal("projectLabel", value);
-  const preset = props.defaultPreset ?? "starter";
+  const preset = screen === "course" ? "course" : props.defaultPreset ?? "starter";
 
   const showClose = props.showClose ?? true;
   const submitting = props.submitting ?? false;
@@ -85,6 +85,8 @@ export function CreateWorkspaceModal(props: CreateWorkspaceModalProps) {
     switch (screen) {
       case "local":
         return t("dashboard.create_local_workspace_title");
+      case "course":
+        return t("dashboard.create_course_workspace_title");
       default:
         return props.title ?? t("dashboard.create_workspace_title");
     }
@@ -94,6 +96,8 @@ export function CreateWorkspaceModal(props: CreateWorkspaceModalProps) {
     switch (screen) {
       case "local":
         return t("dashboard.create_local_workspace_subtitle");
+      case "course":
+        return t("dashboard.create_course_workspace_subtitle");
       default:
         return props.subtitle ?? t("dashboard.create_workspace_subtitle");
     }
@@ -193,6 +197,27 @@ export function CreateWorkspaceModal(props: CreateWorkspaceModalProps) {
                   ) : undefined
                 }
               />
+              {props.showCourseOption ? (
+                <WorkspaceOptionCard
+                  title={t("dashboard.create_course_workspace_title")}
+                  description={
+                    props.localDisabled
+                      ? props.localDisabledReason?.trim() ||
+                        t("dashboard.chooser_course_desc")
+                      : t("dashboard.chooser_course_desc")
+                  }
+                  icon={GraduationCap}
+                  onClick={() => setScreen("course")}
+                  disabled={props.localDisabled}
+                  endAdornment={
+                    props.localDisabled ? (
+                      <span className={tagClass}>
+                        {t("dashboard.desktop_badge")}
+                      </span>
+                    ) : undefined
+                  }
+                />
+              ) : null}
               {props.onImportConfig ? (
                 <div className="pt-2">
                   <button
@@ -216,7 +241,7 @@ export function CreateWorkspaceModal(props: CreateWorkspaceModalProps) {
           </div>
         ) : null}
 
-        {screen === "local" ? (
+        {screen === "local" || screen === "course" ? (
           <CreateWorkspaceLocalPanel
             selectedFolder={selectedFolder}
             hasSelectedFolder={hasSelectedFolder}

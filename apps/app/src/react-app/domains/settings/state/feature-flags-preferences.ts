@@ -16,8 +16,21 @@ export function useFeatureFlagsPreferences() {
     }));
   }, [setPrefs]);
 
+  const courseWorkspacesEnabled = prefs.featureFlags?.courseWorkspaces === true;
+  const toggleCourseWorkspaces = useCallback(() => {
+    setPrefs((previous) => ({
+      ...previous,
+      featureFlags: {
+        ...previous.featureFlags,
+        courseWorkspaces: !previous.featureFlags?.courseWorkspaces,
+      },
+    }));
+  }, [setPrefs]);
+
   return {
     workspaceRunModeEnabled,
     toggleWorkspaceRunMode,
+    courseWorkspacesEnabled,
+    toggleCourseWorkspaces,
   };
 }

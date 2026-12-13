@@ -577,6 +577,39 @@ export function AdvancedWorkspaceRunModeSection() {
   );
 }
 
+export function AdvancedCourseWorkspacesSection() {
+  const { courseWorkspacesEnabled, toggleCourseWorkspaces } = useFeatureFlagsPreferences();
+  const restricted = useDesktopRestriction("allowControlSettings");
+  return (
+    <LayoutSection id="advanced-course-workspaces">
+      <LayoutSectionHeader>
+        <LayoutSectionTitle>Courses</LayoutSectionTitle>
+        <LayoutSectionDescription>Experimental OpenLearn course workspaces.</LayoutSectionDescription>
+      </LayoutSectionHeader>
+      <LayoutSectionItem>
+        <LayoutSectionItemHeader>
+          <LayoutSectionItemTitle>Show course workspaces</LayoutSectionItemTitle>
+          <LayoutSectionItemDescription>
+            Adds a Course option when you create a workspace. A course folder gets places for lectures, readings and assignments, searchable materials with page citations, and professor, TA and tutor skills. Off by default.
+          </LayoutSectionItemDescription>
+          <LayoutSectionItemHeaderActions>
+            <Switch
+              data-testid="course-workspaces-flag"
+              aria-label="Show course workspaces"
+              checked={courseWorkspacesEnabled}
+              disabled={restricted}
+              onCheckedChange={toggleCourseWorkspaces}
+            />
+          </LayoutSectionItemHeaderActions>
+        </LayoutSectionItemHeader>
+        <LayoutSectionItemFootnote>
+          Turning this off only hides the option. Course folders you already made keep working.
+        </LayoutSectionItemFootnote>
+      </LayoutSectionItem>
+    </LayoutSection>
+  );
+}
+
 export function AdvancedEngineV2PreviewSection(props: { client: OpenworkServerClient | null }) {
   const engine = useOpencodeEngineControls(props.client);
   if (!isDesktopRuntime()) return null;

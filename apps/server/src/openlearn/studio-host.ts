@@ -10,13 +10,14 @@ import { readCourseManifest } from "./course.js";
 import { activityInputSchema, appendActivity, applyLearnerChange, completeHandoff, readCourseState, recordDeviceReport, updateLearnerModel } from "./course-state.js";
 import { learnMcpToken } from "./learn-mcp-host.js";
 import { runTransform, transformRequestSchema } from "./transform.js";
+import { runVoiceTurn, voiceTurnSchema } from "./voice.js";
 
 export function studioToken(config: ServerConfig, workspaceId: string): string {
   return createHmac("sha256", learnMcpToken(config, workspaceId)).update("studio").digest("base64url");
 }
 
-export function studioUrl(config: ServerConfig, workspaceId: string, view: { book?: string; canvas?: string } = {}): string {
-  const hash = new URLSearchParams({ t: studioToken(config, workspaceId), ...(view.book ? { book: view.book } : {}), ...(view.canvas ? { canvas: view.canvas } : {}) });
+export function studioUrl(config: ServerConfig, workspaceId: string, view: { book?: string; canvas?: string; voice?: boolean } = {}): string {
+  const hash = new URLSearchParams({ t: studioToken(config, workspaceId), ...(view.book ? { book: view.book } : {}), ...(view.canvas ? { canvas: view.canvas } : {}), ...(view.voice ? { voice: "1" } : {}) });
   return `http://127.0.0.1:${config.port}/openlearn/studio/${encodeURIComponent(workspaceId)}#${hash.toString()}`;
 }
 
@@ -99,6 +100,11 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     const workspace = await course(ctx);
     const input = parse(transformRequestSchema, await body(ctx));
     return json(await guard(() => runTransform(config, workspace, input, ctx.request.signal)));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/voice", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(voiceTurnSchema, await body(ctx));
+    return json(await guard(() => runVoiceTurn(config, workspace, input, ctx.request.signal)));
   });
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/canvas/:scene", "none", async (ctx) => {
     const workspace = await course(ctx);

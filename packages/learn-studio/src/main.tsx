@@ -6,6 +6,7 @@ import "./studio.css"
 import { api, apiParsed, launch, studioStateSchema, type Handoff, type Shape, type StudioState } from "./api.js"
 import { BookView } from "./book.js"
 import { CanvasView } from "./canvas.js"
+import { VoiceView } from "./voice.js"
 import { reportContext, type ContextChoices } from "./context.js"
 
 const SHAPE_LABELS: Record<string, string> = { standard: "Standard", desk: "Desk session", voice: "Voice", glance: "Quick check", companion: "Lecture companion", "wind-down": "Wind-down" }
@@ -14,11 +15,11 @@ const REPORT_EVERY_MS = 5 * 60_000
 function Studio() {
   const [data, setData] = useState<StudioState | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<"book" | "canvas">(launch.get("canvas") ? "canvas" : "book")
+  const [tab, setTab] = useState<"book" | "canvas" | "voice">(launch.get("voice") ? "voice" : launch.get("canvas") ? "canvas" : "book")
   const [sceneId, setSceneId] = useState(launch.get("canvas") ?? "main")
   const [shape, setShape] = useState<Shape | null>(null)
   const [handoffs, setHandoffs] = useState<Handoff[]>([])
-  const [choices, setChoices] = useState<ContextChoices>({ lecture: false })
+  const [choices, setChoices] = useState<ContextChoices>({ lecture: false, moving: false })
   const [sound, setSound] = useState(true)
   const [showSaved, setShowSaved] = useState(false)
 
@@ -30,6 +31,7 @@ function Studio() {
     const send = () => reportContext(choices).then((result) => {
       if (stopped) return
       setShape(result.shape)
+      if (result.shape.shape === "voice") setTab("voice")
       setHandoffs(result.handoffs)
     }, () => undefined)
     void send()
@@ -60,6 +62,7 @@ function Studio() {
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === "book"} className={tab === "book" ? "active" : ""} onClick={() => setTab("book")}>Book</button>
           <button role="tab" aria-selected={tab === "canvas"} className={tab === "canvas" ? "active" : ""} onClick={() => setTab("canvas")}>Canvas</button>
+          <button role="tab" aria-selected={tab === "voice"} className={tab === "voice" ? "active" : ""} onClick={() => setTab("voice")}>Voice</button>
         </div>
         {tab === "canvas" && data.scenes.length > 1 ? (
           <select aria-label="Canvas" value={sceneId} onChange={(event) => setSceneId(event.target.value)}>
@@ -67,6 +70,7 @@ function Studio() {
           </select>
         ) : null}
         <div className="context">
+          <label><input type="checkbox" checked={choices.moving} onChange={(event) => setChoices({ ...choices, moving: event.target.checked })} /> On the go</label>
           <label><input type="checkbox" checked={choices.lecture} onChange={(event) => setChoices({ ...choices, lecture: event.target.checked })} /> In a lecture</label>
           <select aria-label="Time available" value={choices.freeMinutes ?? ""} onChange={(event) => setChoices({ ...choices, freeMinutes: event.target.value ? Number(event.target.value) : undefined })}>
             <option value="">Time: open</option>
@@ -88,9 +92,9 @@ function Studio() {
         </ul>
       ) : null}
       <main>
-        {tab === "book"
-          ? <BookView chapters={data.chapters} initial={launch.get("book") ?? undefined} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} />
-          : <CanvasView key={sceneId} sceneId={sceneId} chapters={data.chapters} sound={sound} penDefault={shape?.shape === "desk"} />}
+        {tab === "book" ? <BookView chapters={data.chapters} initial={launch.get("book") ?? undefined} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} /> : null}
+        {tab === "canvas" ? <CanvasView key={sceneId} sceneId={sceneId} chapters={data.chapters} sound={sound} penDefault={shape?.shape === "desk"} /> : null}
+        {tab === "voice" ? <VoiceView sound={sound} moving={choices.moving} onSaved={() => void reportContext(choices).then((result) => setHandoffs(result.handoffs), () => undefined)} /> : null}
       </main>
     </div>
   )

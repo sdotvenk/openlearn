@@ -1,13 +1,13 @@
 import { apiParsed, contextResultSchema, type Handoff, type Shape } from "./api.js"
 
-export type ContextChoices = { freeMinutes?: number; lecture: boolean }
+export type ContextChoices = { freeMinutes?: number; lecture: boolean; moving: boolean }
 
 let penSeen = false
 window.addEventListener("pointerdown", (event) => {
   if (event.pointerType === "pen") penSeen = true
 }, { capture: true, passive: true })
 
-function deviceId(): string {
+export function deviceId(): string {
   const key = "openlearn.deviceId"
   const existing = window.localStorage.getItem(key)
   if (existing) return existing
@@ -40,6 +40,7 @@ export function senseDevice(choices: ContextChoices) {
     },
     ...(choices.freeMinutes !== undefined ? { freeMinutes: choices.freeMinutes } : {}),
     ...(choices.lecture ? { alongside: "lecture" } : {}),
+    ...(choices.moving ? { motion: "moving" } : {}),
   }
 }
 

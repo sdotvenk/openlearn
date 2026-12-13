@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { assertChapterFile, citationsNear, elementRange, keepInBook, listChapters, sectionText } from "../src/openlearn/book.js";
 import { readScene, recordStudentEvent, waitForStudentEvent, writeScene } from "../src/openlearn/canvas-store.js";
 import { extractFragment } from "../src/openlearn/transform.js";
+import { spokenText, voicePrompt, voiceTurnSchema } from "../src/openlearn/voice.js";
 
 const CHAPTER = `<!doctype html><html><head><title>Limits</title></head><body>
 <section data-ol-id="intro"><h2>Intro</h2><section data-ol-id="inner"><p data-cite="lecture-1.pdf#page=2">A limit describes nearby values.</p></section><p>After inner.</p></section>
@@ -76,4 +77,12 @@ test("student answers on the canvas land on the scene and wake a waiting program
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("voice turns carry the spoken rules once and replies are cleaned for speech", () => {
+  const first = voicePrompt(voiceTurnSchema.parse({ text: "quiz me on limits", moving: true }), true);
+  assert.ok(first.includes("handoff_save") && first.includes("on the move") && first.endsWith('"""quiz me on limits"""'));
+  assert.equal(voicePrompt(voiceTurnSchema.parse({ text: "three", threadId: "t1" }), false), 'The student said: """three"""');
+  assert.equal(spokenText("## Hint\n- Try **factoring** `x^2 - 9`, see [lecture 3](notes/l3.md#page=2). $a$"), "Hint Try factoring x^2 - 9, see lecture 3. a");
+  assert.throws(() => voiceTurnSchema.parse({ text: "   " }));
 });

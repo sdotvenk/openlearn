@@ -98,8 +98,8 @@ function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: Wo
   const sceneArg = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).default("main").describe("Canvas id; each topic or session can have its own. Defaults to main.");
   mcp.registerTool("open_studio", {
     title: "Open the course studio",
-    description: "Get the link to the student's studio for this course: the living textbook (with highlight-to-explain) and the shared canvas. Give the link to the student when they want to read the book or work on the canvas.",
-    inputSchema: { book: z.string().max(130).optional().describe("A chapter file under textbook/ to open, such as 03-limits.html."), canvas: z.string().max(64).optional().describe("A canvas id to open.") },
+    description: "Get the link to the student's studio for this course: the living textbook (with highlight-to-explain), the shared canvas and the voice tutor. Give the link to the student when they want to read the book, work on the canvas or talk through the course hands-free.",
+    inputSchema: { book: z.string().max(130).optional().describe("A chapter file under textbook/ to open, such as 03-limits.html."), canvas: z.string().max(64).optional().describe("A canvas id to open."), voice: z.boolean().optional().describe("Open the voice tutor, for a phone or when the student is on the move.") },
     annotations: { readOnlyHint: true },
   }, async (args) => ({ content: [{ type: "text", text: studioUrl(config, workspace.id, args) }] }));
 

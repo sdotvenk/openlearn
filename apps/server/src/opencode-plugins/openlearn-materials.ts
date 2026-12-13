@@ -2,8 +2,8 @@ import { realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import { z } from "zod";
 import { appendAgentInstructions, createInstructionSection } from "./agent-instruction-compose.js";
-import { COURSE_MANIFEST_FILENAME, courseKindSchema, readCourseManifest, setUpCourseWorkspace, type CourseManifest } from "../openlearn/course.js";
-import { indexMaterials, loadIndex, readUnit, searchIndex } from "../openlearn/materials.js";
+import { COURSE_MANIFEST_FILENAME, INDEXED_FOLDERS, courseKindSchema, readCourseManifest, setUpCourseWorkspace, type CourseManifest } from "../openlearn/course.js";
+import { indexMaterials, loadIndex, readUnit, saveTranscript, searchIndex } from "../openlearn/materials.js";
 
 const MAX_TOOL_TEXT_CHARS = 40_000;
 
@@ -49,7 +49,8 @@ export function courseInstructions(manifest: CourseManifest): string {
   return `## OpenLearn course: ${name}
 - This workspace is a course${manifest.instructor ? ` taught by ${manifest.instructor}` : ""}. Course files: materials/ (what the student brings), textbook/ (the living e-textbook), notes/, guides/, slides/, exams/, work/ (the student's own work), and .openlearn/ (the index, the instructor profile and tutor progress).
 - Ground course answers in the materials: call materials_search before answering a question about course content, read the best passages with materials_read, and cite every claim taken from them as a Markdown link to the citation, for example [Lecture 7, slide 12](materials/lectures/L07.pptx#slide=12). Say plainly when something is not in the materials.
-- After new files appear in materials/, call materials_index before searching.
+- After new files appear in materials/, or after you write notes or textbook chapters, call materials_index so they become searchable. Search hits say whether they come from course material or the student's study notes; cite course material first.
+- Students bring messy inputs: slides, typed notes, photos of handwritten pages or whiteboards, readings. Use the lecture-notes skill to turn everything for a lecture or topic into one coherent set of notes.
 - ${mode}
 - Three roles, as skills: professor (teaches the course material and builds the e-textbook, in the real instructor's style), ta (any course-related work, especially homework and projects, with explanations and hints), tutor (focused, repetition-driven drilling of specific skills, built on socratic-tutor). All three read .openlearn/instructor-profile.md; the instructor-profile skill keeps it current from lectures, homework and exams.`;
 }
@@ -63,7 +64,7 @@ const setupArgsSchema = z.object({
 });
 
 const indexArgsSchema = z.object({
-  folder: z.string().optional().describe("Workspace-relative folder to index. Defaults to materials."),
+  folder: z.string().optional().describe("One workspace-relative folder to index. Defaults to materials/, notes/ and textbook/."),
 });
 
 const searchArgsSchema = z.object({
@@ -71,6 +72,13 @@ const searchArgsSchema = z.object({
   limit: z.number().int().min(1).max(25).optional().describe("Maximum passages to return, 1-25. Defaults to 8."),
   pathPrefix: z.string().optional().describe("Only search files under this workspace-relative prefix, for example materials/lectures/."),
 });
+
+const transcribeArgsSchema = z.object({
+  path: z.string().min(1).describe("Workspace-relative path of the photo under materials/, as listed in materials_index's needsTranscription."),
+  text: z.string().min(1).describe("Everything in the photo as Markdown: all writing in reading order, equations in LaTeX, tables as Markdown tables, and a short description of each diagram or drawing. Use ## headings for separate parts of the page. Mark words you cannot read as [illegible]."),
+});
+
+const PHOTO_STEPS = "For each photo in needsTranscription: open it with the read tool to see it, transcribe it faithfully (do not correct or add content), then call materials_transcribe with its path and the Markdown, then call materials_index again. If your model cannot see images, tell the student which photos could not be read.";
 
 const readArgsSchema = z.object({
   path: z.string().min(1).describe("Workspace-relative path of an indexed material, as returned by materials_search."),
@@ -102,14 +110,33 @@ export const OpenLearnMaterials = async (factoryInput?: unknown) => {
         },
       },
       materials_index: {
-        description: "Index the course materials (PDF, PowerPoint .pptx, Word .docx, Markdown and text under materials/) so they can be searched and cited. Only new or changed files are re-read. Call after the student adds or changes materials.",
+        description: "Index the course materials (PDF, PowerPoint .pptx, Word .docx, Markdown, text, and photos such as handwritten notes or whiteboards under materials/) so they can be searched and cited. Only new or changed files are re-read. Photos are listed in needsTranscription until you transcribe them with materials_transcribe. Call after the student adds or changes materials.",
         args: indexArgsSchema.shape,
         async execute(rawArgs: unknown, context?: unknown) {
           const args = indexArgsSchema.parse(rawArgs);
           const root = await workspaceRoot(factoryContext, context);
-          const folder = workspaceRelative(root, args.folder ?? "materials");
-          const { summary } = await indexMaterials(root, folder);
-          return bounded(JSON.stringify({ ok: summary.failed.length === 0, folder, ...summary }, null, 2));
+          const folders = args.folder ? [workspaceRelative(root, args.folder)] : INDEXED_FOLDERS;
+          const results = [];
+          for (const folder of folders) {
+            const { summary } = await indexMaterials(root, folder);
+            results.push({ folder, ...summary });
+          }
+          const needsTranscription = results.flatMap((result) => result.needsTranscription);
+          return bounded(JSON.stringify({
+            ok: results.every((result) => result.failed.length === 0),
+            folders: results,
+            ...(needsTranscription.length ? { needsTranscription, next: PHOTO_STEPS } : {}),
+          }, null, 2));
+        },
+      },
+      materials_transcribe: {
+        description: "Save your transcription of a photo in the course materials (handwritten notes, a whiteboard, a textbook page) so it becomes searchable and citable. Look at the photo with the read tool first. Saved under .openlearn/transcripts/; the photo itself is never changed.",
+        args: transcribeArgsSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const args = transcribeArgsSchema.parse(rawArgs);
+          const root = await workspaceRoot(factoryContext, context);
+          const saved = await saveTranscript(root, workspaceRelative(root, args.path), args.text);
+          return JSON.stringify({ ok: true, ...saved, next: "Call materials_index to add it to the index." }, null, 2);
         },
       },
       materials_search: {

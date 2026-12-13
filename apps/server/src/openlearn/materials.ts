@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
-import { extname, join, relative, sep } from "node:path";
+import { dirname, extname, join, relative, sep } from "node:path";
 import { extractOfficeText } from "@openwork/workbook";
 import { looksLikePdf, withPdfDocument } from "../pdf-attachments/pdfium.js";
 import { MATERIALS_DIR, OPENLEARN_DIR } from "./course.js";
@@ -8,6 +8,9 @@ import { MATERIALS_DIR, OPENLEARN_DIR } from "./course.js";
 export const INDEX_FILENAME = "index.json";
 export const INDEX_VERSION = 1;
 export const MATERIAL_EXTENSIONS = new Set([".pdf", ".pptx", ".docx", ".md", ".markdown", ".txt"]);
+export const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
+export const CONVERT_FIRST_EXTENSIONS = new Map([[".heic", "convert the photo to JPEG first"], [".heif", "convert the photo to JPEG first"], [".one", "export the OneNote section to PDF or Word first"]]);
+export const TRANSCRIPTS_DIR = "transcripts";
 export const MAX_MATERIAL_BYTES = 64 * 1024 * 1024;
 export const MAX_MATERIAL_FILES = 2_000;
 export const CHUNK_TARGET_CHARS = 1_600;
@@ -34,6 +37,8 @@ export type IndexedFile = {
   truncated: boolean;
   chunks: MaterialChunk[];
   error?: string;
+  transcriptSha256?: string;
+  needsTranscription?: boolean;
 };
 
 export type MaterialsIndex = {
@@ -48,12 +53,14 @@ export type IndexSummary = {
   removed: string[];
   failed: { path: string; error: string }[];
   skipped: { path: string; reason: string }[];
+  needsTranscription: string[];
   files: number;
   chunks: number;
 };
 
 export type SearchHit = {
   citation: string;
+  source: "course material" | "study notes";
   path: string;
   locator: string;
   label: string;
@@ -255,8 +262,9 @@ async function listMaterialFiles(workspaceRoot: string, folder: string, skipped:
       } else if (entry.isDirectory()) {
         pending.push(absolute);
       } else if (entry.isFile()) {
-        if (MATERIAL_EXTENSIONS.has(extname(entry.name).toLowerCase())) found.push(path);
-        else skipped.push({ path, reason: "unsupported type" });
+        const extension = extname(entry.name).toLowerCase();
+        if (MATERIAL_EXTENSIONS.has(extension) || IMAGE_EXTENSIONS.has(extension)) found.push(path);
+        else skipped.push({ path, reason: CONVERT_FIRST_EXTENSIONS.get(extension) ?? "unsupported type" });
       }
     }
   }
@@ -268,9 +276,52 @@ async function listMaterialFiles(workspaceRoot: string, folder: string, skipped:
   return found;
 }
 
+export function isImagePath(path: string): boolean {
+  return IMAGE_EXTENSIONS.has(extname(path).toLowerCase());
+}
+
+export function transcriptPath(workspaceRoot: string, path: string): string {
+  return join(workspaceRoot, OPENLEARN_DIR, TRANSCRIPTS_DIR, ...`${path}.md`.split("/"));
+}
+
+function splitTranscript(text: string): { source: string | null; body: string } {
+  const match = /^---\n([\s\S]*?)\n---\n?/.exec(text.replace(/\r\n?/g, "\n"));
+  if (!match) return { source: null, body: text };
+  const source = /^source_sha256:\s*([0-9a-f]{64})\s*$/m.exec(match[1]);
+  return { source: source ? source[1] : null, body: text.replace(/\r\n?/g, "\n").slice(match[0].length) };
+}
+
+async function indexImage(workspaceRoot: string, path: string, bytes: Uint8Array, size: number, mtimeMs: number): Promise<IndexedFile> {
+  const digest = sha256(bytes);
+  const base = { sha256: digest, size, mtimeMs, truncated: false };
+  let transcript: string;
+  try {
+    transcript = await readFile(transcriptPath(workspaceRoot, path), "utf8");
+  } catch {
+    return { ...base, units: 0, chunks: [], needsTranscription: true };
+  }
+  const { source, body } = splitTranscript(transcript);
+  if (source !== digest || !body.trim()) return { ...base, units: 0, chunks: [], needsTranscription: true };
+  const units = markdownUnits(body);
+  return { ...base, units: units.length, chunks: chunkUnits(path, units), transcriptSha256: sha256(new TextEncoder().encode(transcript)) };
+}
+
+export async function saveTranscript(workspaceRoot: string, path: string, text: string): Promise<{ path: string; transcript: string }> {
+  if (!isImagePath(path)) throw new Error(`${JSON.stringify(path)} is not a photo or image (${[...IMAGE_EXTENSIONS].join(", ")}).`);
+  if (!text.trim()) throw new Error("The transcript is empty.");
+  const absolute = join(workspaceRoot, ...path.split("/"));
+  const info = await lstat(absolute);
+  if (!info.isFile()) throw new Error(`${JSON.stringify(path)} is not a regular file.`);
+  const digest = sha256(await readFile(absolute));
+  const target = transcriptPath(workspaceRoot, path);
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, `---\nsource: ${path}\nsource_sha256: ${digest}\n---\n${text.trim()}\n`, "utf8");
+  return { path, transcript: toPosix(relative(workspaceRoot, target)) };
+}
+
 export async function indexMaterials(workspaceRoot: string, folder = MATERIALS_DIR): Promise<{ index: MaterialsIndex; summary: IndexSummary }> {
   const previous = await loadIndex(workspaceRoot);
-  const summary: IndexSummary = { indexed: [], unchanged: 0, removed: [], failed: [], skipped: [], files: 0, chunks: 0 };
+  const summary: IndexSummary = { indexed: [], unchanged: 0, removed: [], failed: [], skipped: [], needsTranscription: [], files: 0, chunks: 0 };
   const paths = await listMaterialFiles(workspaceRoot, folder, summary.skipped);
   const files: Record<string, IndexedFile> = {};
   for (const [path, file] of Object.entries(previous.files)) {
@@ -284,6 +335,15 @@ export async function indexMaterials(workspaceRoot: string, folder = MATERIALS_D
       continue;
     }
     const known = previous.files[path];
+    if (isImagePath(path)) {
+      const bytes = await readFile(absolute);
+      const entry = await indexImage(workspaceRoot, path, bytes, info.size, info.mtimeMs);
+      files[path] = entry;
+      if (entry.needsTranscription) summary.needsTranscription.push(path);
+      else if (known && known.sha256 === entry.sha256 && known.transcriptSha256 === entry.transcriptSha256) summary.unchanged++;
+      else summary.indexed.push(path);
+      continue;
+    }
     if (known && known.size === info.size && known.mtimeMs === info.mtimeMs) {
       files[path] = known;
       summary.unchanged++;
@@ -368,7 +428,7 @@ export function searchIndex(index: MaterialsIndex, query: string, options: { lim
     const citation = citationFor(chunk.path, chunk.locator);
     if (seen.has(citation)) continue;
     seen.add(citation);
-    hits.push({ citation, path: chunk.path, locator: chunk.locator, label: chunk.label, score: Math.round(score * 1000) / 1000, snippet: snippetFor(chunk.text, termSet) });
+    hits.push({ citation, source: chunk.path.startsWith(`${MATERIALS_DIR}/`) ? "course material" : "study notes", path: chunk.path, locator: chunk.locator, label: chunk.label, score: Math.round(score * 1000) / 1000, snippet: snippetFor(chunk.text, termSet) });
     if (hits.length >= (options.limit ?? 8)) break;
   }
   return hits;

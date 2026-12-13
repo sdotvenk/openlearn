@@ -236,17 +236,32 @@ Use the socratic-tutor skill for the teaching loop, with these course rules.
 
 const LECTURE_NOTES_SKILL = `---
 name: "lecture-notes"
-description: "Write study notes for one or more lectures from the course materials, with every point cited to its slide or page. Use when the student asks for notes, a summary or a recap of a lecture, reading or chapter."
+description: "Turn everything the student has for a lecture or topic (slides, typed notes, photos of handwritten notes or whiteboards, readings) into one coherent, cited set of notes that becomes searchable. Use when the student asks for notes, a summary or a recap of a lecture or topic, or asks to clean up or combine their notes."
 ---
 
 # Lecture notes
 
-1. Call materials_index if anything in materials/ changed, then find the lecture with materials_search and read all of it with materials_read.
-2. Write notes/<lecture-slug>.md: an H1 with the lecture title; "Big ideas" in three to six sentences; one H2 per topic in lecture order with definitions, key results, formulas in LaTeX and a worked example where the lecture has one; and "Check yourself" with three to five questions without answers.
-3. Use the instructor's notation from .openlearn/instructor-profile.md, and mark points the profile says this instructor tests.
-4. Cite every definition, formula and claim with a Markdown link to its citation, relative to the notes file, for example [slide 12](../materials/lectures/L07.pptx#slide=12).
-5. Add nothing that is not in the materials. Put unclear or doubtful points in a "Questions to ask" list at the end.
-6. Reply with a two-line summary and a link to the notes file.
+The student's inputs are uneven: some lectures have careful typed notes, some only slides, some a handful of phone photos. Your job is one coherent set of notes per lecture or topic, built only from what they gave you.
+
+1. Gather the inputs.
+   - Call materials_index. If it lists photos in needsTranscription, transcribe each (look at it with the read tool, then materials_transcribe) and index again.
+   - Find everything for the lecture: files in its folder (for example materials/lectures/07-hashing/), files whose names or dates match, and materials_search on the lecture's topics. Include materials/my-notes/ and the student's photos, not just the slides.
+   - Read each input in full with materials_read.
+2. Reconcile them into one account.
+   - Follow the lecture's order, using the slides or the fullest notes as the spine.
+   - Merge overlapping points once, keeping the student's own phrasing and examples where they are clear.
+   - Where inputs disagree (a copied formula, a different definition), use the slides or textbook, and note the student's version in "Check this".
+   - Where the student's notes stop or a photo is illegible, fill the gap from the slides or readings if they cover it, and mark that part "from slides" so the student knows. If nothing covers it, list it under "Gaps".
+3. Write notes/<lecture-slug>.md, or update it if it exists without discarding the student's own edits:
+   - an H1 with the lecture number, title and date if known
+   - "Big ideas": three to six sentences on what the lecture is about and why it matters
+   - one H2 per topic with definitions, key results, formulas in LaTeX and a worked example where the inputs have one
+   - "Check yourself": three to five questions, without answers, that test understanding
+   - "Check this" and "Gaps", when there are any
+4. Use the instructor's notation from .openlearn/instructor-profile.md when it exists, and mark points the profile says this instructor tests.
+5. Cite every definition, formula and claim with a Markdown link to its citation, relative to the notes file, for example [slide 12](../materials/lectures/L07.pptx#slide=12) or [your photo](../materials/lectures/07-hashing/IMG_2231.jpg#section=1).
+6. Add nothing that is not in the inputs or the course materials.
+7. Call materials_index so the new notes become searchable, then reply with a two-line summary, a link to the notes, and any photos you could not read.
 `;
 
 const STUDY_GUIDE_SKILL = `---

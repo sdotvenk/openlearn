@@ -73,12 +73,12 @@ test("materials from PDF, slides and Markdown are indexed, searched and cited by
       { title: "Dynamic arrays", bullets: ["Amortized analysis of resizing", "Doubling gives constant amortized append"] },
     ]));
     await writeFile(join(root, "materials", "readings", "notes.md"), "# Graphs\nBreadth-first search visits by layers.\n\n## Shortest paths\nDijkstra needs nonnegative weights.\n");
-    await writeFile(join(root, "materials", "readings", "photo.png"), "not material");
+    await writeFile(join(root, "materials", "readings", "song.mp3"), "not material");
 
     const first = await indexMaterials(root);
     assert.deepEqual(first.summary.indexed.sort(), ["materials/lectures/L01.pdf", "materials/lectures/L02.pptx", "materials/readings/notes.md"]);
     assert.deepEqual(first.summary.failed, []);
-    assert.ok(first.summary.skipped.some((entry) => entry.path === "materials/readings/photo.png"));
+    assert.ok(first.summary.skipped.some((entry) => entry.path === "materials/readings/song.mp3"));
 
     const index = await loadIndex(root);
     assert.equal(searchIndex(index, "amortized resizing").at(0)?.citation, "materials/lectures/L02.pptx#slide=2");
@@ -153,4 +153,43 @@ test("the plugin adds course instructions only in a course and its tools reject 
 test("assistant mode instructions allow graded work", () => {
   const manifest = courseManifestSchema.parse({ version: 1, title: "Essay Writing", learningMode: "assistant" });
   assert.match(courseInstructions(manifest), /you may do graded work/);
+});
+
+test("photos wait for a transcript, are cited by their own path, and need a new transcript when the photo changes", async () => {
+  const root = await workspace();
+  try {
+    await setUpCourseWorkspace(root, { title: "Calculus" });
+    const photo = join(root, "materials", "lectures", "board.jpg");
+    await writeFile(photo, "jpeg bytes one");
+    await writeFile(join(root, "materials", "lectures", "phone.heic"), "heic bytes");
+    const plugin = await OpenLearnMaterials({ directory: root });
+
+    const first = JSON.parse(await plugin.tool.materials_index.execute({}, { directory: root }));
+    assert.deepEqual(first.needsTranscription, ["materials/lectures/board.jpg"]);
+    assert.deepEqual(first.folders.map((result: { folder: string }) => result.folder), ["materials", "notes", "textbook"]);
+    assert.match(first.next, /materials_transcribe/);
+    assert.match(first.folders.at(0).skipped.find((entry: { path: string }) => entry.path.endsWith("phone.heic")).reason, /JPEG/);
+
+    const saved = JSON.parse(await plugin.tool.materials_transcribe.execute({ path: "materials/lectures/board.jpg", text: "## Chain rule\nThe derivative of f(g(x)) is f'(g(x)) g'(x)." }, { directory: root }));
+    assert.equal(saved.transcript, ".openlearn/transcripts/materials/lectures/board.jpg.md");
+    const second = await indexMaterials(root);
+    assert.deepEqual(second.summary.indexed, ["materials/lectures/board.jpg"]);
+    assert.equal(searchIndex(await loadIndex(root), "chain rule derivative").at(0)?.citation, "materials/lectures/board.jpg#section=1");
+    assert.equal((await indexMaterials(root)).summary.unchanged, 1);
+    await writeFile(join(root, "notes", "07-calculus.md"), "# Lecture 7\n## Chain rule\nWorked chain rule example from the board.\n");
+    await plugin.tool.materials_index.execute({}, { directory: root });
+    const hits = searchIndex(await loadIndex(root), "chain rule");
+    assert.deepEqual(new Set(hits.map((hit) => hit.source)), new Set(["course material", "study notes"]));
+    await rm(join(root, "notes", "07-calculus.md"));
+    await indexMaterials(root, "notes");
+
+    await writeFile(photo, "jpeg bytes two");
+    const third = await indexMaterials(root);
+    assert.deepEqual(third.summary.needsTranscription, ["materials/lectures/board.jpg"]);
+    assert.equal(searchIndex(await loadIndex(root), "chain rule").length, 0);
+
+    await assert.rejects(plugin.tool.materials_transcribe.execute({ path: "materials/lectures/phone.heic", text: "x" }, { directory: root }), /not a photo/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

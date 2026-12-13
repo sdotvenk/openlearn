@@ -7,12 +7,14 @@ export const COURSE_PRESET = "course";
 export const COURSE_MANIFEST_FILENAME = "course.json";
 export const MATERIALS_DIR = "materials";
 export const OPENLEARN_DIR = ".openlearn";
+export const INDEXED_FOLDERS = ["materials", "notes", "textbook"];
 
 export const COURSE_FOLDERS = [
   "materials/lectures",
   "materials/readings",
   "materials/textbook",
   "materials/assignments",
+  "materials/my-notes",
   "materials/exams",
   "textbook",
   "notes",

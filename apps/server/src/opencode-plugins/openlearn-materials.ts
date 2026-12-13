@@ -4,6 +4,18 @@ import { z } from "zod";
 import { appendAgentInstructions, createInstructionSection } from "./agent-instruction-compose.js";
 import { COURSE_MANIFEST_FILENAME, INDEXED_FOLDERS, courseKindSchema, readCourseManifest, setUpCourseWorkspace, type CourseManifest } from "../openlearn/course.js";
 import { indexMaterials, loadIndex, readUnit, saveTranscript, searchIndex } from "../openlearn/materials.js";
+import {
+  activityInputSchema,
+  appendActivity,
+  applyLearnerChange,
+  completeHandoff,
+  courseStateSummary,
+  handoffInputSchema,
+  learnerChangeSchema,
+  readCourseState,
+  saveHandoff,
+  updateLearnerModel,
+} from "../openlearn/course-state.js";
 
 const MAX_TOOL_TEXT_CHARS = 40_000;
 
@@ -53,6 +65,7 @@ export function courseInstructions(manifest: CourseManifest): string {
 - Students bring messy inputs: slides, typed notes, photos of handwritten pages or whiteboards, readings. Use the lecture-notes skill to turn everything for a lecture or topic into one coherent set of notes.
 - ${mode}
 - Show, don't only tell: when a graph, diagram or worked step-through would make an explanation clearer, call the openlearn view tools (show_graph with sliders for parameters, show_diagram, show_steps), and keep the written explanation short beside it. After tutor progress changes, call show_progress with the skill map. For practice and retrieval checks, call show_quiz; when the student sends quiz results, update their tutor progress from them. If those tools are missing, describe the picture in words.
+- One course state, many surfaces: the student may reach this course from the desktop, the web, a phone or by voice. At the start of a session, and before choosing how to teach, call course_state: it gives the current shape (standard, desk, voice, glance, companion or wind-down), deadlines, concepts below target, recurring mistakes, preferences and anything saved for later. Fit the shape: voice means speak and describe pictures, then save them with handoff_save for a screen; glance means one quick question; companion means stay quiet and brief beside a live lecture; wind-down means short pieces, worked examples and a suggestion to stop. Offer saved items when they fit. Change shape only between activities, never mid-thought, and say so in a few words. When the student asks to learn differently ("just talk me through it", "show me instead"), do it now and record it with learner_update. After each lesson, quiz, tutoring run or notes session, call activity_record with what happened and how it went.
 - Three roles, as skills: professor (teaches the course material and builds the e-textbook, in the real instructor's style), ta (any course-related work, especially homework and projects, with explanations and hints), tutor (focused, repetition-driven drilling of specific skills, built on socratic-tutor). All three read .openlearn/instructor-profile.md; the instructor-profile skill keeps it current from lectures, homework and exams.`;
 }
 
@@ -85,6 +98,9 @@ const readArgsSchema = z.object({
   path: z.string().min(1).describe("Workspace-relative path of an indexed material, as returned by materials_search."),
   locator: z.string().optional().describe("One unit to read: page=N for PDFs, slide=N for slides, section=N for documents and Markdown, part=N for text. Omit to read the whole file."),
 });
+
+const stateArgsSchema = z.object({});
+const handoffDoneArgsSchema = z.object({ id: z.string().min(1).describe("The saved item's id from course_state.") });
 
 export const OpenLearnMaterials = async (factoryInput?: unknown) => {
   const factoryContext = normalizeOpenCodeContext(factoryInput);
@@ -157,6 +173,51 @@ export const OpenLearnMaterials = async (factoryInput?: unknown) => {
             hits,
             ...(hits.length === 0 ? { note: "Nothing matched. Try other key terms, or say the topic is not in the course materials." } : {}),
           }, null, 2));
+        },
+      },
+      course_state: {
+        description: "Read the shared course state: the shape the interface should take right now (from the student's device and context), deadlines, concepts below target, recurring mistakes, learning preferences, items saved for later, and recent activity across every device.",
+        args: stateArgsSchema.shape,
+        async execute(_rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          return bounded(courseStateSummary(await readCourseState(root)));
+        },
+      },
+      activity_record: {
+        description: "Record what just happened in this course (a lesson, tutoring run, quiz, exam, reading, board work, notes or review) so every device and later session can pick up from it. Include concepts, files produced and the outcome.",
+        args: activityInputSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          const event = await appendActivity(root, activityInputSchema.parse(rawArgs));
+          return JSON.stringify({ ok: true, id: event.id, at: event.at }, null, 2);
+        },
+      },
+      learner_update: {
+        description: "Update the student's learner model (.openlearn/learner.json, which they can read and correct): a learning preference they asked for, a mistake they made (repeats are counted), a deadline or exam date, their preferred pace, or whether they kept or dismissed something you made.",
+        args: learnerChangeSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          const change = learnerChangeSchema.parse(rawArgs);
+          const model = await updateLearnerModel(root, (current, now) => applyLearnerChange(current, change, now));
+          return JSON.stringify({ ok: true, learner: model }, null, 2);
+        },
+      },
+      handoff_save: {
+        description: "Save something for a better device later, such as a graph you could only describe by voice, or a board problem that needs a pen. It is offered the next time the student is on a device that fits.",
+        args: handoffInputSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          const handoff = await saveHandoff(root, handoffInputSchema.parse(rawArgs));
+          return JSON.stringify({ ok: true, handoff }, null, 2);
+        },
+      },
+      handoff_done: {
+        description: "Mark an item saved for later as done, after showing it to the student.",
+        args: handoffDoneArgsSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          const done = await completeHandoff(root, handoffDoneArgsSchema.parse(rawArgs).id);
+          return JSON.stringify(done ? { ok: true, handoff: done } : { ok: false, note: "No saved item has that id." }, null, 2);
         },
       },
       materials_read: {

@@ -141,6 +141,7 @@ import { createNativeClaudeImportEngine, registerClaudeImportRoutes } from "./ro
 import { registerOpencodeConnectionsImportRoutes } from "./routes/opencode-connections-import.js";
 import { registerUiControlRoutes } from "./routes/ui-control.js";
 import { registerWorkspaceRoutes } from "./routes/workspaces.js";
+import { registerOpenLearnRoutes } from "./routes/openlearn.js";
 import { registerCloudMcpRoutes } from "./routes/cloud-mcp.js";
 import { UiControlMailbox } from "./ui-control.js";
 import { captureServerException, isExpectedRequestCancellation } from "./telemetry.js";
@@ -2889,6 +2890,16 @@ function createRoutes(
   });
 
   registerWorkspaceDefaultModelRoutes({
+    routes,
+    config,
+    jsonResponse,
+    readJsonBody,
+    ensureWritable,
+    requireClientScope,
+    resolveWorkspaceWithoutBootstrap,
+  });
+
+  registerOpenLearnRoutes({
     routes,
     config,
     jsonResponse,

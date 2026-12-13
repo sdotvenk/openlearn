@@ -8,6 +8,7 @@ import { assertChapterFile, keepInBook, listChapters, readChapter } from "./book
 import { listScenes, readScene, recordStudentEvent, assertSceneId } from "./canvas-store.js";
 import { readCourseManifest } from "./course.js";
 import { recordActivity } from "./preferences.js";
+import { assertMediaId, listMedia, readMedia } from "./media-store.js";
 import { assertDeckId, dueCards, gradeSchema, listDecks, readDeck, reviewCard } from "./flashcards.js";
 import { activityInputSchema, applyLearnerChange, completeHandoff, readCourseState, readLearnerModel, recordDeviceReport, updateLearnerModel } from "./course-state.js";
 import { learnMcpToken } from "./learn-mcp-host.js";
@@ -18,8 +19,8 @@ export function studioToken(config: ServerConfig, workspaceId: string): string {
   return createHmac("sha256", learnMcpToken(config, workspaceId)).update("studio").digest("base64url");
 }
 
-export function studioUrl(config: ServerConfig, workspaceId: string, view: { book?: string; canvas?: string; voice?: boolean } = {}): string {
-  const hash = new URLSearchParams({ t: studioToken(config, workspaceId), ...(view.book ? { book: view.book } : {}), ...(view.canvas ? { canvas: view.canvas } : {}), ...(view.voice ? { voice: "1" } : {}) });
+export function studioUrl(config: ServerConfig, workspaceId: string, view: { book?: string; canvas?: string; voice?: boolean; media?: string } = {}): string {
+  const hash = new URLSearchParams({ t: studioToken(config, workspaceId), ...(view.book ? { book: view.book } : {}), ...(view.canvas ? { canvas: view.canvas } : {}), ...(view.voice ? { voice: "1" } : {}), ...(view.media ? { media: view.media } : {}) });
   return `http://127.0.0.1:${config.port}/openlearn/studio/${encodeURIComponent(workspaceId)}#${hash.toString()}`;
 }
 
@@ -113,6 +114,16 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     await updateLearnerModel(workspace.path, (model, now) => applyLearnerChange(model, { outcome: "dismissed" }, now));
     await recordActivity(workspace.path, { surface: "web", kind: "reading", summary: `Dismissed a ${input.action}`, format: input.action, outcome: { kept: false }, ...(input.localHour === undefined ? {} : { localHour: input.localHour }) });
     return json(await readLearnerModel(workspace.path));
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/media", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json({ media: await listMedia(workspace.path) });
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/media/:id", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const media = await guard(() => readMedia(workspace.path, assertMediaId(ctx.params.id ?? "")));
+    if (!media) throw new ApiError(404, "no_media", "That lesson does not exist.");
+    return json(media);
   });
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/study", "none", async (ctx) => {
     const workspace = await course(ctx);

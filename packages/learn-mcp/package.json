@@ -31,6 +31,10 @@
     "./canvas": {
       "types": "./src/canvas.ts",
       "default": "./src/canvas.ts"
+    },
+    "./media": {
+      "types": "./src/media.ts",
+      "default": "./src/media.ts"
     }
   },
   "files": [

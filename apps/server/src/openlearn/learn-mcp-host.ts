@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { createLearnMcpServer, describeScene, readTutorProgressFile } from "@openwork/learn-mcp";
+import { MEDIA_FRAME, createLearnMcpServer, describeScene, mediaInputSchema, readTutorProgressFile } from "@openwork/learn-mcp";
 import { runCanvasProgram } from "@openwork/learn-mcp/canvas-runner";
 import { z } from "zod";
 import { learnViewHtml } from "@openwork/learn-mcp/view-html";
@@ -10,6 +10,7 @@ import type { ServerConfig, WorkspaceInfo } from "../types.js";
 import { readCourseManifest } from "./course.js";
 import { assertSceneId, readScene, waitForStudentEvent, writeScene } from "./canvas-store.js";
 import { studioUrl } from "./studio-host.js";
+import { saveMedia } from "./media-store.js";
 
 export const OPENLEARN_MCP_NAME = "openlearn";
 
@@ -99,7 +100,7 @@ function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: Wo
   mcp.registerTool("open_studio", {
     title: "Open the course studio",
     description: "Get the link to the student's studio for this course: the living textbook (with highlight-to-explain), the shared canvas and the voice tutor. Give the link to the student when they want to read the book, work on the canvas or talk through the course hands-free.",
-    inputSchema: { book: z.string().max(130).optional().describe("A chapter file under textbook/ to open, such as 03-limits.html."), canvas: z.string().max(64).optional().describe("A canvas id to open."), voice: z.boolean().optional().describe("Open the voice tutor, for a phone or when the student is on the move.") },
+    inputSchema: { book: z.string().max(130).optional().describe("A chapter file under textbook/ to open, such as 03-limits.html."), canvas: z.string().max(64).optional().describe("A canvas id to open."), voice: z.boolean().optional().describe("Open the voice tutor, for a phone or when the student is on the move."), media: z.string().max(64).optional().describe("A saved lesson id to open in the Media tab.") },
     annotations: { readOnlyHint: true },
   }, async (args) => ({ content: [{ type: "text", text: studioUrl(config, workspace.id, args) }] }));
 
@@ -109,6 +110,16 @@ function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: Wo
     inputSchema: { scene: sceneArg },
     annotations: { readOnlyHint: true },
   }, async (args) => ({ content: [{ type: "text", text: JSON.stringify(describeScene(await readScene(workspace.path, assertSceneId(args.scene)))) }] }));
+
+  mcp.registerTool("media_save", {
+    title: "Save a narrated lesson",
+    description: `Save an explainer, a slide deck with a talk track, or a two-voice audio overview, which the student plays in the studio's Media tab with spoken narration and captions, and can pause to ask questions. Each scene places canvas objects (text, math, shape, arrow, view with a graph, diagram or steps spec, excerpt) on a ${MEDIA_FRAME.width}x${MEDIA_FRAME.height} frame, and its lines are spoken in order; a line's show list makes objects appear as it starts and its highlight list points at them. Keep one idea per scene and lines short, say math in words in the narration, and cite the materials each scene draws on. Returns the studio link.`,
+    inputSchema: { media: mediaInputSchema },
+  }, async (args) => {
+    const result = await saveMedia(workspace.path, args.media);
+    if (!result.ok) return { isError: true, content: [{ type: "text", text: `Fix these and save again:\n${result.problems.join("\n")}` }] };
+    return { content: [{ type: "text", text: JSON.stringify({ id: result.media.id, scenes: result.media.scenes.length, studio: studioUrl(config, workspace.id, { media: result.media.id }) }, null, 2) }] };
+  });
 
   mcp.registerTool("canvas_run", {
     title: "Run a canvas program",

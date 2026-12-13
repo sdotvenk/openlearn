@@ -371,6 +371,27 @@ description: "Build the course's problem-solving toolkit: the kinds of problems 
 5. Index it with materials_index for textbook/, call open_studio with it, and keep it up to date as new problem types appear.
 `;
 
+const MEDIA_STUDIO_SKILL = `---
+name: "media-studio"
+description: "Make narrated lessons from the course materials: short animated explainers, slide decks with a talk track, and two-voice audio overviews the student can pause and question. Use when the student asks for a video, explainer, walkthrough, slides, a presentation, a podcast or an audio overview."
+---
+
+# Media studio
+
+Lessons are saved with media_save and play in the studio's Media tab: narration is spoken with captions, objects appear and light up as each line is said, the student can pause and ask about any part, and slides print or save as PDF.
+
+1. Pin down the scope and length from the student's words (default: an explainer of about five minutes, roughly 750 words of narration). Gather the content with materials_search and materials_read, follow .openlearn/instructor-profile.md for notation, and use course_state to pitch the level and hit concepts below target.
+2. Plan the arc: hook, then one idea per scene, a worked example, a common mistake, and a recap. Six to twelve scenes for an explainer.
+3. Build each scene on the 1600x900 frame with canvas objects: a text title near the top, math blocks, shapes and arrows for structure, a view object with a graph, diagram or steps spec for anything that moves or has parts, and excerpts quoting the materials. Leave margins; nothing may sit outside the frame.
+4. Write the lines as plain, warm speech in short sentences. Say math in words ("x squared minus nine"). Use show on a line to bring in the object it talks about and highlight to point at one already there, so the picture builds with the voice.
+5. Kinds:
+   - explainer: speaker A only, visuals on every scene.
+   - slides: the student's or instructor's deck; each scene is a slide with headings and short bullets as text objects, and the lines are the talk track.
+   - audio: a conversation between A (set voices.A, for example "Sam", the curious student) and B (voices.B, for example "Dr. Lee", who knows the material). No objects are needed; each scene title becomes a title card. Keep it lively, with B correcting A's misconceptions.
+6. Put the citations each scene relies on in its cite list.
+7. Call media_save. If it returns problems, fix them and save again. Give the student the studio link it returns, and offer a quiz or flashcards on the same material.
+`;
+
 export const COURSE_SKILLS: CourseSkill[] = [
   { name: "socratic-tutor", files: { "SKILL.md": SOCRATIC_TUTOR_SKILL, "LICENSE.md": SOCRATIC_TUTOR_LICENSE } },
   { name: "instructor-profile", files: { "SKILL.md": INSTRUCTOR_PROFILE_SKILL } },
@@ -384,4 +405,5 @@ export const COURSE_SKILLS: CourseSkill[] = [
   { name: "flashcards", files: { "SKILL.md": FLASHCARDS_SKILL } },
   { name: "formula-sheet", files: { "SKILL.md": FORMULA_SHEET_SKILL } },
   { name: "problem-toolkit", files: { "SKILL.md": PROBLEM_TOOLKIT_SKILL } },
+  { name: "media-studio", files: { "SKILL.md": MEDIA_STUDIO_SKILL } },
 ];

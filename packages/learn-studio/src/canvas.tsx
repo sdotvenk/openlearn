@@ -14,7 +14,7 @@ function speak(text: string, enabled: boolean) {
   window.speechSynthesis.speak(new SpeechSynthesisUtterance(text))
 }
 
-function MathBlock({ latex, size }: { latex: string; size: number }) {
+export function MathBlock({ latex, size }: { latex: string; size: number }) {
   const html = useMemo(() => katex.renderToString(latex, { throwOnError: false, displayMode: true }), [latex])
   return <div className="math" style={{ fontSize: size }} dangerouslySetInnerHTML={{ __html: html }} />
 }
@@ -41,7 +41,7 @@ function InputObject({ object, scene }: { object: Extract<CanvasObject, { type: 
   )
 }
 
-function ObjectBody({ object, scene }: { object: CanvasObject; scene: string }) {
+export function ObjectBody({ object, scene }: { object: CanvasObject; scene: string }) {
   switch (object.type) {
     case "text": return <p className={object.emphasis ? "text emphasis" : "text"} style={{ fontSize: object.size }}>{object.text}</p>
     case "math": return <MathBlock latex={object.latex} size={object.size} />
@@ -54,7 +54,7 @@ function ObjectBody({ object, scene }: { object: CanvasObject; scene: string }) 
   }
 }
 
-const DEFAULT_SIZE: Partial<Record<CanvasObject["type"], { w: number; h?: number }>> = { view: { w: 520 }, web: { w: 480, h: 320 }, input: { w: 360 }, excerpt: { w: 420 }, shape: { w: 160, h: 80 }, text: { w: 420 } }
+export const DEFAULT_SIZE: Partial<Record<CanvasObject["type"], { w: number; h?: number }>> = { view: { w: 520 }, web: { w: 480, h: 320 }, input: { w: 360 }, excerpt: { w: 420 }, shape: { w: 160, h: 80 }, text: { w: 420 } }
 
 export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound: boolean; penDefault: boolean }) {
   const [scene, setScene] = useState<Scene | null>(null)

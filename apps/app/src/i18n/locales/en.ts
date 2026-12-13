@@ -2711,6 +2711,7 @@ export default {
   "workspace_list.reveal_explorer": "Reveal in Explorer",
   "workspace_list.reveal_file_manager": "Show in Files",
   "workspace_list.reveal_finder": "Reveal in Finder",
+  "workspace_list.open_studio": "Open course studio",
   "workspace_list.session_actions": "Session actions",
   "workspace_list.title": "Workspaces",
   "workspace_list.feed": "Feed",

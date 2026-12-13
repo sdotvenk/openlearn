@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { z } from "zod";
@@ -101,6 +102,10 @@ export function starterCourseManifest(workspaceRoot: string, options: CourseSetu
     learningMode: "tutor",
     components: [],
   });
+}
+
+export function isCourseWorkspace(workspaceRoot: string): boolean {
+  return workspaceRoot.trim() !== "" && existsSync(join(workspaceRoot, COURSE_MANIFEST_FILENAME));
 }
 
 export async function readCourseManifest(workspaceRoot: string): Promise<CourseManifest | null> {

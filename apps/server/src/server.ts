@@ -143,6 +143,7 @@ import { registerUiControlRoutes } from "./routes/ui-control.js";
 import { registerWorkspaceRoutes } from "./routes/workspaces.js";
 import { registerOpenLearnRoutes } from "./routes/openlearn.js";
 import { registerOpenLearnStudioRoutes } from "./openlearn/studio-host.js";
+import { isCourseWorkspace } from "./openlearn/course.js";
 import { registerCloudMcpRoutes } from "./routes/cloud-mcp.js";
 import { UiControlMailbox } from "./ui-control.js";
 import { captureServerException, isExpectedRequestCancellation } from "./telemetry.js";
@@ -2758,6 +2759,7 @@ function serializeWorkspace(workspace: ServerConfig["workspaces"][number]) {
       : undefined;
   return {
     ...rest,
+    preset: isCourseWorkspace(workspace.path) ? "course" : rest.preset,
     opencode,
   };
 }

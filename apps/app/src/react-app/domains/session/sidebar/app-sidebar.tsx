@@ -29,6 +29,7 @@ import {
   Trash2,
   RotateCcw,
   FolderOpen,
+  BookOpen,
   SquarePen,
   X,
 } from "lucide-react";
@@ -655,6 +656,12 @@ function WorkspaceActionsMenu({ workspace, className }: WorkspaceActionsMenuProp
           <Pencil className="size-4" />
           {t("workspace_list.edit_name")}
         </DropdownMenuItem>
+        {workspace.preset === "course" && ctx.onOpenStudio ? (
+          <DropdownMenuItem onClick={() => ctx.onOpenStudio?.(workspace.id)}>
+            <BookOpen className="size-4" />
+            {t("workspace_list.open_studio")}
+          </DropdownMenuItem>
+        ) : null}
         {workspace.workspaceType === "local" && platform.capabilities.revealInFileManager ? (
           <DropdownMenuItem onClick={() => ctx.onRevealWorkspace(workspace.id)}>
             <FolderOpen className="size-4" />
@@ -720,6 +727,7 @@ export type AppSidebarProps = {
   onOpenCreateGroupModal?: (workspaceId: string) => void;
   onOpenRenameWorkspace: (workspaceId: string) => void;
   onRevealWorkspace: (workspaceId: string) => void;
+  onOpenStudio?: (workspaceId: string) => void;
   onForgetWorkspace: (workspaceId: string) => void;
   onOpenCreateWorkspace: () => void;
   automationsActive?: boolean;
@@ -889,6 +897,7 @@ export function AppSidebar(props: AppSidebarProps) {
     onOpenCreateGroupModal: props.onOpenCreateGroupModal,
     onOpenRenameWorkspace: props.onOpenRenameWorkspace,
     onRevealWorkspace: props.onRevealWorkspace,
+    onOpenStudio: props.onOpenStudio,
     onForgetWorkspace: props.onForgetWorkspace,
     expandWorkspace,
     toggleWorkspaceExpanded,

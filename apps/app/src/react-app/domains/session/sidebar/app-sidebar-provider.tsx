@@ -50,6 +50,7 @@ export type SidebarContextValue = {
   onOpenCreateGroupModal?: (workspaceId: string) => void;
   onOpenRenameWorkspace: (workspaceId: string) => void;
   onRevealWorkspace: (workspaceId: string) => void;
+  onOpenStudio?: (workspaceId: string) => void;
   onForgetWorkspace: (workspaceId: string) => void;
   expandWorkspace: (workspaceId: string) => void;
   toggleWorkspaceExpanded: (workspaceId: string) => void;

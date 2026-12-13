@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ApiError } from "../errors.js";
 import { readCourseManifest } from "../openlearn/course.js";
 import { recordActivity } from "../openlearn/preferences.js";
+import { studioToken } from "../openlearn/studio-host.js";
 import {
   activityInputSchema,
   applyLearnerChange,
@@ -53,6 +54,12 @@ export function registerOpenLearnRoutes(options: RegisterOpenLearnRoutesOptions)
     requireClientScope(ctx, "collaborator");
     return courseRoot(ctx);
   };
+
+  addRoute(routes, "GET", "/workspace/:id/openlearn/studio", "client", async (ctx) => {
+    await courseRoot(ctx);
+    const id = ctx.params.id ?? "";
+    return jsonResponse({ path: `/openlearn/studio/${encodeURIComponent(id)}`, hash: new URLSearchParams({ t: studioToken(config, id) }).toString() });
+  });
 
   addRoute(routes, "GET", "/workspace/:id/openlearn/state", "client", async (ctx) => {
     return jsonResponse(await readCourseState(await courseRoot(ctx)));

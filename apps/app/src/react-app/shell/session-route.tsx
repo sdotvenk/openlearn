@@ -2793,6 +2793,14 @@ export function SessionRoute() {
     }
   }, [workspaces]);
 
+  const handleOpenStudio = useCallback(async (workspaceId: string) => {
+    if (!client) return;
+    try {
+      platform.openLink(await client.openLearnStudioUrl(workspaceId));
+    } catch {
+    }
+  }, [client, platform]);
+
   const handleForgetWorkspace = useCallback(
     async (workspaceId: string) => {
       if (typeof window !== "undefined") {
@@ -4509,6 +4517,7 @@ export function SessionRoute() {
         },
         onOpenRenameWorkspace: handleOpenRenameWorkspace,
         onRevealWorkspace: (id) => void handleRevealWorkspace(id),
+        onOpenStudio: (id) => void handleOpenStudio(id),
         onRetryWorkspace: (workspaceId) => reloadWorkspaceSessions(workspaceId),
         onForgetWorkspace: (id) => void handleForgetWorkspace(id),
         onOpenCreateWorkspace: handleOpenCreateWorkspace,

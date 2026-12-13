@@ -19,6 +19,7 @@ import { usePlatform } from "../kernel/platform";
 import { WelcomePage } from "../domains/onboarding/welcome-page";
 import { ProviderSelectionStep } from "../domains/onboarding/provider-selection-step";
 import { AttributionStep, type AttributionSource } from "../domains/onboarding/attribution-step";
+import { useFeatureFlagsPreferences } from "../domains/settings/state/feature-flags-preferences";
 import { CreateWorkspaceModal } from "../domains/workspace/create-workspace-modal";
 import type { CreateWorkspaceOptions } from "../domains/workspace/types";
 import {
@@ -153,8 +154,10 @@ export function WelcomeRoute() {
     local.setPrefs((prev) => ({ ...prev, hasCompletedOnboarding: true }));
   }, [local]);
 
+  const { generalWorkspacesEnabled } = useFeatureFlagsPreferences();
+  const defaultPreset = generalWorkspacesEnabled ? "starter" : "course";
   const handleCreateWorkspace = useCallback(
-    async (_preset: string, folder: string | null, options?: CreateWorkspaceOptions) => {
+    async (preset: string, folder: string | null, options?: CreateWorkspaceOptions) => {
       if (!folder) return;
       const projectLabel = options?.projectLabel?.trim() ?? "";
       captureOnboardingEvent("onboarding_workspace_started", { choice: "folder" });
@@ -176,7 +179,7 @@ export function WelcomeRoute() {
             list = await openworkClient.createLocalWorkspace({
               folderPath: folder,
               name: workspaceName,
-              preset: "starter",
+              preset: preset === "course" ? "course" : "starter",
             });
             sessionBaseUrl = normalizedBaseUrl;
             sessionToken = resolvedToken;
@@ -260,13 +263,13 @@ export function WelcomeRoute() {
     const picked = await pickDirectory({ title: t("onboarding.authorize_folder") });
     const folder = typeof picked === "string" ? picked : null;
     if (!folder) return;
-    await handleCreateWorkspace("starter", folder);
+    await handleCreateWorkspace(defaultPreset, folder);
   }, [handleCreateWorkspace]);
 
   const handleUseManualFolder = useCallback(async () => {
     const folder = manualFolder.trim();
     if (!folder) return;
-    await handleCreateWorkspace("starter", folder);
+    await handleCreateWorkspace(defaultPreset, folder);
   }, [handleCreateWorkspace, manualFolder]);
 
   const handleTeamSignIn = useCallback(() => {
@@ -331,6 +334,7 @@ export function WelcomeRoute() {
         open={state.modalOpen}
         onClose={() => dispatch({ type: "close" })}
         onConfirm={handleCreateWorkspace}
+        showGeneralOption={generalWorkspacesEnabled}
         onPickFolder={() =>
           pickDirectory({ title: t("onboarding.authorize_folder") }) as Promise<
             string | null

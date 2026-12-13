@@ -40,6 +40,7 @@ export type LocalPreferences = {
   releaseChannel: ReleaseChannel;
   featureFlags: {
     workspaceRunMode: boolean;
+    generalWorkspaces?: boolean;
   };
   hasCompletedOnboarding: boolean;
   analyticsEnabled: boolean;
@@ -71,7 +72,7 @@ const INITIAL_PREFS: LocalPreferences = {
   defaultModel: null,
   selectedAgent: null,
   releaseChannel: "stable",
-  featureFlags: { workspaceRunMode: false },
+  featureFlags: { workspaceRunMode: false, generalWorkspaces: false },
   hasCompletedOnboarding: false,
   analyticsEnabled: true,
   desktopNotifications: DEFAULT_DESKTOP_NOTIFICATION_PREFERENCE,

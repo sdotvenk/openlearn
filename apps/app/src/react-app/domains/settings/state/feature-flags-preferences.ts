@@ -16,8 +16,21 @@ export function useFeatureFlagsPreferences() {
     }));
   }, [setPrefs]);
 
+  const generalWorkspacesEnabled = prefs.featureFlags?.generalWorkspaces === true;
+  const toggleGeneralWorkspaces = useCallback(() => {
+    setPrefs((previous) => ({
+      ...previous,
+      featureFlags: {
+        ...previous.featureFlags,
+        generalWorkspaces: !previous.featureFlags?.generalWorkspaces,
+      },
+    }));
+  }, [setPrefs]);
+
   return {
     workspaceRunModeEnabled,
     toggleWorkspaceRunMode,
+    generalWorkspacesEnabled,
+    toggleGeneralWorkspaces,
   };
 }

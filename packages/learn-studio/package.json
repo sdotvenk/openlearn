@@ -1,0 +1,36 @@
+{
+  "name": "@openwork/learn-studio",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenLearn's studio page: the living textbook with highlight-to-transform, the shared canvas, and device context reporting. Served by openwork-server for course workspaces.",
+  "exports": {
+    "./html": {
+      "types": "./dist/studio-html.d.ts",
+      "default": "./dist/studio-html.js"
+    }
+  },
+  "files": [
+    "src",
+    "dist"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "node scripts/build.mjs && tsc --noEmit"
+  },
+  "dependencies": {
+    "@openwork/learn-mcp": "workspace:*",
+    "katex": "^0.18.2",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "^5.0.4",
+    "typescript": "^5.9.0",
+    "vite": "^6.4.5",
+    "vite-plugin-singlefile": "^2.3.0"
+  }
+}

@@ -22,6 +22,7 @@ import {
   AdvancedRuntimeConfigSourcesSection,
   AdvancedRuntimeSection,
   AdvancedWorkspaceRunModeSection,
+  AdvancedGeneralWorkspacesSection,
 } from "./advanced-view-sections";
 
 type AdvancedOrganizationServerSession = Pick<
@@ -228,6 +229,7 @@ export function AdvancedView(props: AdvancedViewProps) {
         <AdvancedEngineV2PreviewSection client={props.engineClient} />
 
         <AdvancedWorkspaceRunModeSection />
+        <AdvancedGeneralWorkspacesSection />
 
         <AdvancedDeveloperSection
           busy={props.busy}

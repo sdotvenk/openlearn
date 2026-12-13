@@ -244,17 +244,20 @@ function crc32(bytes: Uint8Array): number {
  * Build a deflated ZIP archive that `listZipEntries` accepts: no data
  * descriptors, no ZIP64, one disk, and entry sizes recorded in both headers.
  */
-export async function buildZip(files: ZipFileInput[]): Promise<Uint8Array> {
-  if (files.length > MAX_ZIP_ENTRIES) throw new OfficeSizeLimitError(`ZIP entry count ${files.length} exceeds limit ${MAX_ZIP_ENTRIES}.`);
+export async function buildZip(files: ZipFileInput[], limits: ZipLimits = {}): Promise<Uint8Array> {
+  const maxEntries = limits.maxEntries ?? MAX_ZIP_ENTRIES;
+  const maxEntryUncompressed = limits.maxEntryUncompressedBytes ?? MAX_ENTRY_UNCOMPRESSED_BYTES;
+  const maxTotalUncompressed = limits.maxTotalUncompressedBytes ?? MAX_TOTAL_UNCOMPRESSED_BYTES;
+  if (files.length > maxEntries) throw new OfficeSizeLimitError(`ZIP entry count ${files.length} exceeds limit ${maxEntries}.`);
   const localChunks: Uint8Array[] = [];
   const centralChunks: Uint8Array[] = [];
   let offset = 0;
   let totalUncompressed = 0;
 
   for (const file of files) {
-    if (file.data.byteLength > MAX_ENTRY_UNCOMPRESSED_BYTES) throw new OfficeSizeLimitError(`ZIP entry ${file.name} exceeds per-entry uncompressed limit.`);
+    if (file.data.byteLength > maxEntryUncompressed) throw new OfficeSizeLimitError(`ZIP entry ${file.name} exceeds per-entry uncompressed limit.`);
     totalUncompressed += file.data.byteLength;
-    if (totalUncompressed > MAX_TOTAL_UNCOMPRESSED_BYTES) throw new OfficeSizeLimitError("ZIP archive exceeds total uncompressed limit.");
+    if (totalUncompressed > maxTotalUncompressed) throw new OfficeSizeLimitError("ZIP archive exceeds total uncompressed limit.");
     const deflated = await deflateRaw(file.data);
     const useDeflate = deflated.byteLength < file.data.byteLength
       && file.data.byteLength / Math.max(1, deflated.byteLength) <= MAX_ZIP_COMPRESSION_RATIO;

@@ -1,6 +1,6 @@
 import type { ComposerAttachment, WorkspacePreset } from "../../../app/types";
 
-export type CreateWorkspaceScreen = "chooser" | "local";
+export type CreateWorkspaceScreen = "chooser" | "local" | "course";
 
 export type CreateWorkspaceOptions = {
   projectLabel?: string | null;
@@ -51,4 +51,5 @@ export type CreateWorkspaceModalProps = {
   submittingProgress?: CreateWorkspaceProgress | null;
   localDisabled?: boolean;
   localDisabledReason?: string | null;
+  showGeneralOption?: boolean;
 };

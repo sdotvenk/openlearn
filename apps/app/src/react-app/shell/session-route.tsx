@@ -346,6 +346,7 @@ import {
 import { WorkspaceProvider } from "./workspace-provider";
 import type { OpenTarget } from "@/react-app/domains/session/artifacts/open-target";
 import { SettingsSurface } from "./settings-route";
+import { useFeatureFlagsPreferences } from "@/react-app/domains/settings/state/feature-flags-preferences";
 import { readWorkspaceDefaultModel, setWorkspaceDefaultModel, useWorkspaceDefaultModel, workspaceModelScope, writeStoredDefaultModel } from "@/react-app/kernel/model-config";
 import { useWorkspaceDefaultModelSync } from "@/react-app/kernel/workspace-default-model-sync";
 import { useWorkspaceModelProfile } from "@/react-app/kernel/use-workspace-model-default";
@@ -2792,6 +2793,14 @@ export function SessionRoute() {
     }
   }, [workspaces]);
 
+  const handleOpenStudio = useCallback(async (workspaceId: string) => {
+    if (!client) return;
+    try {
+      platform.openLink(await client.openLearnStudioUrl(workspaceId));
+    } catch {
+    }
+  }, [client, platform]);
+
   const handleForgetWorkspace = useCallback(
     async (workspaceId: string) => {
       if (typeof window !== "undefined") {
@@ -3967,6 +3976,7 @@ export function SessionRoute() {
     publishPendingSideChat(pending, session, workspaceTitle);
   }, [applyWorkspaceDefaultToSession, refreshCloudProviderSync, reloadWorkspaceSessions, rememberPendingCreatedSession, selectedWorkspaceId, sessionsByWorkspaceIdRef, setSessionsByWorkspaceId]);
 
+  const { generalWorkspacesEnabled } = useFeatureFlagsPreferences();
   type PreparedChatWorkspace = { workspaceId: string; title: string; path: string; endpoint: ResolvedWorkspaceEndpoint };
   const handleCreateWorkspace = useCallback(async (
     preset: WorkspacePreset,
@@ -4143,7 +4153,7 @@ export function SessionRoute() {
       const folder = parsed?.path?.trim();
       if (!folder) return { ok: false, error: "path is required" };
       const trimmedLabel = parsed?.projectLabel?.trim() ?? "";
-      await handleCreateWorkspace("starter", folder, trimmedLabel ? { projectLabel: trimmedLabel } : undefined);
+      await handleCreateWorkspace(generalWorkspacesEnabled ? "starter" : "course", folder, trimmedLabel ? { projectLabel: trimmedLabel } : undefined);
       return { path: folder };
     },
   }), [handleCreateWorkspace]);
@@ -4507,6 +4517,7 @@ export function SessionRoute() {
         },
         onOpenRenameWorkspace: handleOpenRenameWorkspace,
         onRevealWorkspace: (id) => void handleRevealWorkspace(id),
+        onOpenStudio: (id) => void handleOpenStudio(id),
         onRetryWorkspace: (workspaceId) => reloadWorkspaceSessions(workspaceId),
         onForgetWorkspace: (id) => void handleForgetWorkspace(id),
         onOpenCreateWorkspace: handleOpenCreateWorkspace,
@@ -4591,6 +4602,7 @@ export function SessionRoute() {
         setCreateWorkspaceError(null);
       }}
       onConfirm={handleCreateWorkspace}
+      showGeneralOption={generalWorkspacesEnabled}
       onPickFolder={async () => singlePickedDirectory(await pickDirectory({ title: t("onboarding.authorize_folder") }))}
       submitting={createWorkspaceBusy}
       localError={createWorkspaceError}

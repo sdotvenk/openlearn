@@ -40,6 +40,7 @@ export const openworkAnthropicToolSchemaPluginPath = () => openworkPluginPath("o
 export const openworkOfficeAttachmentsPluginPath = () => openworkPluginPath("openwork-office-attachments");
 export const openworkSpreadsheetsPluginPath = () => openworkPluginPath("openwork-spreadsheets");
 export const openworkPdfAttachmentsPluginPath = () => openworkPluginPath("openwork-pdf-attachments");
+export const openlearnMaterialsPluginPath = () => openworkPluginPath("openlearn-materials");
 export const openworkPrivateValuesPluginPath = () => openworkPluginPath("openwork-private-values");
 export const openworkPrivateValuesV2PluginPath = () => openworkPluginPath("openwork-private-values-v2");
 export const openworkTitleRecoveryPluginPath = () => openworkPluginPath("openwork-title-recovery");

@@ -96,6 +96,7 @@ import {
 import { opencodeConfigPath, openworkConfigPath, projectCommandsDir, projectSkillsDir } from "./workspace-files.js";
 import { ensureDir, exists, hashToken, shortId } from "./utils.js";
 import { defaultWorkspaceOpenworkConfig, ensureWorkspaceFiles, readRawOpencodeConfig } from "./workspace-init.js";
+import { OPENLEARN_MCP_NAME, ensureLearnMcpRuntimeEntry, handleLearnMcpRequest } from "./openlearn/learn-mcp-host.js";
 import { sanitizeCommandName, validateMcpName, validateUserMcpName, validateUserOpencodeConfigText, validateUserProviderUpdate } from "./validators.js";
 import { TokenService } from "./tokens.js";
 import { resetManagedProviderAuthCache, syncManagedProviderAuth } from "./managed-provider-auth.js";
@@ -140,6 +141,9 @@ import { createNativeClaudeImportEngine, registerClaudeImportRoutes } from "./ro
 import { registerOpencodeConnectionsImportRoutes } from "./routes/opencode-connections-import.js";
 import { registerUiControlRoutes } from "./routes/ui-control.js";
 import { registerWorkspaceRoutes } from "./routes/workspaces.js";
+import { registerOpenLearnRoutes } from "./routes/openlearn.js";
+import { registerOpenLearnStudioRoutes } from "./openlearn/studio-host.js";
+import { isCourseWorkspace } from "./openlearn/course.js";
 import { registerCloudMcpRoutes } from "./routes/cloud-mcp.js";
 import { UiControlMailbox } from "./ui-control.js";
 import { captureServerException, isExpectedRequestCancellation } from "./telemetry.js";
@@ -2755,6 +2759,7 @@ function serializeWorkspace(workspace: ServerConfig["workspaces"][number]) {
       : undefined;
   return {
     ...rest,
+    preset: isCourseWorkspace(workspace.path) ? "course" : rest.preset,
     opencode,
   };
 }
@@ -2888,6 +2893,16 @@ function createRoutes(
   });
 
   registerWorkspaceDefaultModelRoutes({
+    routes,
+    config,
+    jsonResponse,
+    readJsonBody,
+    ensureWritable,
+    requireClientScope,
+    resolveWorkspaceWithoutBootstrap,
+  });
+
+  registerOpenLearnRoutes({
     routes,
     config,
     jsonResponse,
@@ -4474,6 +4489,12 @@ function createRoutes(
   addRoute(routes, "GET", "/mcp/managed/:workspaceId/:name", "none", managedGatewayHandler);
   addRoute(routes, "DELETE", "/mcp/managed/:workspaceId/:name", "none", managedGatewayHandler);
 
+  const learnMcpHandler = async (ctx: RequestContext) => handleLearnMcpRequest(config, ctx.request, ctx.params.workspaceId ?? "");
+  addRoute(routes, "POST", "/openlearn/mcp/:workspaceId", "none", learnMcpHandler);
+  addRoute(routes, "GET", "/openlearn/mcp/:workspaceId", "none", learnMcpHandler);
+  addRoute(routes, "DELETE", "/openlearn/mcp/:workspaceId", "none", learnMcpHandler);
+  registerOpenLearnStudioRoutes(routes, config);
+
   addRoute(routes, "POST", "/workspace/:id/mcp", "client", async (ctx) => {
     ensureWritable(config);
     requireClientScope(ctx, "collaborator");
@@ -4812,6 +4833,9 @@ async function resolveWorkspace(config: ServerConfig, id: string): Promise<Works
     const bootstrapReloadReasons = new Set<ReloadReason>(ensured.reloadReasons);
     if (await repairCommands(resolvedWorkspace)) {
       bootstrapReloadReasons.add("commands");
+    }
+    if (await ensureLearnMcpRuntimeEntry(config, workspace).catch(() => false)) {
+      void syncRuntimeMcpToOpencodeEngine(config, workspace, [OPENLEARN_MCP_NAME]).catch(() => undefined);
     }
     if (bootstrapReloadReasons.size > 0) {
       await reloadBaselineRefreshers.get(config)?.(workspace.id, Array.from(bootstrapReloadReasons));

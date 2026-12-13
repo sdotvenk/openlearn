@@ -13,6 +13,7 @@ export {
   zipEntryMap,
   type ZipEntry,
   type ZipFileInput,
+  type ZipLimits,
 } from "./ooxml-package.js";
 export {
   XLSX_MAX_SHEETS,

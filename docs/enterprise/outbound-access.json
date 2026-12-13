@@ -127,6 +127,15 @@
       "override": null
     },
     {
+      "host": "graph.microsoft.com",
+      "kind": "fetched",
+      "components": ["server"],
+      "purpose": "OpenLearn reads the student's OneNote notebooks and pages after they sign in to link OneNote as a course source.",
+      "requirement": "opt-in",
+      "blockedEffect": "OneNote pages cannot be synced into a course's materials.",
+      "override": null
+    },
+    {
       "host": "inference.openworklabs.com",
       "kind": "fetched",
       "components": ["server"],
@@ -142,6 +151,15 @@
       "purpose": "Sample link in the deterministic demo transcript used to exercise link rendering.",
       "requirement": "optional",
       "blockedEffect": "Clicking that sample Linear link fails; OpenWork functionality is unaffected.",
+      "override": null
+    },
+    {
+      "host": "login.microsoftonline.com",
+      "kind": "fetched",
+      "components": ["server"],
+      "purpose": "OpenLearn's Microsoft device-code sign-in and token refresh for linking OneNote as a course source.",
+      "requirement": "opt-in",
+      "blockedEffect": "Students cannot sign in to link OneNote to a course.",
       "override": null
     },
     {

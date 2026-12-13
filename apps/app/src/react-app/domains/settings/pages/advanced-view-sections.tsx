@@ -577,6 +577,39 @@ export function AdvancedWorkspaceRunModeSection() {
   );
 }
 
+export function AdvancedGeneralWorkspacesSection() {
+  const { generalWorkspacesEnabled, toggleGeneralWorkspaces } = useFeatureFlagsPreferences();
+  const restricted = useDesktopRestriction("allowControlSettings");
+  return (
+    <LayoutSection id="advanced-general-workspaces">
+      <LayoutSectionHeader>
+        <LayoutSectionTitle>General workspaces</LayoutSectionTitle>
+        <LayoutSectionDescription>Workspaces that are not courses.</LayoutSectionDescription>
+      </LayoutSectionHeader>
+      <LayoutSectionItem>
+        <LayoutSectionItemHeader>
+          <LayoutSectionItemTitle>Allow general workspaces</LayoutSectionItemTitle>
+          <LayoutSectionItemDescription>
+            New workspaces are courses. Turn this on to also create plain folder workspaces without course folders, skills or tutoring. Off by default.
+          </LayoutSectionItemDescription>
+          <LayoutSectionItemHeaderActions>
+            <Switch
+              data-testid="general-workspaces-flag"
+              aria-label="Allow general workspaces"
+              checked={generalWorkspacesEnabled}
+              disabled={restricted}
+              onCheckedChange={toggleGeneralWorkspaces}
+            />
+          </LayoutSectionItemHeaderActions>
+        </LayoutSectionItemHeader>
+        <LayoutSectionItemFootnote>
+          Turning this off only changes what new workspaces are. Workspaces you already have keep working.
+        </LayoutSectionItemFootnote>
+      </LayoutSectionItem>
+    </LayoutSection>
+  );
+}
+
 export function AdvancedEngineV2PreviewSection(props: { client: OpenworkServerClient | null }) {
   const engine = useOpencodeEngineControls(props.client);
   if (!isDesktopRuntime()) return null;

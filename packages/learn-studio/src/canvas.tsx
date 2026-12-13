@@ -1,0 +1,209 @@
+import katex from "katex"
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { sceneSchema, type CanvasObject, type Scene } from "@openwork/learn-mcp/canvas"
+import { SpecView } from "@openwork/learn-mcp/view"
+import { api, type Chapter } from "./api.js"
+
+const STAGE = { width: 2400, height: 1600 }
+type Effects = { hidden: Set<string>; highlighted: Set<string>; moved: Map<string, { x: number; y: number }>; faded: Set<string> }
+const noEffects = (): Effects => ({ hidden: new Set(), highlighted: new Set(), moved: new Map(), faded: new Set() })
+
+function speak(text: string, enabled: boolean) {
+  if (!enabled || !("speechSynthesis" in window)) return
+  window.speechSynthesis.cancel()
+  window.speechSynthesis.speak(new SpeechSynthesisUtterance(text))
+}
+
+export function MathBlock({ latex, size }: { latex: string; size: number }) {
+  const html = useMemo(() => katex.renderToString(latex, { throwOnError: false, displayMode: true }), [latex])
+  return <div className="math" style={{ fontSize: size }} dangerouslySetInnerHTML={{ __html: html }} />
+}
+
+function InputObject({ object, scene }: { object: Extract<CanvasObject, { type: "input" }>; scene: string }) {
+  const [value, setValue] = useState("")
+  const answered = typeof object.data?.answer === "string" ? object.data.answer : null
+  const send = (answer: string) => void api(`/canvas/${scene}/events`, { body: { kind: "answer", target: object.id, value: answer } })
+  return (
+    <form className="input-object" onSubmit={(event) => { event.preventDefault(); if (value.trim()) send(value.trim()) }}>
+      <p>{object.prompt}</p>
+      {object.answer === "choice" ? (
+        <div className="choices">{object.choices.map((choice) => <button key={choice} type="button" className={answered === choice ? "picked" : ""} onClick={() => send(choice)}>{choice}</button>)}</div>
+      ) : object.answer === "ink" ? (
+        <p className="hint">Answer with the pen on the board.</p>
+      ) : (
+        <div className="row">
+          <input aria-label={object.prompt} inputMode={object.answer === "number" ? "decimal" : "text"} value={value} onChange={(event) => setValue(event.target.value)} />
+          <button type="submit" className="primary">Send</button>
+        </div>
+      )}
+      {answered ? <p className="hint">Sent: {answered}</p> : null}
+    </form>
+  )
+}
+
+export function ObjectBody({ object, scene }: { object: CanvasObject; scene: string }) {
+  switch (object.type) {
+    case "text": return <p className={object.emphasis ? "text emphasis" : "text"} style={{ fontSize: object.size }}>{object.text}</p>
+    case "math": return <MathBlock latex={object.latex} size={object.size} />
+    case "shape": return <div className={`shape ${object.shape} tone-${object.tone}`}>{object.label}</div>
+    case "view": return <div className="view-object"><SpecView spec={object.spec} /></div>
+    case "web": return <iframe className="web-object" title={object.id} sandbox="allow-scripts" srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">${object.html}`} />
+    case "input": return <InputObject object={object} scene={scene} />
+    case "excerpt": return <blockquote className="excerpt"><p>{object.text}</p><cite>{object.citation}</cite></blockquote>
+    default: return null
+  }
+}
+
+export const DEFAULT_SIZE: Partial<Record<CanvasObject["type"], { w: number; h?: number }>> = { view: { w: 520 }, web: { w: 480, h: 320 }, input: { w: 360 }, excerpt: { w: 420 }, shape: { w: 160, h: 80 }, text: { w: 420 } }
+
+export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound: boolean; penDefault: boolean }) {
+  const [scene, setScene] = useState<Scene | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [pen, setPen] = useState(props.penDefault)
+  const [selected, setSelected] = useState<string[]>([])
+  const [question, setQuestion] = useState("")
+  const [effects, setEffects] = useState<Effects>(noEffects)
+  const [stroke, setStroke] = useState<[number, number][] | null>(null)
+  const played = useRef({ timeline: "", caption: "" })
+  const stage = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    let stopped = false
+    let revision = -1
+    const tick = async () => {
+      try {
+        const next = sceneSchema.parse(await api(`/canvas/${props.sceneId}`))
+        if (!stopped && (next.revision !== revision)) {
+          revision = next.revision
+          setScene(next)
+        }
+        setError(null)
+      } catch (cause) {
+        if (!stopped) setError(cause instanceof Error ? cause.message : String(cause))
+      }
+      if (!stopped) setTimeout(tick, 900)
+    }
+    void tick()
+    return () => { stopped = true }
+  }, [props.sceneId])
+
+  useEffect(() => {
+    if (!scene?.caption || scene.caption.id === played.current.caption) return
+    played.current.caption = scene.caption.id
+    speak(scene.caption.text, props.sound && scene.caption.speak)
+  }, [scene?.caption?.id])
+
+  useEffect(() => {
+    const timeline = scene?.timeline
+    if (!timeline || timeline.id === played.current.timeline) return
+    played.current.timeline = timeline.id
+    const start = noEffects()
+    for (const step of timeline.steps) if (step.effect === "appear") start.hidden.add(step.target)
+    setEffects(start)
+    const timers = timeline.steps.map((step) => window.setTimeout(() => {
+      setEffects((current) => {
+        const next: Effects = { hidden: new Set(current.hidden), highlighted: new Set(current.highlighted), moved: new Map(current.moved), faded: new Set(current.faded) }
+        if (step.effect === "appear") next.hidden.delete(step.target)
+        if (step.effect === "highlight") next.highlighted.add(step.target)
+        if (step.effect === "fade") next.faded.add(step.target)
+        if (step.effect === "move" && step.to) next.moved.set(step.target, step.to)
+        return next
+      })
+      if (step.effect === "highlight") window.setTimeout(() => setEffects((current) => ({ ...current, highlighted: new Set([...current.highlighted].filter((id) => id !== step.target)) })), Math.max(600, step.duration))
+      if (step.cue) speak(step.cue, props.sound)
+    }, step.at))
+    return () => timers.forEach((timer) => window.clearTimeout(timer))
+  }, [scene?.timeline?.id])
+
+  useEffect(() => {
+    if (scene?.awaiting?.kind === "strokes") setPen(true)
+  }, [scene?.awaiting?.id])
+
+  const point = (event: ReactPointerEvent): [number, number] => {
+    const box = stage.current?.getBoundingClientRect()
+    return [Math.round(event.clientX - (box?.left ?? 0)), Math.round(event.clientY - (box?.top ?? 0))]
+  }
+  const finishStroke = () => {
+    if (!stroke || stroke.length < 2) {
+      setStroke(null)
+      return
+    }
+    const points = stroke
+    setStroke(null)
+    void api(`/canvas/${props.sceneId}/events`, { body: { kind: "strokes", points, ...(scene?.awaiting?.target ? { target: scene.awaiting.target } : {}) } })
+  }
+  const askAboutSelection = () => {
+    if (!selected.length) return
+    void api(`/canvas/${props.sceneId}/events`, { body: { kind: "selection", ids: selected, question: question.trim() || "Explain these" } }).then(() => {
+      setQuestion("")
+      setSelected([])
+    })
+  }
+  const keepInBook = (file: string) => {
+    const objects = scene?.objects.filter((object) => selected.includes(object.id)) ?? []
+    const html = objects.map((object) => {
+      if (object.type === "view") return `<ol-${object.spec.kind} data-spec='${JSON.stringify(object.spec).replace(/'/g, "&#39;")}'></ol-${object.spec.kind}>`
+      if (object.type === "math") return `<p>\\[${object.latex}\\]</p>`
+      if (object.type === "text") return `<p>${object.text.replace(/</g, "&lt;")}</p>`
+      if (object.type === "excerpt") return `<blockquote data-cite="${object.citation.replace(/"/g, "")}">${object.text.replace(/</g, "&lt;")}</blockquote>`
+      if (object.type === "web") return object.html
+      return ""
+    }).filter(Boolean).join("\n")
+    if (!html) return
+    void api(`/book/${encodeURIComponent(file)}/keep`, { body: { afterId: "", html, action: "canvas", localHour: new Date().getHours() } }).then(() => setSelected([]))
+  }
+
+  if (error && !scene) return <p className="status">{error}</p>
+  if (!scene) return <p className="status">Loading the canvas…</p>
+  const ink = scene.objects.filter((object) => object.type === "ink" || object.type === "arrow")
+  return (
+    <div className="canvas">
+      <div className="canvas-tools">
+        <strong>{scene.title}</strong>
+        <button type="button" className={pen ? "active" : ""} aria-pressed={pen} onClick={() => setPen(!pen)}>Pen</button>
+        {selected.length ? (
+          <>
+            <span>{selected.length} selected</span>
+            <input aria-label="Ask about the selection" placeholder="Ask about these, or: turn this into a quiz" value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") askAboutSelection() }} />
+            <button type="button" onClick={askAboutSelection}>Ask</button>
+            {props.chapters.length ? (
+              <select aria-label="Keep in book" value="" onChange={(event) => { if (event.target.value) keepInBook(event.target.value) }}>
+                <option value="">Keep in book…</option>
+                {props.chapters.map((chapter) => <option key={chapter.file} value={chapter.file}>{chapter.title}</option>)}
+              </select>
+            ) : null}
+            <button type="button" onClick={() => setSelected([])}>Clear</button>
+          </>
+        ) : <span className="hint">Click objects to select them, or turn on the pen to write.</span>}
+      </div>
+      {scene.awaiting ? <div className="awaiting" role="status">{scene.awaiting.prompt ?? (scene.awaiting.kind === "strokes" ? "Your turn: write on the board." : "Your turn.")}</div> : null}
+      <div className="stage-scroll">
+        <div ref={stage} className={pen ? "stage pen" : "stage"} style={STAGE}
+          onPointerDown={(event) => { if (pen) { event.currentTarget.setPointerCapture(event.pointerId); setStroke([point(event)]) } }}
+          onPointerMove={(event) => { if (pen && stroke) setStroke([...stroke, point(event)]) }}
+          onPointerUp={finishStroke}>
+          <svg className="ink-layer" width={STAGE.width} height={STAGE.height} aria-hidden="true">
+            <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" /></marker></defs>
+            {ink.map((object) => object.type === "ink"
+              ? <polyline key={object.id} className={object.owner === "student" ? "ink student" : "ink"} points={object.points.map(([x, y]) => `${x + object.x},${y + object.y}`).join(" ")} style={object.color ? { stroke: object.color } : undefined} />
+              : object.type === "arrow" ? <g key={object.id}><line className="arrow" x1={object.x} y1={object.y} x2={object.x2} y2={object.y2} markerEnd="url(#arrowhead)" />{object.label ? <text x={(object.x + object.x2) / 2 + 6} y={(object.y + object.y2) / 2 - 6}>{object.label}</text> : null}</g> : null)}
+            {stroke ? <polyline className="ink student" points={stroke.map(([x, y]) => `${x},${y}`).join(" ")} /> : null}
+          </svg>
+          {scene.objects.filter((object) => object.type !== "ink" && object.type !== "arrow").sort((left, right) => left.layer - right.layer).map((object) => {
+            const moved = effects.moved.get(object.id)
+            const size = DEFAULT_SIZE[object.type]
+            const classes = ["object", `object-${object.type}`, selected.includes(object.id) ? "selected" : "", effects.highlighted.has(object.id) ? "highlight" : "", effects.faded.has(object.id) ? "faded" : "", effects.hidden.has(object.id) ? "hidden" : "", scene.awaiting?.target === object.id ? "awaiting-target" : ""].filter(Boolean).join(" ")
+            return (
+              <div key={object.id} className={classes} data-id={object.id}
+                style={{ left: moved?.x ?? object.x, top: moved?.y ?? object.y, width: object.w ?? size?.w, height: object.h ?? size?.h }}
+                onClick={(event) => { if (!pen && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement)) setSelected((current) => current.includes(object.id) ? current.filter((id) => id !== object.id) : [...current, object.id]) }}>
+                <ObjectBody object={object} scene={props.sceneId} />
+              </div>
+            )
+          })}
+        </div>
+      </div>
+      {scene.caption ? <div className="caption-bar" role="status" aria-live="polite">{scene.caption.text}</div> : null}
+    </div>
+  )
+}

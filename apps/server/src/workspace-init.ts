@@ -6,6 +6,7 @@ import { ApiError } from "./errors.js";
 import { opencodeConfigPath } from "./workspace-files.js";
 import { readJsoncFile, updateJsoncTopLevel } from "./jsonc.js";
 import type { ReloadReason, WorkspaceInfo } from "./types.js";
+import { COURSE_PRESET, setUpCourseWorkspace } from "./openlearn/course.js";
 
 type WorkspaceOpenworkConfig = {
   version: number;
@@ -113,7 +114,10 @@ export async function ensureWorkspaceFiles(workspaceRoot: string, presetInput: s
   }
   const reloadReasons = new Set<ReloadReason>();
   if (await ensureOpencodeConfig(workspaceRoot)) reloadReasons.add("config");
-  void preset;
+  if (preset === COURSE_PRESET) {
+    const { created } = await setUpCourseWorkspace(workspaceRoot);
+    if (created.some((path) => path.startsWith(".opencode/skills/"))) reloadReasons.add("skills");
+  }
   return {
     changed: reloadReasons.size > 0,
     reloadReasons: Array.from(reloadReasons),

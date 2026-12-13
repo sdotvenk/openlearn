@@ -51,5 +51,5 @@ export type CreateWorkspaceModalProps = {
   submittingProgress?: CreateWorkspaceProgress | null;
   localDisabled?: boolean;
   localDisabledReason?: string | null;
-  showCourseOption?: boolean;
+  showGeneralOption?: boolean;
 };

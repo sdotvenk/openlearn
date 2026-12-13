@@ -3968,7 +3968,7 @@ export function SessionRoute() {
     publishPendingSideChat(pending, session, workspaceTitle);
   }, [applyWorkspaceDefaultToSession, refreshCloudProviderSync, reloadWorkspaceSessions, rememberPendingCreatedSession, selectedWorkspaceId, sessionsByWorkspaceIdRef, setSessionsByWorkspaceId]);
 
-  const { courseWorkspacesEnabled } = useFeatureFlagsPreferences();
+  const { generalWorkspacesEnabled } = useFeatureFlagsPreferences();
   type PreparedChatWorkspace = { workspaceId: string; title: string; path: string; endpoint: ResolvedWorkspaceEndpoint };
   const handleCreateWorkspace = useCallback(async (
     preset: WorkspacePreset,
@@ -4145,7 +4145,7 @@ export function SessionRoute() {
       const folder = parsed?.path?.trim();
       if (!folder) return { ok: false, error: "path is required" };
       const trimmedLabel = parsed?.projectLabel?.trim() ?? "";
-      await handleCreateWorkspace("starter", folder, trimmedLabel ? { projectLabel: trimmedLabel } : undefined);
+      await handleCreateWorkspace(generalWorkspacesEnabled ? "starter" : "course", folder, trimmedLabel ? { projectLabel: trimmedLabel } : undefined);
       return { path: folder };
     },
   }), [handleCreateWorkspace]);
@@ -4593,7 +4593,7 @@ export function SessionRoute() {
         setCreateWorkspaceError(null);
       }}
       onConfirm={handleCreateWorkspace}
-      showCourseOption={courseWorkspacesEnabled}
+      showGeneralOption={generalWorkspacesEnabled}
       onPickFolder={async () => singlePickedDirectory(await pickDirectory({ title: t("onboarding.authorize_folder") }))}
       submitting={createWorkspaceBusy}
       localError={createWorkspaceError}

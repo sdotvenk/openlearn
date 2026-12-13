@@ -179,15 +179,15 @@ export function CreateWorkspaceModal(props: CreateWorkspaceModalProps) {
           <div className={modalBodyClass}>
             <div className="space-y-3">
               <WorkspaceOptionCard
-                title={t("dashboard.create_local_workspace_title")}
+                title={t("dashboard.create_course_workspace_title")}
                 description={
                   props.localDisabled
                     ? props.localDisabledReason?.trim() ||
-                      t("dashboard.chooser_local_desc")
-                    : t("dashboard.chooser_local_desc")
+                      t("dashboard.chooser_course_desc")
+                    : t("dashboard.chooser_course_desc")
                 }
-                icon={FolderPlus}
-                onClick={() => setScreen("local")}
+                icon={GraduationCap}
+                onClick={() => setScreen("course")}
                 disabled={props.localDisabled}
                 endAdornment={
                   props.localDisabled ? (
@@ -197,17 +197,17 @@ export function CreateWorkspaceModal(props: CreateWorkspaceModalProps) {
                   ) : undefined
                 }
               />
-              {props.showCourseOption ? (
+              {props.showGeneralOption ? (
                 <WorkspaceOptionCard
-                  title={t("dashboard.create_course_workspace_title")}
+                  title={t("dashboard.create_local_workspace_title")}
                   description={
                     props.localDisabled
                       ? props.localDisabledReason?.trim() ||
-                        t("dashboard.chooser_course_desc")
-                      : t("dashboard.chooser_course_desc")
+                        t("dashboard.chooser_local_desc")
+                      : t("dashboard.chooser_local_desc")
                   }
-                  icon={GraduationCap}
-                  onClick={() => setScreen("course")}
+                  icon={FolderPlus}
+                  onClick={() => setScreen("local")}
                   disabled={props.localDisabled}
                   endAdornment={
                     props.localDisabled ? (

@@ -16,13 +16,13 @@ export function useFeatureFlagsPreferences() {
     }));
   }, [setPrefs]);
 
-  const courseWorkspacesEnabled = prefs.featureFlags?.courseWorkspaces === true;
-  const toggleCourseWorkspaces = useCallback(() => {
+  const generalWorkspacesEnabled = prefs.featureFlags?.generalWorkspaces === true;
+  const toggleGeneralWorkspaces = useCallback(() => {
     setPrefs((previous) => ({
       ...previous,
       featureFlags: {
         ...previous.featureFlags,
-        courseWorkspaces: !previous.featureFlags?.courseWorkspaces,
+        generalWorkspaces: !previous.featureFlags?.generalWorkspaces,
       },
     }));
   }, [setPrefs]);
@@ -30,7 +30,7 @@ export function useFeatureFlagsPreferences() {
   return {
     workspaceRunModeEnabled,
     toggleWorkspaceRunMode,
-    courseWorkspacesEnabled,
-    toggleCourseWorkspaces,
+    generalWorkspacesEnabled,
+    toggleGeneralWorkspaces,
   };
 }

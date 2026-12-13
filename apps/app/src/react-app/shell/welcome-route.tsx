@@ -154,7 +154,8 @@ export function WelcomeRoute() {
     local.setPrefs((prev) => ({ ...prev, hasCompletedOnboarding: true }));
   }, [local]);
 
-  const { courseWorkspacesEnabled } = useFeatureFlagsPreferences();
+  const { generalWorkspacesEnabled } = useFeatureFlagsPreferences();
+  const defaultPreset = generalWorkspacesEnabled ? "starter" : "course";
   const handleCreateWorkspace = useCallback(
     async (preset: string, folder: string | null, options?: CreateWorkspaceOptions) => {
       if (!folder) return;
@@ -262,13 +263,13 @@ export function WelcomeRoute() {
     const picked = await pickDirectory({ title: t("onboarding.authorize_folder") });
     const folder = typeof picked === "string" ? picked : null;
     if (!folder) return;
-    await handleCreateWorkspace("starter", folder);
+    await handleCreateWorkspace(defaultPreset, folder);
   }, [handleCreateWorkspace]);
 
   const handleUseManualFolder = useCallback(async () => {
     const folder = manualFolder.trim();
     if (!folder) return;
-    await handleCreateWorkspace("starter", folder);
+    await handleCreateWorkspace(defaultPreset, folder);
   }, [handleCreateWorkspace, manualFolder]);
 
   const handleTeamSignIn = useCallback(() => {
@@ -333,7 +334,7 @@ export function WelcomeRoute() {
         open={state.modalOpen}
         onClose={() => dispatch({ type: "close" })}
         onConfirm={handleCreateWorkspace}
-        showCourseOption={courseWorkspacesEnabled}
+        showGeneralOption={generalWorkspacesEnabled}
         onPickFolder={() =>
           pickDirectory({ title: t("onboarding.authorize_folder") }) as Promise<
             string | null

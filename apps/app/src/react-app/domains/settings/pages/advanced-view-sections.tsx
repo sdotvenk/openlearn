@@ -577,33 +577,33 @@ export function AdvancedWorkspaceRunModeSection() {
   );
 }
 
-export function AdvancedCourseWorkspacesSection() {
-  const { courseWorkspacesEnabled, toggleCourseWorkspaces } = useFeatureFlagsPreferences();
+export function AdvancedGeneralWorkspacesSection() {
+  const { generalWorkspacesEnabled, toggleGeneralWorkspaces } = useFeatureFlagsPreferences();
   const restricted = useDesktopRestriction("allowControlSettings");
   return (
-    <LayoutSection id="advanced-course-workspaces">
+    <LayoutSection id="advanced-general-workspaces">
       <LayoutSectionHeader>
-        <LayoutSectionTitle>Courses</LayoutSectionTitle>
-        <LayoutSectionDescription>Experimental OpenLearn course workspaces.</LayoutSectionDescription>
+        <LayoutSectionTitle>General workspaces</LayoutSectionTitle>
+        <LayoutSectionDescription>Workspaces that are not courses.</LayoutSectionDescription>
       </LayoutSectionHeader>
       <LayoutSectionItem>
         <LayoutSectionItemHeader>
-          <LayoutSectionItemTitle>Show course workspaces</LayoutSectionItemTitle>
+          <LayoutSectionItemTitle>Allow general workspaces</LayoutSectionItemTitle>
           <LayoutSectionItemDescription>
-            Adds a Course option when you create a workspace. A course folder gets places for lectures, readings and assignments, searchable materials with page citations, and professor, TA and tutor skills. Off by default.
+            New workspaces are courses. Turn this on to also create plain folder workspaces without course folders, skills or tutoring. Off by default.
           </LayoutSectionItemDescription>
           <LayoutSectionItemHeaderActions>
             <Switch
-              data-testid="course-workspaces-flag"
-              aria-label="Show course workspaces"
-              checked={courseWorkspacesEnabled}
+              data-testid="general-workspaces-flag"
+              aria-label="Allow general workspaces"
+              checked={generalWorkspacesEnabled}
               disabled={restricted}
-              onCheckedChange={toggleCourseWorkspaces}
+              onCheckedChange={toggleGeneralWorkspaces}
             />
           </LayoutSectionItemHeaderActions>
         </LayoutSectionItemHeader>
         <LayoutSectionItemFootnote>
-          Turning this off only hides the option. Course folders you already made keep working.
+          Turning this off only changes what new workspaces are. Workspaces you already have keep working.
         </LayoutSectionItemFootnote>
       </LayoutSectionItem>
     </LayoutSection>

@@ -80,3 +80,38 @@ test("view tools return a structured spec with a text fallback, and explain bad 
   const steps = await client.callTool({ name: "show_steps", arguments: { title: "Solve 2x + 3 = 7", steps: [{ title: "Subtract 3", body: "Both sides.", work: "2x = 4" }, { title: "Divide by 2", body: "", work: "x = 2" }] } })
   assert.match(JSON.stringify(steps.content), /1\. Subtract 3/)
 })
+
+test("tutor progress files are read only from .openlearn/tutor inside the course", async () => {
+  const { mkdtemp, mkdir, writeFile, symlink } = await import("node:fs/promises")
+  const { tmpdir } = await import("node:os")
+  const { join } = await import("node:path")
+  const { readTutorProgressFile } = await import("../src/index.js")
+  const root = await mkdtemp(join(tmpdir(), "openlearn-progress-"))
+  await mkdir(join(root, ".openlearn", "tutor"), { recursive: true })
+  await writeFile(join(root, ".openlearn", "tutor", "recursion.json"), JSON.stringify({ topic: "Recursion" }))
+  await writeFile(join(root, "secret.json"), "{}")
+  await symlink(join(root, "secret.json"), join(root, ".openlearn", "tutor", "link.json"))
+  assert.deepEqual(await readTutorProgressFile(root, ".openlearn/tutor/recursion.json"), { topic: "Recursion" })
+  await assert.rejects(readTutorProgressFile(root, "secret.json"), /Only tutor progress files/)
+  await assert.rejects(readTutorProgressFile(root, ".openlearn/tutor/../../secret.json"), /Only tutor progress files/)
+  await assert.rejects(readTutorProgressFile(root, ".openlearn/tutor/link.json"), /links outside/)
+})
+
+test("the standalone command serves the views over stdio", async () => {
+  const { StdioClientTransport } = await import("@modelcontextprotocol/sdk/client/stdio.js")
+  const { fileURLToPath } = await import("node:url")
+  const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url))
+  const transport = new StdioClientTransport({ command: process.execPath, args: ["--conditions=development", "--import", "tsx", cli], stderr: "pipe" })
+  const client = new Client({ name: "test", version: "1.0.0" })
+  await client.connect(transport)
+  try {
+    const tools = await client.listTools()
+    assert.deepEqual(tools.tools.map((tool) => tool.name).sort(), ["show_diagram", "show_graph", "show_progress", "show_steps"])
+    const resource = await client.readResource({ uri: VIEW_RESOURCE_URI })
+    assert.ok(resource.contents[0] && "text" in resource.contents[0] && resource.contents[0].text.includes("<html"))
+    const noCourse = await client.callTool({ name: "show_progress", arguments: { file: ".openlearn/tutor/x.json" } })
+    assert.equal(noCourse.isError, true)
+  } finally {
+    await client.close()
+  }
+})

@@ -22,7 +22,9 @@
   "scripts": {
     "build": "node scripts/build-view.mjs",
     "typecheck": "node scripts/build-view.mjs && tsc --noEmit",
-    "test": "pnpm build && node --conditions=development --import tsx --test test/*.test.ts"
+    "test": "pnpm build && node --conditions=development --import tsx --test test/*.test.ts",
+    "start": "node dist/openlearn-views.mjs",
+    "build:cli": "node scripts/build-view.mjs && bun build src/cli.ts --target node --format esm --outfile dist/openlearn-views.mjs --banner '#!/usr/bin/env node'"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^1.7.5",
@@ -39,5 +41,8 @@
     "typescript": "^5.9.0",
     "vite": "^6.4.5",
     "vite-plugin-singlefile": "^2.3.0"
+  },
+  "bin": {
+    "openlearn-views": "dist/openlearn-views.mjs"
   }
 }

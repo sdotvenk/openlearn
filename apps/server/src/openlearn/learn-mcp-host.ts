@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { createLearnMcpServer } from "@openwork/learn-mcp";
+import { createLearnMcpServer, readTutorProgressFile } from "@openwork/learn-mcp";
 import { learnViewHtml } from "@openwork/learn-mcp/view-html";
 import { readRuntimeOpencodeConfig, runtimeMcpMap, writeRuntimeOpencodeConfig } from "../runtime-opencode-config-store.js";
 import type { ServerConfig, WorkspaceInfo } from "../types.js";
@@ -60,10 +60,14 @@ function authorized(config: ServerConfig, request: Request, workspaceId: string)
 }
 
 export async function handleLearnMcpRequest(config: ServerConfig, request: Request, workspaceId: string): Promise<Response> {
-  if (!config.workspaces.some((workspace) => workspace.id === workspaceId) || !authorized(config, request, workspaceId)) {
+  const workspace = config.workspaces.find((entry) => entry.id === workspaceId);
+  if (!workspace || !authorized(config, request, workspaceId)) {
     return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "content-type": "application/json" } });
   }
-  const server = createLearnMcpServer({ viewHtml: learnViewHtml });
+  const server = createLearnMcpServer({
+    viewHtml: learnViewHtml,
+    readProgressFile: (file) => readTutorProgressFile(workspace.path, file),
+  });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

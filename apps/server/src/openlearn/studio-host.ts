@@ -8,6 +8,7 @@ import { assertChapterFile, keepInBook, listChapters, readChapter } from "./book
 import { listScenes, readScene, recordStudentEvent, assertSceneId } from "./canvas-store.js";
 import { readCourseManifest } from "./course.js";
 import { recordActivity } from "./preferences.js";
+import { PACK_LIMITS, exportCoursePack, importCoursePack } from "./course-pack.js";
 import { externalFetch } from "../server-fetch.js";
 import { addFolder, pollOneNote, removeFolder, removeOneNote, setCanvas, sourcesStatus, startOneNote, syncSources } from "./sources/index.js";
 import { assertMediaId, listMedia, readMedia } from "./media-store.js";
@@ -157,6 +158,20 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/sources/sync", "none", async (ctx) => {
     const workspace = await course(ctx);
     return json(await guard(() => syncSources(sourceContext(workspace))));
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/pack", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const query = new URL(ctx.request.url).searchParams;
+    const pack = await guard(() => exportCoursePack(workspace.path, { materials: query.get("materials") === "1", notes: query.get("notes") === "1" }));
+    return new Response(new Uint8Array(pack.bytes), { headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="${pack.fileName}"`, "cache-control": "no-store", "x-openlearn-files": String(pack.files) } });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/pack", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const declared = Number(ctx.request.headers.get("content-length") ?? "0");
+    if (declared > PACK_LIMITS.maxCompressedBytes) throw new ApiError(413, "pack_too_large", "That course pack is larger than 256 MB.");
+    const bytes = new Uint8Array(await ctx.request.arrayBuffer());
+    if (bytes.byteLength > PACK_LIMITS.maxCompressedBytes) throw new ApiError(413, "pack_too_large", "That course pack is larger than 256 MB.");
+    return json(await guard(() => importCoursePack(workspace.path, bytes)));
   });
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/media", "none", async (ctx) => {
     const workspace = await course(ctx);

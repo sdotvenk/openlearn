@@ -7,10 +7,13 @@ import { z } from "zod";
 import { learnViewHtml } from "@openwork/learn-mcp/view-html";
 import { readRuntimeOpencodeConfig, runtimeMcpMap, writeRuntimeOpencodeConfig } from "../runtime-opencode-config-store.js";
 import type { ServerConfig, WorkspaceInfo } from "../types.js";
-import { readCourseManifest } from "./course.js";
+import { installCourseSkills, readCourseManifest } from "./course.js";
 import { assertSceneId, readScene, waitForStudentEvent, writeScene } from "./canvas-store.js";
 import { studioUrl } from "./studio-host.js";
 import { saveMedia } from "./media-store.js";
+import { exportCoursePack, importCoursePack } from "./course-pack.js";
+import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { join, relative, isAbsolute } from "node:path";
 import { externalFetch } from "../server-fetch.js";
 import { readSources, sourcesPath, sourcesSummary, syncSources } from "./sources/index.js";
 
@@ -50,6 +53,7 @@ function sameEntry(left: Record<string, unknown> | undefined, right: Record<stri
 
 export async function ensureLearnMcpRuntimeEntry(config: ServerConfig, workspace: Pick<WorkspaceInfo, "id" | "path">): Promise<boolean> {
   const isCourse = await readCourseManifest(workspace.path).then((manifest) => manifest !== null, () => false);
+  if (isCourse) await installCourseSkills(workspace.path).catch(() => []);
   const current = runtimeMcpMap(await readRuntimeOpencodeConfig(config, workspace.id))[OPENLEARN_MCP_NAME];
   const wanted = learnMcpRuntimeEntry(config, workspace.id);
   if (isCourse ? sameEntry(current, wanted) : current === undefined) return false;
@@ -112,6 +116,29 @@ function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: Wo
     inputSchema: { scene: sceneArg },
     annotations: { readOnlyHint: true },
   }, async (args) => ({ content: [{ type: "text", text: JSON.stringify(describeScene(await readScene(workspace.path, assertSceneId(args.scene)))) }] }));
+
+  mcp.registerTool("course_pack_export", {
+    title: "Export a course pack",
+    description: "Package this course's textbook, guides, skills, instructor profile, flashcard decks (with fresh schedules) and media lessons into exports/<course>.openlearn.zip, to share with a classmate or move to another computer. Personal progress, activity and tokens are never included. Include materials or notes only when the student asks and has the right to share them.",
+    inputSchema: { materials: z.boolean().default(false), notes: z.boolean().default(false) },
+  }, async (args) => {
+    const pack = await exportCoursePack(workspace.path, args);
+    await mkdir(join(workspace.path, "exports"), { recursive: true });
+    await writeFile(join(workspace.path, "exports", pack.fileName), pack.bytes);
+    return { content: [{ type: "text", text: JSON.stringify({ path: `exports/${pack.fileName}`, files: pack.files, bytes: pack.bytes.byteLength }, null, 2) }] };
+  });
+
+  mcp.registerTool("course_pack_import", {
+    title: "Import a course pack",
+    description: "Add a course pack (.openlearn.zip) from inside this course folder: new files are added, identical ones skipped, the student's own skills and instructor profile are kept, other clashes are saved side by side as .imported copies, and flashcards merge into decks without duplicates.",
+    inputSchema: { path: z.string().min(1).max(500).describe("The pack's path inside the course, such as exports/cs-61b.openlearn.zip.") },
+  }, async (args) => {
+    const course = await realpath(workspace.path);
+    const file = await realpath(join(course, args.path)).catch(() => null);
+    const inside = file ? relative(course, file) : "..";
+    if (!file || inside.startsWith("..") || isAbsolute(inside)) return { isError: true, content: [{ type: "text", text: "The pack must be a file inside this course folder." }] };
+    return { content: [{ type: "text", text: JSON.stringify(await importCoursePack(course, new Uint8Array(await readFile(file))), null, 2) }] };
+  });
 
   mcp.registerTool("sources_status", {
     title: "Course sources",

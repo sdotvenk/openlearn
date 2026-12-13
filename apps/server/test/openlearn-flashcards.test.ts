@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addCards, dueCards, listDecks, readDeck, reviewCard, schedule, type Card } from "../src/openlearn/flashcards.js";
 import { OpenLearnMaterials } from "../src/opencode-plugins/openlearn-materials.js";
 import { COURSE_SKILLS } from "../src/openlearn/course-skills.js";
+import { installCourseSkills } from "../src/openlearn/course.js";
 
 const NOW = new Date("2026-12-13T12:00:00Z");
 const DAY = 24 * 60 * 60_000;
@@ -55,4 +56,20 @@ test("the plugin offers flashcards_add and the study skills ship with every cour
   const plugin = await OpenLearnMaterials({ directory: tmpdir() });
   assert.ok(plugin.tool && "flashcards_add" in plugin.tool);
   for (const name of ["flashcards", "formula-sheet", "problem-toolkit"]) assert.ok(COURSE_SKILLS.some((skill) => skill.name === name), name);
+});
+
+test("new course skills reach existing courses once, and a skill the student deleted stays deleted", async () => {
+  const root = await mkdtemp(join(tmpdir(), "openlearn-skills-"));
+  try {
+    await writeFile(join(root, "course.json"), JSON.stringify({ version: 1, title: "Old course" }));
+    const first = await installCourseSkills(root);
+    assert.ok(first.includes(join(".opencode", "skills", "flashcards", "SKILL.md")));
+    await rm(join(root, ".opencode", "skills", "flashcards"), { recursive: true });
+    assert.deepEqual(await installCourseSkills(root), []);
+    await assert.rejects(readFile(join(root, ".opencode", "skills", "flashcards", "SKILL.md"), "utf8"));
+    await writeFile(join(root, ".openlearn", "skills-installed.json"), "not json");
+    assert.ok((await installCourseSkills(root)).length > 0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

@@ -128,6 +128,8 @@ kbd { font-size: 11px; color: var(--muted); border: 1px solid var(--rule); borde
 .source-form { display: flex; gap: 8px; flex-wrap: wrap; }
 .source-form input { flex: 1 1 180px; }
 .sources .primary { background: var(--ink); color: Canvas; border-color: transparent; }
+.file-button { border: 1px solid var(--rule); border-radius: var(--radius); padding: 4px 10px; cursor: pointer; }
+.file-button input { display: none; }
 .device-code strong { font-size: 18px; letter-spacing: 0.1em; }
 .print-deck { display: none; }
 @media print {

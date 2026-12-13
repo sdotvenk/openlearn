@@ -49,6 +49,23 @@ export async function api(path: string, init: ApiInit = {}): Promise<unknown> {
 
 export type StudioState = z.infer<typeof studioStateSchema>
 
+export async function apiDownload(path: string): Promise<{ blob: Blob; fileName: string }> {
+  const response = await fetch(`${base}/api${path}`, { headers: { authorization: `Bearer ${token}` } })
+  if (!response.ok) {
+    const data: unknown = await response.json().catch(() => null)
+    throw new Error(data && typeof data === "object" && "message" in data && typeof data.message === "string" ? data.message : `Download failed (${response.status})`)
+  }
+  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "download"
+  return { blob: await response.blob(), fileName: name }
+}
+
+export async function apiUpload<T>(schema: z.ZodType<T>, path: string, file: Blob): Promise<T> {
+  const response = await fetch(`${base}/api${path}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/zip" }, body: file })
+  const data: unknown = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data && typeof data === "object" && "message" in data && typeof data.message === "string" ? data.message : `Upload failed (${response.status})`)
+  return schema.parse(data)
+}
+
 export async function apiParsed<T>(schema: z.ZodType<T>, path: string, init: ApiInit = {}): Promise<T> {
   return schema.parse(await api(path, init))
 }

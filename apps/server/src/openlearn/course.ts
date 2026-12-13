@@ -135,12 +135,37 @@ export async function setUpCourseWorkspace(workspaceRoot: string, options: Cours
   if (!existing && await writeIfAbsent(join(workspaceRoot, COURSE_MANIFEST_FILENAME), `${JSON.stringify(manifest, null, 2)}\n`)) {
     created.push(COURSE_MANIFEST_FILENAME);
   }
+  created.push(...await installCourseSkills(workspaceRoot));
+  return { manifest, created };
+}
+
+const INSTALLED_SKILLS_FILE = join(OPENLEARN_DIR, "skills-installed.json");
+
+export async function installCourseSkills(workspaceRoot: string): Promise<string[]> {
+  const record = join(workspaceRoot, INSTALLED_SKILLS_FILE);
+  const text = await readFile(record, "utf8").catch(() => "[]");
+  let raw: unknown = [];
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    raw = [];
+  }
+  const parsed = z.array(z.string()).safeParse(raw);
+  const before = parsed.success ? parsed.data : [];
+  const installed = new Set(before);
+  const created: string[] = [];
   for (const skill of COURSE_SKILLS) {
+    if (installed.has(skill.name)) continue;
     const folder = join(".opencode", "skills", skill.name);
     await mkdir(join(workspaceRoot, folder), { recursive: true });
     for (const [name, content] of Object.entries(skill.files)) {
       if (await writeIfAbsent(join(workspaceRoot, folder, name), content)) created.push(`${folder}/${name}`);
     }
+    installed.add(skill.name);
   }
-  return { manifest, created };
+  if (created.length || installed.size !== before.length) {
+    await mkdir(join(workspaceRoot, OPENLEARN_DIR), { recursive: true });
+    await writeFile(record, `${JSON.stringify([...installed].sort(), null, 2)}\n`);
+  }
+  return created;
 }

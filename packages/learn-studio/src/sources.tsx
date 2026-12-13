@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { z } from "zod"
-import { api, apiParsed } from "./api.js"
+import { apiDownload, apiParsed, apiUpload } from "./api.js"
 
 const resultSchema = z.object({ at: z.string(), ok: z.boolean(), added: z.number(), updated: z.number(), skipped: z.number(), notes: z.array(z.string()) })
 const sourcesSchema = z.object({
@@ -9,6 +9,7 @@ const sourcesSchema = z.object({
   onenote: z.object({ notebook: z.string().nullable(), signedIn: z.boolean(), pending: z.object({ userCode: z.string(), verificationUri: z.string() }).nullable(), last: resultSchema.optional() }).nullable(),
 })
 const syncSchema = z.object({ sources: sourcesSchema, indexed: z.object({ indexed: z.number(), files: z.number(), needsTranscription: z.number() }).nullable() })
+const importSchema = z.object({ title: z.string(), added: z.number(), unchanged: z.number(), keptYours: z.array(z.string()), sideBySide: z.array(z.string()), cards: z.number(), rejected: z.array(z.string()) })
 const pollSchema = z.object({ state: z.string(), sources: sourcesSchema })
 type Sources = z.infer<typeof sourcesSchema>
 type Result = z.infer<typeof resultSchema>
@@ -28,6 +29,30 @@ export function SourcesView() {
   const [folder, setFolder] = useState({ path: "", label: "" })
   const [canvas, setCanvas] = useState({ baseUrl: "", courseId: "", token: "" })
   const [onenote, setOnenote] = useState({ clientId: "", notebook: "" })
+  const [pack, setPack] = useState({ materials: false, notes: false })
+  const [packNote, setPackNote] = useState<string | null>(null)
+
+  const exportPack = () => {
+    setBusy(true)
+    setError(null)
+    apiDownload(`/pack?materials=${pack.materials ? 1 : 0}&notes=${pack.notes ? 1 : 0}`).then(({ blob, fileName }) => {
+      const link = document.createElement("a")
+      link.href = URL.createObjectURL(blob)
+      link.download = fileName
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+      setPackNote(`Saved ${fileName} (${Math.max(1, Math.round(blob.size / 1024))} KB).`)
+    }, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause))).finally(() => setBusy(false))
+  }
+  const importPack = (file: File | undefined) => {
+    if (!file) return
+    setBusy(true)
+    setError(null)
+    apiUpload(importSchema, "/pack", file).then((report) => {
+      const parts = [`${report.added} files added`, report.cards ? `${report.cards} flashcards` : "", report.unchanged ? `${report.unchanged} already here` : "", report.keptYours.length ? `kept your version of ${report.keptYours.length}` : "", report.sideBySide.length ? `${report.sideBySide.length} saved side by side as .imported` : "", report.rejected.length ? `${report.rejected.length} unsafe entries ignored` : ""].filter(Boolean)
+      setPackNote(`Imported "${report.title}": ${parts.join(", ")}.`)
+    }, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause))).finally(() => setBusy(false))
+  }
 
   const run = (task: Promise<Sources>) => {
     setError(null)
@@ -120,6 +145,18 @@ export function SourcesView() {
             </form>
           </>
         )}
+      </article>
+
+      <article className="source">
+        <h3>Course packs</h3>
+        <p className="hint">Share this course's textbook, guides, skills, instructor profile, flashcards and lessons with a classmate, or move them to another computer. Your progress, activity and tokens are never included.</p>
+        <div className="source-form">
+          <label><input type="checkbox" checked={pack.materials} onChange={(event) => setPack({ ...pack, materials: event.target.checked })} /> Include materials (only ones you may share)</label>
+          <label><input type="checkbox" checked={pack.notes} onChange={(event) => setPack({ ...pack, notes: event.target.checked })} /> Include my notes</label>
+          <button type="button" disabled={busy} onClick={exportPack}>Export pack</button>
+          <label className="file-button">Import a pack<input type="file" accept=".zip" disabled={busy} onChange={(event) => { importPack(event.target.files?.[0]); event.target.value = "" }} /></label>
+        </div>
+        {packNote ? <p className="hint" role="status">{packNote}</p> : null}
       </article>
 
       <article className="source">

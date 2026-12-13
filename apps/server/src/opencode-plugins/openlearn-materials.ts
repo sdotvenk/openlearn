@@ -5,6 +5,7 @@ import { appendAgentInstructions, createInstructionSection } from "./agent-instr
 import { COURSE_MANIFEST_FILENAME, INDEXED_FOLDERS, courseKindSchema, readCourseManifest, setUpCourseWorkspace, type CourseManifest } from "../openlearn/course.js";
 import { indexMaterials, loadIndex, readUnit, saveTranscript, searchIndex } from "../openlearn/materials.js";
 import { recordActivity } from "../openlearn/preferences.js";
+import { addCards, cardInputSchema, flashcardSummary, listDecks } from "../openlearn/flashcards.js";
 import {
   activityInputSchema,
   applyLearnerChange,
@@ -69,6 +70,11 @@ export function courseInstructions(manifest: CourseManifest): string {
 - One course state, many surfaces: the student may reach this course from the desktop, the web, a phone or by voice. At the start of a session, and before choosing how to teach, call course_state: it gives the current shape (standard, desk, voice, glance, companion or wind-down), deadlines, concepts below target, recurring mistakes, preferences and anything saved for later. Fit the shape: voice means speak and describe pictures, then save them with handoff_save for a screen; glance means one quick question; companion means stay quiet and brief beside a live lecture; wind-down means short pieces, worked examples and a suggestion to stop. Offer saved items when they fit. Change shape only between activities, never mid-thought, and say so in a few words. When the student asks to learn differently ("just talk me through it", "show me instead"), do it now and record it with learner_update. After each lesson, quiz, tutoring run or notes session, call activity_record with what happened and how it went. Some preferences are learned from what the student kept, dismissed and scored, and the state may name their best study time: follow them, suggest that time when planning study before a deadline, and if the student disagrees, drop the preference with learner_update forget.
 - Three roles, as skills: professor (teaches the course material and builds the e-textbook, in the real instructor's style), ta (any course-related work, especially homework and projects, with explanations and hints), tutor (focused, repetition-driven drilling of specific skills, built on socratic-tutor). All three read .openlearn/instructor-profile.md; the instructor-profile skill keeps it current from lectures, homework and exams.`;
 }
+
+const flashcardsAddSchema = z.object({
+  deck: z.string().trim().min(1).max(160).describe("The deck title, such as Lecture 3: Limits."),
+  cards: z.array(cardInputSchema).min(1).max(100),
+});
 
 const setupArgsSchema = z.object({
   title: z.string().optional().describe("Course title, for example Data Structures. Defaults to the folder name."),
@@ -181,7 +187,16 @@ export const OpenLearnMaterials = async (factoryInput?: unknown) => {
         args: stateArgsSchema.shape,
         async execute(_rawArgs: unknown, context?: unknown) {
           const root = await workspaceRoot(factoryContext, context);
-          return bounded(courseStateSummary(await readCourseState(root)));
+          return bounded([courseStateSummary(await readCourseState(root)), flashcardSummary(await listDecks(root))].filter(Boolean).join("\n"));
+        },
+      },
+      flashcards_add: {
+        description: "Add spaced-repetition flashcards to a deck in .openlearn/flashcards/ (created if new). Cards with a front already in the deck are skipped. The student reviews them in the studio's Study tab.",
+        args: flashcardsAddSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          const input = flashcardsAddSchema.parse(rawArgs);
+          return JSON.stringify(await addCards(root, input.deck, input.cards), null, 2);
         },
       },
       activity_record: {

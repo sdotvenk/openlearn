@@ -7,6 +7,7 @@ import { api, apiParsed, launch, learnerSchema, studioStateSchema, type Handoff,
 import { BookView } from "./book.js"
 import { CanvasView } from "./canvas.js"
 import { VoiceView } from "./voice.js"
+import { StudyView, TimerControls, usePomodoro } from "./study.js"
 import { reportContext, type ContextChoices } from "./context.js"
 
 const SHAPE_LABELS: Record<string, string> = { standard: "Standard", desk: "Desk session", voice: "Voice", glance: "Quick check", companion: "Lecture companion", "wind-down": "Wind-down" }
@@ -15,7 +16,7 @@ const REPORT_EVERY_MS = 5 * 60_000
 function Studio() {
   const [data, setData] = useState<StudioState | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<"book" | "canvas" | "voice">(launch.get("voice") ? "voice" : launch.get("canvas") ? "canvas" : "book")
+  const [tab, setTab] = useState<"book" | "canvas" | "voice" | "study">(launch.get("voice") ? "voice" : launch.get("study") ? "study" : launch.get("canvas") ? "canvas" : "book")
   const [sceneId, setSceneId] = useState(launch.get("canvas") ?? "main")
   const [shape, setShape] = useState<Shape | null>(null)
   const [handoffs, setHandoffs] = useState<Handoff[]>([])
@@ -23,6 +24,24 @@ function Studio() {
   const [sound, setSound] = useState(true)
   const [showSaved, setShowSaved] = useState(false)
   const [showNoticed, setShowNoticed] = useState(false)
+  const [focus, setFocus] = useState(false)
+  const pomodoro = usePomodoro(sound)
+
+  useEffect(() => {
+    const onChange = () => { if (!document.fullscreenElement) setFocus(false) }
+    document.addEventListener("fullscreenchange", onChange)
+    return () => document.removeEventListener("fullscreenchange", onChange)
+  }, [])
+
+  const enterFocus = () => {
+    setFocus(true)
+    if (tab === "study") setTab("book")
+    void document.documentElement.requestFullscreen?.().catch(() => undefined)
+  }
+  const exitFocus = () => {
+    setFocus(false)
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+  }
 
   const refresh = () => apiParsed(studioStateSchema, "/state").then(setData, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
   useEffect(() => { void refresh() }, [])
@@ -60,12 +79,24 @@ function Studio() {
   const noticed = data.state.learner.preferences.filter((entry) => entry.source === "learned")
   const title = [data.course?.code, data.course?.title].filter(Boolean).join(" ")
   return (
-    <div className="studio">
+    <div className={focus ? "studio focus" : "studio"}>
+      {focus ? (
+        <div className="focus-bar">
+          <TimerControls pomodoro={pomodoro} compact />
+          {pomodoro.task ? <span className="hint">{pomodoro.task}</span> : null}
+          <div className="tabs">
+            <button type="button" className={tab === "book" ? "active" : ""} onClick={() => setTab("book")}>Book</button>
+            <button type="button" className={tab === "canvas" ? "active" : ""} onClick={() => setTab("canvas")}>Canvas</button>
+          </div>
+          <button type="button" onClick={exitFocus}>Exit focus</button>
+        </div>
+      ) : null}
       <header>
         <h1>{title || "Course"}</h1>
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === "book"} className={tab === "book" ? "active" : ""} onClick={() => setTab("book")}>Book</button>
           <button role="tab" aria-selected={tab === "canvas"} className={tab === "canvas" ? "active" : ""} onClick={() => setTab("canvas")}>Canvas</button>
+          <button role="tab" aria-selected={tab === "study"} className={tab === "study" ? "active" : ""} onClick={() => setTab("study")}>Study</button>
           <button role="tab" aria-selected={tab === "voice"} className={tab === "voice" ? "active" : ""} onClick={() => setTab("voice")}>Voice</button>
         </div>
         {tab === "canvas" && data.scenes.length > 1 ? (
@@ -88,8 +119,9 @@ function Studio() {
           {handoffs.length ? <button type="button" className="saved" onClick={() => setShowSaved(!showSaved)}>Saved for you ({handoffs.length})</button> : null}
         </div>
       </header>
-      {shape?.announce ? <p className="announce" role="status">{shape.announce}</p> : null}
-      {showNoticed && noticed.length ? (
+      {pomodoro.phase !== "idle" && !focus && tab !== "study" ? <div className="timer-strip"><TimerControls pomodoro={pomodoro} compact /></div> : null}
+      {shape?.announce && !focus ? <p className="announce" role="status">{shape.announce}</p> : null}
+      {showNoticed && noticed.length && !focus ? (
         <ul className="saved-list noticed">
           {noticed.map((entry) => (
             <li key={entry.statement}><span>{entry.statement}</span><button type="button" onClick={() => forget(entry.statement)}>Forget this</button></li>
@@ -97,7 +129,7 @@ function Studio() {
           {data.state.learner.bestTime ? <li className="hint">Best time to study so far: the {data.state.learner.bestTime}.</li> : null}
         </ul>
       ) : null}
-      {showSaved && handoffs.length ? (
+      {showSaved && handoffs.length && !focus ? (
         <ul className="saved-list">
           {handoffs.map((handoff) => (
             <li key={handoff.id}><strong>{handoff.title}</strong>{handoff.note ? <span> {handoff.note}</span> : null}<button type="button" onClick={() => markDone(handoff.id)}>Done</button></li>
@@ -107,6 +139,7 @@ function Studio() {
       <main>
         {tab === "book" ? <BookView chapters={data.chapters} initial={launch.get("book") ?? undefined} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} /> : null}
         {tab === "canvas" ? <CanvasView key={sceneId} sceneId={sceneId} chapters={data.chapters} sound={sound} penDefault={shape?.shape === "desk"} /> : null}
+        {tab === "study" ? <StudyView pomodoro={pomodoro} onFocus={enterFocus} /> : null}
         {tab === "voice" ? <VoiceView sound={sound} moving={choices.moving} onSaved={() => void reportContext(choices).then((result) => setHandoffs(result.handoffs), () => undefined)} /> : null}
       </main>
     </div>

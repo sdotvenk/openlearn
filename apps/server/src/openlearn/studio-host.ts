@@ -8,6 +8,7 @@ import { assertChapterFile, keepInBook, listChapters, readChapter } from "./book
 import { listScenes, readScene, recordStudentEvent, assertSceneId } from "./canvas-store.js";
 import { readCourseManifest } from "./course.js";
 import { recordActivity } from "./preferences.js";
+import { assertDeckId, dueCards, gradeSchema, listDecks, readDeck, reviewCard } from "./flashcards.js";
 import { activityInputSchema, applyLearnerChange, completeHandoff, readCourseState, readLearnerModel, recordDeviceReport, updateLearnerModel } from "./course-state.js";
 import { learnMcpToken } from "./learn-mcp-host.js";
 import { runTransform, transformRequestSchema } from "./transform.js";
@@ -24,6 +25,16 @@ export function studioUrl(config: ServerConfig, workspaceId: string, view: { boo
 
 const keepSchema = z.object({ afterId: z.string().max(80), html: z.string().min(1).max(200_000), action: z.string().max(40).default("explain"), localHour: z.number().int().min(0).max(23).optional() });
 const dismissSchema = z.object({ action: z.string().max(40).default("explain"), localHour: z.number().int().min(0).max(23).optional() });
+const reviewSchema = z.object({ cardId: z.string().min(1).max(40), grade: gradeSchema });
+const sessionSchema = z.object({
+  kind: z.enum(["pomodoro", "flashcards"]),
+  minutes: z.number().min(0).max(240),
+  task: z.string().max(200).default(""),
+  right: z.number().int().min(0).optional(),
+  total: z.number().int().min(0).optional(),
+  deck: z.string().max(64).optional(),
+  localHour: z.number().int().min(0).max(23).optional(),
+});
 const forgetSchema = z.object({ statement: z.string().min(1).max(300) });
 
 function json(data: unknown, status = 200): Response {
@@ -102,6 +113,31 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     await updateLearnerModel(workspace.path, (model, now) => applyLearnerChange(model, { outcome: "dismissed" }, now));
     await recordActivity(workspace.path, { surface: "web", kind: "reading", summary: `Dismissed a ${input.action}`, format: input.action, outcome: { kept: false }, ...(input.localHour === undefined ? {} : { localHour: input.localHour }) });
     return json(await readLearnerModel(workspace.path));
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/study", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json({ decks: await listDecks(workspace.path) });
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/flashcards/:deck/due", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const deck = await guard(() => readDeck(workspace.path, assertDeckId(ctx.params.deck ?? "")));
+    if (!deck) throw new ApiError(404, "no_deck", "That deck does not exist.");
+    return json({ id: deck.id, title: deck.title, total: deck.cards.length, due: dueCards(deck).slice(0, 200).map(({ id, front, back, cite, concept }) => ({ id, front, back, cite, concept })) });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/flashcards/:deck/review", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(reviewSchema, await body(ctx));
+    const card = await guard(() => reviewCard(workspace.path, ctx.params.deck ?? "", input.cardId, input.grade));
+    return json({ id: card.id, due: card.schedule.due, intervalDays: card.schedule.intervalDays });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/session", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(sessionSchema, await body(ctx));
+    const summary = input.kind === "pomodoro"
+      ? `Focus session: ${Math.round(input.minutes)} minutes${input.task ? ` on ${input.task}` : ""}`
+      : `Flashcard review${input.deck ? ` (${input.deck})` : ""}: ${input.right ?? 0} of ${input.total ?? 0} remembered`;
+    const outcome = { durationMinutes: input.minutes, ...(input.total ? { right: input.right ?? 0, total: input.total } : {}) };
+    return json(await recordActivity(workspace.path, { surface: "web", kind: input.kind === "pomodoro" ? "other" : "review", summary, format: input.kind, outcome, ...(input.localHour === undefined ? {} : { localHour: input.localHour }) }), 201);
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/forget", "none", async (ctx) => {
     const workspace = await course(ctx);

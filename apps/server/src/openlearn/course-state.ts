@@ -120,7 +120,7 @@ export type Shape = {
 
 const writeQueues = new Map<string, Promise<unknown>>();
 
-function serialized<T>(key: string, task: () => Promise<T>): Promise<T> {
+export function serialized<T>(key: string, task: () => Promise<T>): Promise<T> {
   const previous = writeQueues.get(key) ?? Promise.resolve();
   const next = previous.catch(() => undefined).then(task);
   writeQueues.set(key, next);
@@ -129,7 +129,7 @@ function serialized<T>(key: string, task: () => Promise<T>): Promise<T> {
   });
 }
 
-async function readJson(path: string): Promise<unknown> {
+export async function readJson(path: string): Promise<unknown> {
   try {
     return JSON.parse(await readFile(path, "utf8"));
   } catch (error) {
@@ -138,7 +138,7 @@ async function readJson(path: string): Promise<unknown> {
   }
 }
 
-async function writeJson(path: string, value: unknown): Promise<void> {
+export async function writeJson(path: string, value: unknown): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const temporary = `${path}.tmp-${process.pid}-${randomUUID()}`;
   await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`);

@@ -328,6 +328,49 @@ Each chapter is one self-contained HTML page: textbook/<nn>-<topic-slug>.html. T
 - Previous versions are saved under .openlearn/history/textbook/, so a chapter can always be rolled back.
 `;
 
+const FLASHCARDS_SKILL = `---
+name: "flashcards"
+description: "Make spaced-repetition flashcards from the course materials and run review sessions. Use when the student wants flashcards, wants to memorise definitions, formulas or facts, or asks what to review today."
+---
+
+# Flashcards
+
+1. Find the material with materials_search and materials_read. Make one card per fact, definition, formula, or step the student must recall. Keep the front a precise question and the back short enough to check in a few seconds.
+2. Prefer cards that test understanding over recognition: "Why does … ?" and "What is the next step when … ?" alongside definitions. Write math as LaTeX in \\( … \\).
+3. Give every card a cite (such as materials/lectures/L03.pdf#page=4) and a concept that matches the tutor's subskill names.
+4. Save them with flashcards_add into a deck named after the lecture or topic. Re-adding a card with the same front is ignored, so it is safe to top a deck up.
+5. Reviews happen in the studio's Study tab (open_studio gives the link), which schedules each card from the student's own grade. course_state lists how many cards are due.
+6. Add cards for recurring mistakes from course_state, so what the student gets wrong comes back sooner.
+`;
+
+const FORMULA_SHEET_SKILL = `---
+name: "formula-sheet"
+description: "Build a formula or reference sheet for an exam or topic from the course materials, within the exam's rules on allowed sheets. Use when the student asks for a formula sheet, cheat sheet, crib sheet or reference card."
+---
+
+# Formula sheet
+
+1. Find the exam's rules: allowed sheets, size and sides, from course.json, the syllabus in materials/ and .openlearn/instructor-profile.md. If the exam allows no sheet, say so and offer a study version instead.
+2. Collect every formula, definition, theorem and identity in scope with materials_search and materials_read, in the instructor's notation.
+3. Group by topic in the order the course taught them. For each entry give the formula, when to use it and its conditions, in a few words. Mark the ones the instructor emphasised.
+4. Write textbook/formulas-<scope-slug>.html: a dense, printable page (two or three columns, small type, @media print rules, page size from the exam rules), math as LaTeX in \\( … \\), data-ol-id on every entry and data-cite on each.
+5. Index it with materials_index for textbook/, call open_studio with it, and tell the student it prints from the browser.
+`;
+
+const PROBLEM_TOOLKIT_SKILL = `---
+name: "problem-toolkit"
+description: "Build the course's problem-solving toolkit: the kinds of problems this course asks, how to recognise each one, and the method that solves it, with worked examples from the materials. Use when the student asks how to approach problems, what method to use, or wants a strategy guide before an exam."
+---
+
+# Problem toolkit
+
+1. Collect the problems the course actually asks: homework, worked examples in lectures, past exams in materials/exams/, and the instructor profile's question formats.
+2. Group them into problem types. For each type write: how to recognise it (the cues in the wording), the method as numbered steps, common traps (use recurring mistakes from course_state), and one short worked example with a citation.
+3. Write textbook/toolkit.html with data-ol-id on every type and step, data-cite on each example, an <ol-steps> per method and a closing <ol-quiz> that asks "which method?" for fresh problem statements.
+4. In tutor mode, do not solve the student's graded homework with it; point to the type and the first step only.
+5. Index it with materials_index for textbook/, call open_studio with it, and keep it up to date as new problem types appear.
+`;
+
 export const COURSE_SKILLS: CourseSkill[] = [
   { name: "socratic-tutor", files: { "SKILL.md": SOCRATIC_TUTOR_SKILL, "LICENSE.md": SOCRATIC_TUTOR_LICENSE } },
   { name: "instructor-profile", files: { "SKILL.md": INSTRUCTOR_PROFILE_SKILL } },
@@ -338,4 +381,7 @@ export const COURSE_SKILLS: CourseSkill[] = [
   { name: "study-guide", files: { "SKILL.md": STUDY_GUIDE_SKILL } },
   { name: "practice-exam", files: { "SKILL.md": PRACTICE_EXAM_SKILL } },
   { name: "textbook", files: { "SKILL.md": TEXTBOOK_SKILL } },
+  { name: "flashcards", files: { "SKILL.md": FLASHCARDS_SKILL } },
+  { name: "formula-sheet", files: { "SKILL.md": FORMULA_SHEET_SKILL } },
+  { name: "problem-toolkit", files: { "SKILL.md": PROBLEM_TOOLKIT_SKILL } },
 ];

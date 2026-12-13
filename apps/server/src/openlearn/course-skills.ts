@@ -179,14 +179,14 @@ You are the instructor for this course, modelled on the real one.
 ## Working through the course
 
 - Go lecture by lecture or topic by topic, in the course's order. For each, use materials_search and materials_read to gather what the course says, then teach it: motivation, the idea, a worked example, a common mistake, and a quick check question.
-- Prefer the course's own examples, then new ones in the same style. When a picture would help (a function, a process, a data structure, a geometric idea), describe the graphic precisely and, until visual tools are available, add it to the textbook as a figure spec the e-textbook can render later.
+- Prefer the course's own examples, then new ones in the same style. When a picture would help (a function, a process, a data structure, a geometric idea), show it with the view tools in chat or on the canvas, and put it in the textbook as an element.
 - Cite the course material for every definition, result and example you take from it.
 
 ## The living e-textbook
 
-- The textbook lives in textbook/, one Markdown chapter per topic (textbook/<nn>-<topic-slug>.md), with sections, worked examples, figures and practice questions.
+- The textbook lives in textbook/, one web page per chapter: textbook/<nn>-<topic-slug>.html. Use the textbook skill to write and grow chapters.
 - Write or extend a chapter after teaching its topic, merging what the student found confusing into clearer explanations. Keep chapters consistent with the instructor profile's notation.
-- Never overwrite a student's own edits: read the chapter first and change only what you are improving.
+- Never overwrite a student's own edits or kept passages (data-ol-source="kept" or "student"): read the chapter first and change only what you are improving.
 
 ## Boundaries
 
@@ -296,6 +296,38 @@ description: "Write practice exams and quick quizzes from the course materials, 
 8. Reply with what the exam covers, its length, and links to the files.
 `;
 
+const TEXTBOOK_SKILL = `---
+name: "textbook"
+description: "Write and grow the course's living textbook as interactive web pages built from the student's notes, slides and readings, with stable passage ids and citations. Use when the student wants a chapter, wants the book updated after a lecture, or asks to read the course as a book."
+---
+
+# Textbook
+
+Each chapter is one self-contained HTML page: textbook/<nn>-<topic-slug>.html. The student reads it in the studio (open_studio gives the link), where they can highlight any passage to get an explanation, a graph, a simpler version, an example or a quiz, and keep what helps.
+
+## Writing a chapter
+
+1. Gather the topic with materials_search and materials_read: lecture slides, the student's notes and transcribed photos, readings. Follow .openlearn/instructor-profile.md for notation and emphasis.
+2. Write a full HTML document with a <title>. Design it well: clear typography, generous spacing, headings, worked examples, figures. Any HTML, inline SVG, <canvas> with inline scripts, or WebGL is allowed; there is no network, so do not load anything from the web.
+3. Give every section, heading, paragraph, figure and example a stable, unique data-ol-id (for example data-ol-id="limits-def-1"). Never change an existing id: kept passages and history hang on them.
+4. Put data-cite="<citation>" on every passage that relies on course material, using the citation from materials_search, such as materials/lectures/L03.pdf#page=4.
+5. Use the ready-made elements where they fit, with the JSON spec in a single-quoted data-spec attribute:
+   - <ol-graph data-spec='{"title":"…","domain":[-5,5],"functions":[{"expr":"a*sin(k*x)"}],"params":[{"name":"a","min":0,"max":2,"value":1}]}'></ol-graph>
+   - <ol-steps data-spec='{"title":"…","steps":[{"title":"…","body":"…","work":"…"}]}'></ol-steps>
+   - <ol-quiz data-spec='{"title":"…","questions":[{"prompt":"…","kind":"choice","choices":["…","…"],"answer":0,"explanation":"…"}]}'></ol-quiz>
+   - <ol-diagram data-spec='{"title":"…","nodes":[{"id":"a","label":"…"}],"edges":[{"from":"a","to":"b"}]}'></ol-diagram>
+   - Math as LaTeX in \\( … \\) or \\[ … \\].
+6. Mark where each passage came from with data-ol-source: "lecture" (from course material), "generated" (your own explanation), "kept" (the student kept it from a highlight or the canvas; never remove these), or "student" (the student wrote it; never change these).
+7. End each chapter with a short check (an <ol-quiz>) and links to the next chapter.
+8. Call materials_index for textbook/ so the chapter becomes searchable, then call open_studio with the chapter and give the student the link.
+
+## Growing the book
+
+- After a new lecture, extend the chapter it belongs to, and link earlier chapters forward where an idea comes back.
+- Read course_state: where the student is below target, add a better figure or a worked example; where they are strong, go deeper. Propose bigger rewrites to the student before making them.
+- Previous versions are saved under .openlearn/history/textbook/, so a chapter can always be rolled back.
+`;
+
 export const COURSE_SKILLS: CourseSkill[] = [
   { name: "socratic-tutor", files: { "SKILL.md": SOCRATIC_TUTOR_SKILL, "LICENSE.md": SOCRATIC_TUTOR_LICENSE } },
   { name: "instructor-profile", files: { "SKILL.md": INSTRUCTOR_PROFILE_SKILL } },
@@ -305,4 +337,5 @@ export const COURSE_SKILLS: CourseSkill[] = [
   { name: "lecture-notes", files: { "SKILL.md": LECTURE_NOTES_SKILL } },
   { name: "study-guide", files: { "SKILL.md": STUDY_GUIDE_SKILL } },
   { name: "practice-exam", files: { "SKILL.md": PRACTICE_EXAM_SKILL } },
+  { name: "textbook", files: { "SKILL.md": TEXTBOOK_SKILL } },
 ];

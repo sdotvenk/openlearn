@@ -28,6 +28,7 @@ import {
 export type LearnMcpOptions = {
   viewHtml: string
   readProgressFile?: (file: string) => Promise<unknown>
+  register?: (server: McpServer) => void
 }
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
@@ -198,5 +199,6 @@ export function createLearnMcpServer(options: LearnMcpOptions): McpServer {
     return viewResult(parsed.data, progressFallback(parsed.data))
   })
 
+  options.register?.(server)
   return server
 }

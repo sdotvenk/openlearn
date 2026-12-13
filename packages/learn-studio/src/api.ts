@@ -1,0 +1,54 @@
+import { z } from "zod"
+
+const handoffSchema = z.object({ id: z.string(), title: z.string(), note: z.string(), needs: z.string(), from: z.string(), createdAt: z.string() })
+
+const shapeSchema = z.object({ shape: z.string(), why: z.array(z.string()), primitives: z.object({ show: z.string(), await: z.string(), say: z.string() }), pieces: z.string(), announce: z.string().optional() }).passthrough()
+
+export const contextResultSchema = z.object({ shape: shapeSchema, handoffs: z.array(handoffSchema) }).passthrough()
+
+export type Shape = z.infer<typeof shapeSchema>
+export type Handoff = z.infer<typeof handoffSchema>
+
+export const studioStateSchema = z.object({
+  course: z.object({ title: z.string(), code: z.string().optional() }).passthrough().nullable(),
+  state: z.object({ handoffs: z.array(handoffSchema), upcoming: z.array(z.object({ title: z.string(), date: z.string(), kind: z.string() }).passthrough()) }).passthrough(),
+  chapters: z.array(z.object({ file: z.string(), title: z.string() })),
+  scenes: z.array(z.object({ id: z.string(), title: z.string(), revision: z.number() }).passthrough()),
+})
+
+export type Chapter = { file: string; title: string }
+export type SceneSummary = { id: string; title: string; revision: number }
+
+function readHash(): URLSearchParams {
+  return new URLSearchParams(window.location.hash.replace(/^#/, ""))
+}
+
+export const launch = readHash()
+const token = launch.get("t") ?? ""
+const base = window.location.pathname.replace(/\/$/, "")
+
+type ApiInit = { method?: string; body?: unknown; signal?: AbortSignal }
+
+export async function api(path: string, init: ApiInit = {}): Promise<unknown> {
+  const response = await fetch(`${base}/api${path}`, {
+    method: init.method ?? (init.body === undefined ? "GET" : "POST"),
+    headers: { authorization: `Bearer ${token}`, ...(init.body === undefined ? {} : { "content-type": "application/json" }) },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    signal: init.signal,
+  })
+  const text = await response.text()
+  const data: unknown = text ? JSON.parse(text) : null
+  if (!response.ok) {
+    const message = data && typeof data === "object" && "message" in data && typeof data.message === "string" ? data.message : `Request failed (${response.status})`
+    throw new Error(message)
+  }
+  return data
+}
+
+export type StudioState = z.infer<typeof studioStateSchema>
+
+export async function apiParsed<T>(schema: z.ZodType<T>, path: string, init: ApiInit = {}): Promise<T> {
+  return schema.parse(await api(path, init))
+}
+
+export const htmlResultSchema = z.object({ html: z.string() })

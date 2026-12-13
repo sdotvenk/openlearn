@@ -1,10 +1,15 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { createLearnMcpServer, readTutorProgressFile } from "@openwork/learn-mcp";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { createLearnMcpServer, describeScene, readTutorProgressFile } from "@openwork/learn-mcp";
+import { runCanvasProgram } from "@openwork/learn-mcp/canvas-runner";
+import { z } from "zod";
 import { learnViewHtml } from "@openwork/learn-mcp/view-html";
 import { readRuntimeOpencodeConfig, runtimeMcpMap, writeRuntimeOpencodeConfig } from "../runtime-opencode-config-store.js";
 import type { ServerConfig, WorkspaceInfo } from "../types.js";
 import { readCourseManifest } from "./course.js";
+import { assertSceneId, readScene, waitForStudentEvent, writeScene } from "./canvas-store.js";
+import { studioUrl } from "./studio-host.js";
 
 export const OPENLEARN_MCP_NAME = "openlearn";
 
@@ -67,6 +72,7 @@ export async function handleLearnMcpRequest(config: ServerConfig, request: Reque
   const server = createLearnMcpServer({
     viewHtml: learnViewHtml,
     readProgressFile: (file) => readTutorProgressFile(workspace.path, file),
+    register: (mcp) => registerCourseTools(mcp, config, workspace),
   });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -76,4 +82,49 @@ export async function handleLearnMcpRequest(config: ServerConfig, request: Reque
   });
   await server.connect(transport);
   return transport.handleRequest(request);
+}
+
+const CANVAS_PROGRAM_GUIDE = `Write a short JavaScript program (top-level await allowed, return a value) that drives the canvas through these tools only:
+- await tools.canvas.read({ region? }) -> { title, revision, objects }
+- await tools.canvas.apply({ ops }) with ops [{ op: "add", object }, { op: "update", id, set }, { op: "remove", id }, { op: "clear" }]
+- await tools.canvas.animate({ steps: [{ at, target, effect: "appear" | "highlight" | "move" | "fade", to?, duration?, cue? }] })
+- await tools.canvas.await({ kind: "answer" | "strokes" | "selection" | "any", target?, prompt?, timeoutSeconds? }) -> the student's event or null
+- await tools.canvas.say({ text, speak? })
+- await tools.check.numeric({ answer, expected, tolerance? }) and tools.check.equivalent({ answer, expected, variables? }) -> { right }
+Objects all have id, x, y (and optional w, h, group, layer) plus by type: text {text, size?, emphasis?}; math {latex}; shape {shape: "rect"|"ellipse", label?, tone?}; arrow {x2, y2, label?}; ink {points}; view {spec: a show_graph/show_diagram/show_steps/show_quiz/show_progress spec with its kind}; web {html: a sandboxed page with no network}; input {prompt, answer: "text"|"number"|"choice"|"ink", choices?}; excerpt {path, citation, text}.
+The program has no files, network or processes. Pose a problem, await the student, check, respond and loop in one program instead of many calls. Never give away graded answers in tutor mode.`;
+
+function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: WorkspaceInfo): void {
+  const sceneArg = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).default("main").describe("Canvas id; each topic or session can have its own. Defaults to main.");
+  mcp.registerTool("open_studio", {
+    title: "Open the course studio",
+    description: "Get the link to the student's studio for this course: the living textbook (with highlight-to-explain) and the shared canvas. Give the link to the student when they want to read the book or work on the canvas.",
+    inputSchema: { book: z.string().max(130).optional().describe("A chapter file under textbook/ to open, such as 03-limits.html."), canvas: z.string().max(64).optional().describe("A canvas id to open.") },
+    annotations: { readOnlyHint: true },
+  }, async (args) => ({ content: [{ type: "text", text: studioUrl(config, workspace.id, args) }] }));
+
+  mcp.registerTool("canvas_read", {
+    title: "Read the canvas",
+    description: "Read a canvas as structured objects with coordinates, including the student's ink, answers and selections.",
+    inputSchema: { scene: sceneArg },
+    annotations: { readOnlyHint: true },
+  }, async (args) => ({ content: [{ type: "text", text: JSON.stringify(describeScene(await readScene(workspace.path, assertSceneId(args.scene)))) }] }));
+
+  mcp.registerTool("canvas_run", {
+    title: "Run a canvas program",
+    description: `Teach on the shared canvas the student sees in the studio. ${CANVAS_PROGRAM_GUIDE}`,
+    inputSchema: { scene: sceneArg, title: z.string().max(160).optional().describe("Title for a new canvas."), code: z.string().min(1).max(60_000) },
+  }, async (args, extra) => {
+    const sceneId = assertSceneId(args.scene);
+    if (args.title) await writeScene(workspace.path, { ...(await readScene(workspace.path, sceneId)), title: args.title });
+    const result = await runCanvasProgram({
+      readScene: () => readScene(workspace.path, sceneId),
+      writeScene: (scene) => writeScene(workspace.path, scene),
+      waitForEvent: (filter) => waitForStudentEvent(workspace.path, sceneId, filter, extra.signal),
+    }, args.code);
+    return {
+      isError: !result.ok,
+      content: [{ type: "text", text: JSON.stringify({ ...result, studio: studioUrl(config, workspace.id, { canvas: sceneId }) }, null, 2) }],
+    };
+  });
 }

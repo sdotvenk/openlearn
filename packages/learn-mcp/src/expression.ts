@@ -210,3 +210,19 @@ export function evaluate(expression: Expression, scope: Record<string, number>):
     }
   }
 }
+
+export function expressionsEquivalent(left: string, right: string, variables: string[] = ["x"], samples = 24): boolean {
+  const first = parseExpression(left)
+  const second = parseExpression(right)
+  let compared = 0
+  for (let index = 0; index < samples * 4 && compared < samples; index++) {
+    const scope: Record<string, number> = {}
+    for (const name of variables) scope[name] = Math.sin(index * 12.9898 + name.length * 78.233) * 7.3
+    const a = evaluate(first, scope)
+    const b = evaluate(second, scope)
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue
+    compared++
+    if (Math.abs(a - b) > 1e-7 * Math.max(1, Math.abs(a), Math.abs(b))) return false
+  }
+  return compared > 0
+}

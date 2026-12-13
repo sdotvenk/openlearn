@@ -1,0 +1,118 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { learnStudioHtml } from "@openwork/learn-studio/html";
+import { z } from "zod";
+import { ApiError } from "../errors.js";
+import { addRoute, type RequestContext, type Route } from "../routes/registry.js";
+import type { ServerConfig, WorkspaceInfo } from "../types.js";
+import { assertChapterFile, keepInBook, listChapters, readChapter } from "./book.js";
+import { listScenes, readScene, recordStudentEvent, assertSceneId } from "./canvas-store.js";
+import { readCourseManifest } from "./course.js";
+import { activityInputSchema, appendActivity, applyLearnerChange, completeHandoff, readCourseState, recordDeviceReport, updateLearnerModel } from "./course-state.js";
+import { learnMcpToken } from "./learn-mcp-host.js";
+import { runTransform, transformRequestSchema } from "./transform.js";
+
+export function studioToken(config: ServerConfig, workspaceId: string): string {
+  return createHmac("sha256", learnMcpToken(config, workspaceId)).update("studio").digest("base64url");
+}
+
+export function studioUrl(config: ServerConfig, workspaceId: string, view: { book?: string; canvas?: string } = {}): string {
+  const hash = new URLSearchParams({ t: studioToken(config, workspaceId), ...(view.book ? { book: view.book } : {}), ...(view.canvas ? { canvas: view.canvas } : {}) });
+  return `http://127.0.0.1:${config.port}/openlearn/studio/${encodeURIComponent(workspaceId)}#${hash.toString()}`;
+}
+
+const keepSchema = z.object({ afterId: z.string().max(80), html: z.string().min(1).max(200_000), action: z.string().max(40).default("explain") });
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
+
+export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerConfig): void {
+  const course = async (ctx: RequestContext, needsToken = true): Promise<WorkspaceInfo> => {
+    const workspace = config.workspaces.find((entry) => entry.id === ctx.params.ws);
+    if (needsToken) {
+      const header = ctx.request.headers.get("authorization") ?? "";
+      const supplied = Buffer.from(header.startsWith("Bearer ") ? header.slice(7) : "");
+      const expected = Buffer.from(studioToken(config, ctx.params.ws ?? ""));
+      if (!workspace || supplied.byteLength !== expected.byteLength || !timingSafeEqual(supplied, expected)) throw new ApiError(401, "unauthorized", "This studio link has expired. Ask the tutor for a new one.");
+    }
+    if (!workspace || !(await readCourseManifest(workspace.path).catch(() => null))) throw new ApiError(404, "not_a_course", "This workspace is not an OpenLearn course.");
+    return workspace;
+  };
+  const body = async (ctx: RequestContext): Promise<unknown> => {
+    const text = await ctx.request.text();
+    try {
+      return text ? JSON.parse(text) : {};
+    } catch {
+      throw new ApiError(400, "invalid_json", "The request body is not JSON.");
+    }
+  };
+  const parse = <T>(schema: z.ZodType<T>, value: unknown): T => {
+    const parsed = schema.safeParse(value);
+    if (!parsed.success) throw new ApiError(400, "invalid_payload", parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "));
+    return parsed.data;
+  };
+  const guard = <T>(task: () => Promise<T>): Promise<T> => task().catch((error: unknown) => {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(400, "openlearn_error", error instanceof Error ? error.message : String(error));
+  });
+
+  addRoute(routes, "GET", "/openlearn/studio/:ws", "none", async (ctx) => {
+    await course(ctx, false);
+    return new Response(learnStudioHtml, {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; frame-src 'self' blob: data:; child-src blob: data:; connect-src 'self'",
+        "referrer-policy": "no-referrer",
+      },
+    });
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/state", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const [state, chapters, scenes, manifest] = await Promise.all([readCourseState(workspace.path), listChapters(workspace.path), listScenes(workspace.path), readCourseManifest(workspace.path)]);
+    return json({ course: manifest, state, chapters, scenes });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/context", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(async () => recordDeviceReport(workspace.path, await body(ctx))));
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/book/:file", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json({ file: ctx.params.file, html: await guard(() => readChapter(workspace.path, assertChapterFile(ctx.params.file ?? ""))) });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/book/:file/keep", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(keepSchema, await body(ctx));
+    const kept = await guard(() => keepInBook(workspace.path, ctx.params.file ?? "", input.afterId, input.html, { action: input.action, from: "highlight" }));
+    await updateLearnerModel(workspace.path, (model, now) => applyLearnerChange(model, { outcome: "kept" }, now));
+    return json(kept, 201);
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/activity", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await appendActivity(workspace.path, parse(activityInputSchema, await body(ctx))), 201);
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/dismiss", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await updateLearnerModel(workspace.path, (model, now) => applyLearnerChange(model, { outcome: "dismissed" }, now)));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/transform", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(transformRequestSchema, await body(ctx));
+    return json(await guard(() => runTransform(config, workspace, input, ctx.request.signal)));
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/canvas/:scene", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => readScene(workspace.path, assertSceneId(ctx.params.scene ?? ""))));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/canvas/:scene/events", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const value = await body(ctx);
+    return json(await guard(() => recordStudentEvent(workspace.path, ctx.params.scene ?? "", value)), 201);
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/handoffs/:id/done", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const done = await completeHandoff(workspace.path, ctx.params.id ?? "");
+    if (!done) throw new ApiError(404, "handoff_not_found", "That saved item does not exist.");
+    return json(done);
+  });
+}

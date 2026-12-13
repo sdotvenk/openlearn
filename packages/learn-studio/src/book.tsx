@@ -1,0 +1,121 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import { bookRuntimeSource } from "../dist/book-runtime.js"
+import { api, apiParsed, htmlResultSchema, type Chapter } from "./api.js"
+
+type Selection = { text: string; olId: string; rect: { x: number; y: number; width: number; height: number; bottom: number } }
+type Pending = { requestId: string; olId: string; action: string; html?: string }
+
+const ACTIONS = [
+  { id: "explain", label: "Explain" },
+  { id: "graph", label: "Graph this" },
+  { id: "simpler", label: "Simpler" },
+  { id: "example", label: "Example" },
+  { id: "quiz", label: "Quiz me" },
+] as const
+
+const SANDBOX_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:"
+
+export function chapterDocument(html: string): string {
+  const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${SANDBOX_CSP}"><meta name="viewport" content="width=device-width, initial-scale=1">`
+  const runtime = `<script>${bookRuntimeSource.replace(/<(!--|\/?script)/gi, (_match, tag: string) => `\\x3C${tag}`)}</script>`
+  const withHead = /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, (_match, attributes: string) => `<head${attributes}>${head}`) : `<!doctype html><html><head>${head}</head><body>${html}</body></html>`
+  return /<\/body>/i.test(withHead) ? withHead.replace(/<\/body>/i, () => `${runtime}</body>`) : `${withHead}${runtime}`
+}
+
+export function BookView(props: { chapters: Chapter[]; initial?: string; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void }) {
+  const [file, setFile] = useState(props.initial ?? props.chapters[0]?.file ?? "")
+  const [html, setHtml] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const [question, setQuestion] = useState("")
+  const frame = useRef<HTMLIFrameElement>(null)
+  const pending = useRef(new Map<string, Pending>())
+
+  const load = (target: string) => {
+    if (!target) return
+    setError(null)
+    apiParsed(htmlResultSchema, `/book/${encodeURIComponent(target)}`).then((result) => setHtml(result.html), (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
+  }
+  useEffect(() => load(file), [file])
+  const srcDoc = useMemo(() => (html === null ? undefined : chapterDocument(html)), [html])
+
+  const toFrame = (message: Record<string, unknown>) => frame.current?.contentWindow?.postMessage(message, "*")
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow) return
+      const data: unknown = event.data
+      if (!data || typeof data !== "object" || !("source" in data) || data.source !== "openlearn-book" || !("type" in data)) return
+      if (data.type === "selection" && "text" in data && "olId" in data && "rect" in data) {
+        const rect = data.rect
+        if (rect && typeof rect === "object" && "x" in rect && "bottom" in rect && "width" in rect && "y" in rect && "height" in rect) {
+          setSelection({ text: String(data.text), olId: String(data.olId), rect: { x: Number(rect.x), y: Number(rect.y), width: Number(rect.width), height: Number(rect.height), bottom: Number(rect.bottom) } })
+        }
+      }
+      if (data.type === "clear") setSelection(null)
+      if (data.type === "keep" && "requestId" in data) {
+        const item = pending.current.get(String(data.requestId))
+        if (!item?.html) return
+        api(`/book/${encodeURIComponent(file)}/keep`, { body: { afterId: item.olId, html: item.html, action: item.action } }).then(() => {
+          pending.current.delete(item.requestId)
+          load(file)
+          props.onChanged()
+        }, (cause: unknown) => toFrame({ type: "preview", requestId: item.requestId, olId: item.olId, state: "error", error: cause instanceof Error ? cause.message : String(cause) }))
+      }
+      if (data.type === "dismiss" && "requestId" in data) {
+        pending.current.delete(String(data.requestId))
+        toFrame({ type: "remove-preview", requestId: String(data.requestId) })
+        void api("/dismiss", { body: {} }).catch(() => undefined)
+      }
+      if (data.type === "quiz-results" && "text" in data) {
+        void api("/activity", { body: { surface: "web", kind: "quiz", summary: String(data.text).slice(0, 600) } }).catch(() => undefined)
+      }
+    }
+    window.addEventListener("message", onMessage)
+    return () => window.removeEventListener("message", onMessage)
+  }, [file])
+
+  const run = (action: string, label: string, ask?: string) => {
+    if (!selection) return
+    const requestId = `r${Date.now().toString(36)}`
+    const item: Pending = { requestId, olId: selection.olId, action }
+    pending.current.set(requestId, item)
+    toFrame({ type: "preview", requestId, olId: item.olId, state: "loading", label })
+    setSelection(null)
+    setQuestion("")
+    apiParsed(htmlResultSchema, "/transform", { body: { file, olId: item.olId, selection: selection.text, action, ...(ask ? { question: ask } : {}) } }).then(
+      (result) => {
+        item.html = result.html
+        toFrame({ type: "preview", requestId, olId: item.olId, state: "ready", html: result.html, label })
+      },
+      (cause: unknown) => toFrame({ type: "preview", requestId, olId: item.olId, state: "error", label, error: cause instanceof Error ? cause.message : String(cause) }),
+    )
+  }
+
+  if (!props.chapters.length) {
+    return <div className="empty"><h2>No chapters yet</h2><p>Ask the professor to start the textbook from your notes and slides. Chapters appear here as they are written.</p></div>
+  }
+  const frameBox = frame.current?.getBoundingClientRect()
+  return (
+    <div className="book">
+      <nav className="chapters" aria-label="Chapters">
+        {props.chapters.map((chapter) => (
+          <button key={chapter.file} type="button" className={chapter.file === file ? "active" : ""} onClick={() => setFile(chapter.file)}>{chapter.title}</button>
+        ))}
+      </nav>
+      <div className="page">
+        {error ? <p className="status">{error}</p> : null}
+        {srcDoc ? <iframe ref={frame} title="Chapter" sandbox="allow-scripts" srcDoc={srcDoc} /> : <p className="status">Loading…</p>}
+        {selection && frameBox ? (
+          <div className="selection-menu" role="toolbar" aria-label="Transform the selection" style={{ left: Math.max(8, Math.min(selection.rect.x, frameBox.width - 420)), top: selection.rect.bottom + 8 }}>
+            {ACTIONS.map((action) => <button key={action.id} type="button" onClick={() => run(action.id, action.label)}>{action.label}</button>)}
+            <button type="button" onClick={() => { props.onPinToCanvas(selection.text, file); setSelection(null) }}>Open on canvas</button>
+            <form onSubmit={(event) => { event.preventDefault(); if (question.trim()) run("ask", "Answer", question.trim()) }}>
+              <input aria-label="Ask about the selection" placeholder="Ask about this…" value={question} onChange={(event) => setQuestion(event.target.value)} />
+            </form>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}

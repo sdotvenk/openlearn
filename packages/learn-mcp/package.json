@@ -13,6 +13,24 @@
     "./view-html": {
       "types": "./dist/view-html.d.ts",
       "default": "./dist/view-html.js"
+    },
+    "./canvas-runner": {
+      "types": "./src/canvas-runner.ts",
+      "development": "./src/canvas-runner.ts",
+      "default": "./src/canvas-runner.ts"
+    },
+    "./view": {
+      "types": "./src/view/spec-view.tsx",
+      "default": "./src/view/spec-view.tsx"
+    },
+    "./view/theme.css": "./src/view/theme.css",
+    "./spec": {
+      "types": "./src/spec.ts",
+      "default": "./src/spec.ts"
+    },
+    "./canvas": {
+      "types": "./src/canvas.ts",
+      "default": "./src/canvas.ts"
     }
   },
   "files": [
@@ -31,7 +49,9 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "zod": "^4.6.6"
+    "zod": "^4.6.6",
+    "@openwork/codemode": "workspace:*",
+    "effect": "4.0.6"
   },
   "devDependencies": {
     "@types/react": "19.2.14",

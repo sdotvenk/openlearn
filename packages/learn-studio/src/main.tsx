@@ -1,0 +1,101 @@
+import { useEffect, useState } from "react"
+import { createRoot } from "react-dom/client"
+import "@openwork/learn-mcp/view/theme.css"
+import "katex/dist/katex.min.css"
+import "./studio.css"
+import { api, apiParsed, launch, studioStateSchema, type Handoff, type Shape, type StudioState } from "./api.js"
+import { BookView } from "./book.js"
+import { CanvasView } from "./canvas.js"
+import { reportContext, type ContextChoices } from "./context.js"
+
+const SHAPE_LABELS: Record<string, string> = { standard: "Standard", desk: "Desk session", voice: "Voice", glance: "Quick check", companion: "Lecture companion", "wind-down": "Wind-down" }
+const REPORT_EVERY_MS = 5 * 60_000
+
+function Studio() {
+  const [data, setData] = useState<StudioState | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<"book" | "canvas">(launch.get("canvas") ? "canvas" : "book")
+  const [sceneId, setSceneId] = useState(launch.get("canvas") ?? "main")
+  const [shape, setShape] = useState<Shape | null>(null)
+  const [handoffs, setHandoffs] = useState<Handoff[]>([])
+  const [choices, setChoices] = useState<ContextChoices>({ lecture: false })
+  const [sound, setSound] = useState(true)
+  const [showSaved, setShowSaved] = useState(false)
+
+  const refresh = () => apiParsed(studioStateSchema, "/state").then(setData, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
+  useEffect(() => { void refresh() }, [])
+
+  useEffect(() => {
+    let stopped = false
+    const send = () => reportContext(choices).then((result) => {
+      if (stopped) return
+      setShape(result.shape)
+      setHandoffs(result.handoffs)
+    }, () => undefined)
+    void send()
+    const timer = window.setInterval(send, REPORT_EVERY_MS)
+    const onVisible = () => { if (document.visibilityState === "visible") void send() }
+    document.addEventListener("visibilitychange", onVisible)
+    window.addEventListener("resize", onVisible)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+      document.removeEventListener("visibilitychange", onVisible)
+      window.removeEventListener("resize", onVisible)
+    }
+  }, [choices])
+
+  const pinToCanvas = (text: string, file: string) => {
+    void api(`/canvas/${sceneId}/events`, { body: { kind: "selection", target: `textbook/${file}`, value: text, question: "Work through this passage with me" } }).then(() => setTab("canvas"))
+  }
+  const markDone = (id: string) => void api(`/handoffs/${id}/done`, { body: {} }).then(() => setHandoffs((current) => current.filter((entry) => entry.id !== id)))
+
+  if (error) return <main className="fatal"><h1>OpenLearn studio</h1><p>{error}</p></main>
+  if (!data) return <main className="fatal"><p className="status">Loading your course…</p></main>
+  const title = [data.course?.code, data.course?.title].filter(Boolean).join(" ")
+  return (
+    <div className="studio">
+      <header>
+        <h1>{title || "Course"}</h1>
+        <div className="tabs" role="tablist">
+          <button role="tab" aria-selected={tab === "book"} className={tab === "book" ? "active" : ""} onClick={() => setTab("book")}>Book</button>
+          <button role="tab" aria-selected={tab === "canvas"} className={tab === "canvas" ? "active" : ""} onClick={() => setTab("canvas")}>Canvas</button>
+        </div>
+        {tab === "canvas" && data.scenes.length > 1 ? (
+          <select aria-label="Canvas" value={sceneId} onChange={(event) => setSceneId(event.target.value)}>
+            {data.scenes.map((scene) => <option key={scene.id} value={scene.id}>{scene.title}</option>)}
+          </select>
+        ) : null}
+        <div className="context">
+          <label><input type="checkbox" checked={choices.lecture} onChange={(event) => setChoices({ ...choices, lecture: event.target.checked })} /> In a lecture</label>
+          <select aria-label="Time available" value={choices.freeMinutes ?? ""} onChange={(event) => setChoices({ ...choices, freeMinutes: event.target.value ? Number(event.target.value) : undefined })}>
+            <option value="">Time: open</option>
+            <option value="2">2 minutes</option>
+            <option value="20">20 minutes</option>
+            <option value="60">An hour</option>
+          </select>
+          <label><input type="checkbox" checked={sound} onChange={(event) => setSound(event.target.checked)} /> Sound</label>
+          {shape ? <span className="shape-chip" title={shape.why.join(", ")}>{SHAPE_LABELS[shape.shape] ?? shape.shape}</span> : null}
+          {handoffs.length ? <button type="button" className="saved" onClick={() => setShowSaved(!showSaved)}>Saved for you ({handoffs.length})</button> : null}
+        </div>
+      </header>
+      {shape?.announce ? <p className="announce" role="status">{shape.announce}</p> : null}
+      {showSaved && handoffs.length ? (
+        <ul className="saved-list">
+          {handoffs.map((handoff) => (
+            <li key={handoff.id}><strong>{handoff.title}</strong>{handoff.note ? <span> {handoff.note}</span> : null}<button type="button" onClick={() => markDone(handoff.id)}>Done</button></li>
+          ))}
+        </ul>
+      ) : null}
+      <main>
+        {tab === "book"
+          ? <BookView chapters={data.chapters} initial={launch.get("book") ?? undefined} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} />
+          : <CanvasView key={sceneId} sceneId={sceneId} chapters={data.chapters} sound={sound} penDefault={shape?.shape === "desk"} />}
+      </main>
+    </div>
+  )
+}
+
+const root = document.getElementById("root")
+if (!root) throw new Error("The studio root is missing.")
+createRoot(root).render(<Studio />)

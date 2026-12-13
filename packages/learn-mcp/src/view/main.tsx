@@ -3,11 +3,7 @@ import { createRoot } from "react-dom/client"
 import { useApp, useHostStyles } from "@modelcontextprotocol/ext-apps/react"
 import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps"
 import { viewPayloadSchema, type ViewSpec } from "../spec.js"
-import { GraphView } from "./graph.js"
-import { DiagramView } from "./diagram.js"
-import { StepsView } from "./steps.js"
-import { ProgressView } from "./progress.js"
-import { QuizView } from "./quiz.js"
+import { SpecView } from "./spec-view.js"
 import "./theme.css"
 
 type ToolResult = { structuredContent?: unknown; isError?: boolean }
@@ -19,13 +15,6 @@ function readSpec(result: ToolResult): ViewSpec {
   return parsed.data.spec
 }
 
-export function SpecView({ spec, onSendResults }: { spec: ViewSpec; onSendResults?: (text: string) => Promise<void> }) {
-  if (spec.kind === "graph") return <GraphView spec={spec} />
-  if (spec.kind === "diagram") return <DiagramView spec={spec} />
-  if (spec.kind === "steps") return <StepsView spec={spec} />
-  if (spec.kind === "quiz") return <QuizView spec={spec} onSendResults={onSendResults} />
-  return <ProgressView spec={spec} />
-}
 
 function HostedView() {
   const [received, setReceived] = useState<{ spec: ViewSpec; revision: number } | null>(null)

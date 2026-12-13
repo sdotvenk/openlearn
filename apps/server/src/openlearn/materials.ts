@@ -8,7 +8,7 @@ import { MATERIALS_DIR, OPENLEARN_DIR } from "./course.js";
 
 export const INDEX_FILENAME = "index.json";
 export const INDEX_VERSION = 1;
-export const MATERIAL_EXTENSIONS = new Set([".pdf", ".pptx", ".docx", ".md", ".markdown", ".txt"]);
+export const MATERIAL_EXTENSIONS = new Set([".pdf", ".pptx", ".docx", ".md", ".markdown", ".txt", ".html"]);
 export const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic", ".heif"]);
 export const HEIF_EXTENSIONS = new Set([".heic", ".heif"]);
 export const CONVERT_FIRST_EXTENSIONS = new Map([[".one", "export the OneNote section to PDF or Word first"]]);
@@ -176,6 +176,29 @@ async function docxUnits(bytes: Uint8Array): Promise<{ units: MaterialUnit[]; tr
   return { units, truncated: outline.truncated };
 }
 
+function htmlText(html: string): string {
+  return html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<br\s*\/?>|<\/(p|li|h[1-6]|div|section)>/gi, "\n").replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+}
+
+export function htmlUnits(html: string): MaterialUnit[] {
+  const units: MaterialUnit[] = [];
+  const pattern = /<(section|h[1-3])\b[^>]*\bdata-ol-id=["']([A-Za-z0-9_-]{1,80})["'][^>]*>/gi;
+  const starts = [...html.matchAll(pattern)].map((match) => ({ id: match[2] ?? "", index: match.index ?? 0 }));
+  if (!starts.length) {
+    const text = htmlText(html);
+    return text ? [{ locator: "part=1", label: "Page", text }] : [];
+  }
+  starts.forEach((start, position) => {
+    const end = starts[position + 1]?.index ?? html.length;
+    const chunk = html.slice(start.index, end);
+    const heading = /<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/i.exec(chunk)?.[1];
+    const text = htmlText(chunk);
+    if (text) units.push({ locator: `id=${start.id}`, label: heading ? htmlText(heading) : start.id, text });
+  });
+  return units;
+}
+
 export async function extractMaterialUnits(path: string, bytes: Uint8Array): Promise<{ units: MaterialUnit[]; truncated: boolean }> {
   const extension = extname(path).toLowerCase();
   if (extension === ".pdf") return { units: await pdfUnits(bytes), truncated: false };
@@ -184,6 +207,7 @@ export async function extractMaterialUnits(path: string, bytes: Uint8Array): Pro
   const text = new TextDecoder("utf-8").decode(bytes);
   if (extension === ".md" || extension === ".markdown") return { units: markdownUnits(text), truncated: false };
   if (extension === ".txt") return { units: plainTextUnits(text), truncated: false };
+  if (extension === ".html") return { units: htmlUnits(text), truncated: false };
   throw new Error(`Unsupported material type ${JSON.stringify(extension || "(none)")}.`);
 }
 

@@ -142,6 +142,7 @@ import { registerOpencodeConnectionsImportRoutes } from "./routes/opencode-conne
 import { registerUiControlRoutes } from "./routes/ui-control.js";
 import { registerWorkspaceRoutes } from "./routes/workspaces.js";
 import { registerOpenLearnRoutes } from "./routes/openlearn.js";
+import { registerOpenLearnStudioRoutes } from "./openlearn/studio-host.js";
 import { registerCloudMcpRoutes } from "./routes/cloud-mcp.js";
 import { UiControlMailbox } from "./ui-control.js";
 import { captureServerException, isExpectedRequestCancellation } from "./telemetry.js";
@@ -4490,6 +4491,7 @@ function createRoutes(
   addRoute(routes, "POST", "/openlearn/mcp/:workspaceId", "none", learnMcpHandler);
   addRoute(routes, "GET", "/openlearn/mcp/:workspaceId", "none", learnMcpHandler);
   addRoute(routes, "DELETE", "/openlearn/mcp/:workspaceId", "none", learnMcpHandler);
+  registerOpenLearnStudioRoutes(routes, config);
 
   addRoute(routes, "POST", "/workspace/:id/mcp", "client", async (ctx) => {
     ensureWritable(config);

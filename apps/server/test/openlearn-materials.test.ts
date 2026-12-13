@@ -161,14 +161,12 @@ test("photos wait for a transcript, are cited by their own path, and need a new 
     await setUpCourseWorkspace(root, { title: "Calculus" });
     const photo = join(root, "materials", "lectures", "board.jpg");
     await writeFile(photo, "jpeg bytes one");
-    await writeFile(join(root, "materials", "lectures", "phone.heic"), "heic bytes");
     const plugin = await OpenLearnMaterials({ directory: root });
 
     const first = JSON.parse(await plugin.tool.materials_index.execute({}, { directory: root }));
-    assert.deepEqual(first.needsTranscription, ["materials/lectures/board.jpg"]);
+    assert.deepEqual(first.needsTranscription, [{ path: "materials/lectures/board.jpg", open: "materials/lectures/board.jpg" }]);
     assert.deepEqual(first.folders.map((result: { folder: string }) => result.folder), ["materials", "notes", "textbook"]);
     assert.match(first.next, /materials_transcribe/);
-    assert.match(first.folders.at(0).skipped.find((entry: { path: string }) => entry.path.endsWith("phone.heic")).reason, /JPEG/);
 
     const saved = JSON.parse(await plugin.tool.materials_transcribe.execute({ path: "materials/lectures/board.jpg", text: "## Chain rule\nThe derivative of f(g(x)) is f'(g(x)) g'(x)." }, { directory: root }));
     assert.equal(saved.transcript, ".openlearn/transcripts/materials/lectures/board.jpg.md");
@@ -185,10 +183,35 @@ test("photos wait for a transcript, are cited by their own path, and need a new 
 
     await writeFile(photo, "jpeg bytes two");
     const third = await indexMaterials(root);
-    assert.deepEqual(third.summary.needsTranscription, ["materials/lectures/board.jpg"]);
+    assert.deepEqual(third.summary.needsTranscription.map((entry) => entry.path), ["materials/lectures/board.jpg"]);
     assert.equal(searchIndex(await loadIndex(root), "chain rule").length, 0);
 
-    await assert.rejects(plugin.tool.materials_transcribe.execute({ path: "materials/lectures/phone.heic", text: "x" }, { directory: root }), /not a photo/);
+    await assert.rejects(plugin.tool.materials_transcribe.execute({ path: "materials/lectures/board.mp3", text: "x" }, { directory: root }), /not a photo/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("HEIC photos are converted once to a JPEG the model can open, and a failed conversion says how to fix it", async () => {
+  const root = await workspace();
+  try {
+    await mkdir(join(root, "materials"), { recursive: true });
+    await writeFile(join(root, "materials", "IMG_1.HEIC"), "heic bytes");
+    let calls = 0;
+    const fakeConvert = async (_source: string, destination: string) => {
+      calls++;
+      await writeFile(destination, "jpeg");
+    };
+    const first = await indexMaterials(root, "materials", fakeConvert);
+    const open = first.summary.needsTranscription.at(0)?.open ?? "";
+    assert.match(open, /^\.openlearn\/converted\/materials\/IMG_1\.HEIC\.[0-9a-f]{12}\.jpg$/);
+    assert.equal(await readFile(join(root, ...open.split("/")), "utf8"), "jpeg");
+    await indexMaterials(root, "materials", fakeConvert);
+    assert.equal(calls, 1);
+
+    await writeFile(join(root, "materials", "IMG_2.heic"), "other bytes");
+    const failing = await indexMaterials(root, "materials", async () => { throw new Error("no converter"); });
+    assert.match(failing.summary.failed.find((entry) => entry.path === "materials/IMG_2.heic")?.error ?? "", /Most Compatible/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

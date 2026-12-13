@@ -78,7 +78,7 @@ const transcribeArgsSchema = z.object({
   text: z.string().min(1).describe("Everything in the photo as Markdown: all writing in reading order, equations in LaTeX, tables as Markdown tables, and a short description of each diagram or drawing. Use ## headings for separate parts of the page. Mark words you cannot read as [illegible]."),
 });
 
-const PHOTO_STEPS = "For each photo in needsTranscription: open it with the read tool to see it, transcribe it faithfully (do not correct or add content), then call materials_transcribe with its path and the Markdown, then call materials_index again. If your model cannot see images, tell the student which photos could not be read.";
+const PHOTO_STEPS = "For each photo in needsTranscription: open the file named in its open field with the read tool to see it (HEIC photos are converted to a JPEG copy for this), transcribe it faithfully (do not correct or add content), then call materials_transcribe with its path (not the converted copy) and the Markdown, then call materials_index again. If your model cannot see images, tell the student which photos could not be read.";
 
 const readArgsSchema = z.object({
   path: z.string().min(1).describe("Workspace-relative path of an indexed material, as returned by materials_search."),

@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { dirname, extname, join, relative, sep } from "node:path";
@@ -8,8 +9,10 @@ import { MATERIALS_DIR, OPENLEARN_DIR } from "./course.js";
 export const INDEX_FILENAME = "index.json";
 export const INDEX_VERSION = 1;
 export const MATERIAL_EXTENSIONS = new Set([".pdf", ".pptx", ".docx", ".md", ".markdown", ".txt"]);
-export const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
-export const CONVERT_FIRST_EXTENSIONS = new Map([[".heic", "convert the photo to JPEG first"], [".heif", "convert the photo to JPEG first"], [".one", "export the OneNote section to PDF or Word first"]]);
+export const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic", ".heif"]);
+export const HEIF_EXTENSIONS = new Set([".heic", ".heif"]);
+export const CONVERT_FIRST_EXTENSIONS = new Map([[".one", "export the OneNote section to PDF or Word first"]]);
+export const CONVERTED_DIR = "converted";
 export const TRANSCRIPTS_DIR = "transcripts";
 export const MAX_MATERIAL_BYTES = 64 * 1024 * 1024;
 export const MAX_MATERIAL_FILES = 2_000;
@@ -39,6 +42,7 @@ export type IndexedFile = {
   error?: string;
   transcriptSha256?: string;
   needsTranscription?: boolean;
+  viewPath?: string;
 };
 
 export type MaterialsIndex = {
@@ -53,7 +57,7 @@ export type IndexSummary = {
   removed: string[];
   failed: { path: string; error: string }[];
   skipped: { path: string; reason: string }[];
-  needsTranscription: string[];
+  needsTranscription: { path: string; open: string }[];
   files: number;
   chunks: number;
 };
@@ -291,9 +295,26 @@ function splitTranscript(text: string): { source: string | null; body: string } 
   return { source: source ? source[1] : null, body: text.replace(/\r\n?/g, "\n").slice(match[0].length) };
 }
 
-async function indexImage(workspaceRoot: string, path: string, bytes: Uint8Array, size: number, mtimeMs: number): Promise<IndexedFile> {
+export type ConvertImage = (source: string, destination: string) => Promise<void>;
+
+async function viewablePath(workspaceRoot: string, path: string, digest: string, convert: ConvertImage): Promise<string> {
+  if (!HEIF_EXTENSIONS.has(extname(path).toLowerCase())) return path;
+  const relativeTarget = `${OPENLEARN_DIR}/${CONVERTED_DIR}/${path}.${digest.slice(0, 12)}.jpg`;
+  const target = join(workspaceRoot, ...relativeTarget.split("/"));
+  const existing = await lstat(target).catch(() => null);
+  if (!existing?.isFile() || existing.size === 0) {
+    await mkdir(dirname(target), { recursive: true });
+    await convert(join(workspaceRoot, ...path.split("/")), target);
+    const made = await lstat(target).catch(() => null);
+    if (!made?.isFile() || made.size === 0) throw new Error("The converter produced no JPEG.");
+  }
+  return relativeTarget;
+}
+
+async function indexImage(workspaceRoot: string, path: string, bytes: Uint8Array, size: number, mtimeMs: number, convert: ConvertImage): Promise<IndexedFile> {
   const digest = sha256(bytes);
-  const base = { sha256: digest, size, mtimeMs, truncated: false };
+  const viewPath = await viewablePath(workspaceRoot, path, digest, convert);
+  const base = { sha256: digest, size, mtimeMs, truncated: false, ...(viewPath === path ? {} : { viewPath }) };
   let transcript: string;
   try {
     transcript = await readFile(transcriptPath(workspaceRoot, path), "utf8");
@@ -319,7 +340,7 @@ export async function saveTranscript(workspaceRoot: string, path: string, text: 
   return { path, transcript: toPosix(relative(workspaceRoot, target)) };
 }
 
-export async function indexMaterials(workspaceRoot: string, folder = MATERIALS_DIR): Promise<{ index: MaterialsIndex; summary: IndexSummary }> {
+export async function indexMaterials(workspaceRoot: string, folder = MATERIALS_DIR, convert: ConvertImage = convertHeifWithSystemTools): Promise<{ index: MaterialsIndex; summary: IndexSummary }> {
   const previous = await loadIndex(workspaceRoot);
   const summary: IndexSummary = { indexed: [], unchanged: 0, removed: [], failed: [], skipped: [], needsTranscription: [], files: 0, chunks: 0 };
   const paths = await listMaterialFiles(workspaceRoot, folder, summary.skipped);
@@ -337,9 +358,17 @@ export async function indexMaterials(workspaceRoot: string, folder = MATERIALS_D
     const known = previous.files[path];
     if (isImagePath(path)) {
       const bytes = await readFile(absolute);
-      const entry = await indexImage(workspaceRoot, path, bytes, info.size, info.mtimeMs);
+      let entry: IndexedFile;
+      try {
+        entry = await indexImage(workspaceRoot, path, bytes, info.size, info.mtimeMs, convert);
+      } catch (error) {
+        const message = `Could not convert this photo to JPEG (${errorMessage(error)}). Export it as JPEG from the Photos app, or set the iPhone camera to "Most Compatible".`;
+        files[path] = { sha256: sha256(bytes), size: info.size, mtimeMs: info.mtimeMs, units: 0, truncated: false, chunks: [], error: message };
+        summary.failed.push({ path, error: message });
+        continue;
+      }
       files[path] = entry;
-      if (entry.needsTranscription) summary.needsTranscription.push(path);
+      if (entry.needsTranscription) summary.needsTranscription.push({ path, open: entry.viewPath ?? path });
       else if (known && known.sha256 === entry.sha256 && known.transcriptSha256 === entry.transcriptSha256) summary.unchanged++;
       else summary.indexed.push(path);
       continue;
@@ -447,4 +476,46 @@ export function readUnit(index: MaterialsIndex, path: string, locator?: string):
   }
   if (locator && grouped.size === 0) throw new Error(`${JSON.stringify(path)} has no ${JSON.stringify(locator)}. Locators look like page=3, slide=12, section=2 or part=1.`);
   return { path, units: [...grouped.values()] };
+}
+
+function run(command: string, args: string[], env?: NodeJS.ProcessEnv): Promise<void> {
+  return new Promise((resolvePromise, rejectPromise) => {
+    execFile(command, args, { timeout: 60_000, windowsHide: true, env: env ? { ...process.env, ...env } : process.env }, (error) => {
+      if (error) rejectPromise(error);
+      else resolvePromise();
+    });
+  });
+}
+
+const WINDOWS_HEIF_TO_JPEG = [
+  "$ErrorActionPreference = 'Stop'",
+  "Add-Type -AssemblyName PresentationCore",
+  "$in = [IO.File]::OpenRead($env:OPENLEARN_IMAGE_SOURCE)",
+  "try { $decoder = [Windows.Media.Imaging.BitmapDecoder]::Create($in, [Windows.Media.Imaging.BitmapCreateOptions]::None, [Windows.Media.Imaging.BitmapCacheOption]::OnLoad) } finally { $in.Close() }",
+  "$encoder = New-Object Windows.Media.Imaging.JpegBitmapEncoder",
+  "$encoder.QualityLevel = 90",
+  "$encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($decoder.Frames[0]))",
+  "$out = [IO.File]::Create($env:OPENLEARN_IMAGE_TARGET)",
+  "try { $encoder.Save($out) } finally { $out.Close() }",
+].join("; ");
+
+export async function convertHeifWithSystemTools(source: string, destination: string): Promise<void> {
+  if (process.platform === "darwin") {
+    await run("sips", ["-s", "format", "jpeg", source, "--out", destination]);
+    return;
+  }
+  if (process.platform === "win32") {
+    await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_HEIF_TO_JPEG], { OPENLEARN_IMAGE_SOURCE: source, OPENLEARN_IMAGE_TARGET: destination });
+    return;
+  }
+  const failures: string[] = [];
+  for (const [command, args] of [["heif-convert", [source, destination]], ["magick", [source, destination]], ["convert", [source, destination]]] satisfies [string, string[]][]) {
+    try {
+      await run(command, args);
+      return;
+    } catch (error) {
+      failures.push(`${command}: ${errorMessage(error)}`);
+    }
+  }
+  throw new Error(`no HEIC converter found (${failures.join("; ")})`);
 }

@@ -17,6 +17,7 @@ export const COURSE_FOLDERS = [
   "materials/assignments",
   "materials/my-notes",
   "materials/exams",
+  "materials/gradescope",
   "textbook",
   "notes",
   "guides",

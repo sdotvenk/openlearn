@@ -8,6 +8,8 @@ import { assertChapterFile, keepInBook, listChapters, readChapter } from "./book
 import { listScenes, readScene, recordStudentEvent, assertSceneId } from "./canvas-store.js";
 import { readCourseManifest } from "./course.js";
 import { recordActivity } from "./preferences.js";
+import { externalFetch } from "../server-fetch.js";
+import { addFolder, pollOneNote, removeFolder, removeOneNote, setCanvas, sourcesStatus, startOneNote, syncSources } from "./sources/index.js";
 import { assertMediaId, listMedia, readMedia } from "./media-store.js";
 import { assertDeckId, dueCards, gradeSchema, listDecks, readDeck, reviewCard } from "./flashcards.js";
 import { activityInputSchema, applyLearnerChange, completeHandoff, readCourseState, readLearnerModel, recordDeviceReport, updateLearnerModel } from "./course-state.js";
@@ -19,8 +21,8 @@ export function studioToken(config: ServerConfig, workspaceId: string): string {
   return createHmac("sha256", learnMcpToken(config, workspaceId)).update("studio").digest("base64url");
 }
 
-export function studioUrl(config: ServerConfig, workspaceId: string, view: { book?: string; canvas?: string; voice?: boolean; media?: string } = {}): string {
-  const hash = new URLSearchParams({ t: studioToken(config, workspaceId), ...(view.book ? { book: view.book } : {}), ...(view.canvas ? { canvas: view.canvas } : {}), ...(view.voice ? { voice: "1" } : {}), ...(view.media ? { media: view.media } : {}) });
+export function studioUrl(config: ServerConfig, workspaceId: string, view: { book?: string; canvas?: string; voice?: boolean; media?: string; sources?: boolean } = {}): string {
+  const hash = new URLSearchParams({ t: studioToken(config, workspaceId), ...(view.book ? { book: view.book } : {}), ...(view.canvas ? { canvas: view.canvas } : {}), ...(view.voice ? { voice: "1" } : {}), ...(view.media ? { media: view.media } : {}), ...(view.sources ? { sources: "1" } : {}) });
   return `http://127.0.0.1:${config.port}/openlearn/studio/${encodeURIComponent(workspaceId)}#${hash.toString()}`;
 }
 
@@ -69,6 +71,7 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
   };
   const guard = <T>(task: () => Promise<T>): Promise<T> => task().catch((error: unknown) => {
     if (error instanceof ApiError) throw error;
+    if (error instanceof z.ZodError) throw new ApiError(400, "invalid_payload", error.issues.map((issue) => issue.message).join(" "));
     throw new ApiError(400, "openlearn_error", error instanceof Error ? error.message : String(error));
   });
 
@@ -114,6 +117,46 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     await updateLearnerModel(workspace.path, (model, now) => applyLearnerChange(model, { outcome: "dismissed" }, now));
     await recordActivity(workspace.path, { surface: "web", kind: "reading", summary: `Dismissed a ${input.action}`, format: input.action, outcome: { kept: false }, ...(input.localHour === undefined ? {} : { localHour: input.localHour }) });
     return json(await readLearnerModel(workspace.path));
+  });
+  const sourceContext = (workspace: WorkspaceInfo) => ({ config, workspace, fetch: externalFetch });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/sources", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await sourcesStatus({ config, workspace }));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/sources/folders", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const value = await body(ctx);
+    return json(await guard(() => addFolder(sourceContext(workspace), value)), 201);
+  });
+  addRoute(routes, "DELETE", "/openlearn/studio/:ws/api/sources/folders/:id", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => removeFolder(sourceContext(workspace), ctx.params.id ?? "")));
+  });
+  addRoute(routes, "PUT", "/openlearn/studio/:ws/api/sources/canvas", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const value = await body(ctx);
+    return json(await guard(() => setCanvas(sourceContext(workspace), value)));
+  });
+  addRoute(routes, "DELETE", "/openlearn/studio/:ws/api/sources/canvas", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => setCanvas(sourceContext(workspace), null)));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/sources/onenote", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const value = await body(ctx);
+    return json(await guard(() => startOneNote(sourceContext(workspace), value)));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/sources/onenote/poll", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => pollOneNote(sourceContext(workspace))));
+  });
+  addRoute(routes, "DELETE", "/openlearn/studio/:ws/api/sources/onenote", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => removeOneNote(sourceContext(workspace))));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/sources/sync", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => syncSources(sourceContext(workspace))));
   });
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/media", "none", async (ctx) => {
     const workspace = await course(ctx);

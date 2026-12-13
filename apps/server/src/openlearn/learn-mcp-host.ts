@@ -11,6 +11,8 @@ import { readCourseManifest } from "./course.js";
 import { assertSceneId, readScene, waitForStudentEvent, writeScene } from "./canvas-store.js";
 import { studioUrl } from "./studio-host.js";
 import { saveMedia } from "./media-store.js";
+import { externalFetch } from "../server-fetch.js";
+import { readSources, sourcesPath, sourcesSummary, syncSources } from "./sources/index.js";
 
 export const OPENLEARN_MCP_NAME = "openlearn";
 
@@ -110,6 +112,20 @@ function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: Wo
     inputSchema: { scene: sceneArg },
     annotations: { readOnlyHint: true },
   }, async (args) => ({ content: [{ type: "text", text: JSON.stringify(describeScene(await readScene(workspace.path, assertSceneId(args.scene)))) }] }));
+
+  mcp.registerTool("sources_status", {
+    title: "Course sources",
+    description: "List the sources linked to this course (synced Drive, OneDrive or iCloud folders, a Canvas course, OneNote) and when each last synced. Linking is done by the student in the studio's Sources tab.",
+    annotations: { readOnlyHint: true },
+  }, async () => ({ content: [{ type: "text", text: `${sourcesSummary(await readSources(sourcesPath(config, workspace.id)))}\nSources tab: ${studioUrl(config, workspace.id, { sources: true })}` }] }));
+
+  mcp.registerTool("sources_sync", {
+    title: "Sync course sources",
+    description: "Pull new and changed files from every linked source into materials/ (linked folders into materials/linked/<label>/, Canvas into materials/canvas/ with assignment due dates added as deadlines, OneNote pages into materials/onenote/) and re-index the materials. Call it at the start of a study session or when the student says something new was posted.",
+  }, async () => {
+    const synced = await syncSources({ config, workspace, fetch: externalFetch });
+    return { content: [{ type: "text", text: JSON.stringify(synced, null, 2) }] };
+  });
 
   mcp.registerTool("media_save", {
     title: "Save a narrated lesson",

@@ -8,6 +8,7 @@ import { BookView } from "./book.js"
 import { CanvasView } from "./canvas.js"
 import { VoiceView } from "./voice.js"
 import { MediaView } from "./media.js"
+import { SourcesView } from "./sources.js"
 import { StudyView, TimerControls, usePomodoro } from "./study.js"
 import { reportContext, type ContextChoices } from "./context.js"
 
@@ -17,7 +18,7 @@ const REPORT_EVERY_MS = 5 * 60_000
 function Studio() {
   const [data, setData] = useState<StudioState | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<"book" | "canvas" | "voice" | "study" | "media">(launch.get("voice") ? "voice" : launch.get("media") ? "media" : launch.get("study") ? "study" : launch.get("canvas") ? "canvas" : "book")
+  const [tab, setTab] = useState<"book" | "canvas" | "voice" | "study" | "media" | "sources">(launch.get("sources") ? "sources" : launch.get("voice") ? "voice" : launch.get("media") ? "media" : launch.get("study") ? "study" : launch.get("canvas") ? "canvas" : "book")
   const [sceneId, setSceneId] = useState(launch.get("canvas") ?? "main")
   const [shape, setShape] = useState<Shape | null>(null)
   const [handoffs, setHandoffs] = useState<Handoff[]>([])
@@ -99,6 +100,7 @@ function Studio() {
           <button role="tab" aria-selected={tab === "canvas"} className={tab === "canvas" ? "active" : ""} onClick={() => setTab("canvas")}>Canvas</button>
           <button role="tab" aria-selected={tab === "media"} className={tab === "media" ? "active" : ""} onClick={() => setTab("media")}>Media</button>
           <button role="tab" aria-selected={tab === "study"} className={tab === "study" ? "active" : ""} onClick={() => setTab("study")}>Study</button>
+          <button role="tab" aria-selected={tab === "sources"} className={tab === "sources" ? "active" : ""} onClick={() => setTab("sources")}>Sources</button>
           <button role="tab" aria-selected={tab === "voice"} className={tab === "voice" ? "active" : ""} onClick={() => setTab("voice")}>Voice</button>
         </div>
         {tab === "canvas" && data.scenes.length > 1 ? (
@@ -141,6 +143,7 @@ function Studio() {
       <main>
         {tab === "book" ? <BookView chapters={data.chapters} initial={launch.get("book") ?? undefined} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} /> : null}
         {tab === "canvas" ? <CanvasView key={sceneId} sceneId={sceneId} chapters={data.chapters} sound={sound} penDefault={shape?.shape === "desk"} /> : null}
+        {tab === "sources" ? <SourcesView /> : null}
         {tab === "media" ? <MediaView initial={launch.get("media") ?? undefined} sound={sound} /> : null}
         {tab === "study" ? <StudyView pomodoro={pomodoro} onFocus={enterFocus} /> : null}
         {tab === "voice" ? <VoiceView sound={sound} moving={choices.moving} onSaved={() => void reportContext(choices).then((result) => setHandoffs(result.handoffs), () => undefined)} /> : null}

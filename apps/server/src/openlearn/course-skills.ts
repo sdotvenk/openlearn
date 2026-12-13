@@ -392,6 +392,23 @@ Lessons are saved with media_save and play in the studio's Media tab: narration 
 7. Call media_save. If it returns problems, fix them and save again. Give the student the studio link it returns, and offer a quiz or flashcards on the same material.
 `;
 
+const GRADED_FEEDBACK_SKILL = `---
+name: "graded-feedback"
+description: "Learn from graded work: read graded submissions and rubric feedback (Gradescope PDFs, Canvas comments, marked-up photos) and turn every lost point into a tracked mistake, flashcards and a short plan. Use when the student gets work back, mentions Gradescope, or asks why they lost points."
+---
+
+# Graded feedback
+
+Gradescope has no public API, so the student downloads graded submissions (Gradescope: the assignment, then Download Graded Copy) into materials/gradescope/. Canvas comments arrive with sources_sync.
+
+1. Index materials/gradescope/ with materials_index and read each new graded copy with materials_read. Photos of marked paper work the same way once transcribed.
+2. For each question, note the score, the rubric items applied and any grader comments. Ignore questions with full marks.
+3. For each lost point, find the course material it depends on with materials_search, and explain in one or two sentences what went wrong and what the right idea is, citing the material.
+4. Record each distinct error with learner_update mistake (with its concept), so repeats are counted and the tutor drills them.
+5. Add flashcards for the misconceptions with flashcards_add, in a deck named "Mistakes".
+6. Reply with the score, the two or three biggest lessons, and offer a short practice set on those concepts. In tutor mode, never rewrite the graded answers for resubmission.
+`;
+
 export const COURSE_SKILLS: CourseSkill[] = [
   { name: "socratic-tutor", files: { "SKILL.md": SOCRATIC_TUTOR_SKILL, "LICENSE.md": SOCRATIC_TUTOR_LICENSE } },
   { name: "instructor-profile", files: { "SKILL.md": INSTRUCTOR_PROFILE_SKILL } },
@@ -406,4 +423,5 @@ export const COURSE_SKILLS: CourseSkill[] = [
   { name: "formula-sheet", files: { "SKILL.md": FORMULA_SHEET_SKILL } },
   { name: "problem-toolkit", files: { "SKILL.md": PROBLEM_TOOLKIT_SKILL } },
   { name: "media-studio", files: { "SKILL.md": MEDIA_STUDIO_SKILL } },
+  { name: "graded-feedback", files: { "SKILL.md": GRADED_FEEDBACK_SKILL } },
 ];

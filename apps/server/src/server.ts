@@ -96,6 +96,7 @@ import {
 import { opencodeConfigPath, openworkConfigPath, projectCommandsDir, projectSkillsDir } from "./workspace-files.js";
 import { ensureDir, exists, hashToken, shortId } from "./utils.js";
 import { defaultWorkspaceOpenworkConfig, ensureWorkspaceFiles, readRawOpencodeConfig } from "./workspace-init.js";
+import { OPENLEARN_MCP_NAME, ensureLearnMcpRuntimeEntry, handleLearnMcpRequest } from "./openlearn/learn-mcp-host.js";
 import { sanitizeCommandName, validateMcpName, validateUserMcpName, validateUserOpencodeConfigText, validateUserProviderUpdate } from "./validators.js";
 import { TokenService } from "./tokens.js";
 import { resetManagedProviderAuthCache, syncManagedProviderAuth } from "./managed-provider-auth.js";
@@ -4474,6 +4475,11 @@ function createRoutes(
   addRoute(routes, "GET", "/mcp/managed/:workspaceId/:name", "none", managedGatewayHandler);
   addRoute(routes, "DELETE", "/mcp/managed/:workspaceId/:name", "none", managedGatewayHandler);
 
+  const learnMcpHandler = async (ctx: RequestContext) => handleLearnMcpRequest(config, ctx.request, ctx.params.workspaceId ?? "");
+  addRoute(routes, "POST", "/openlearn/mcp/:workspaceId", "none", learnMcpHandler);
+  addRoute(routes, "GET", "/openlearn/mcp/:workspaceId", "none", learnMcpHandler);
+  addRoute(routes, "DELETE", "/openlearn/mcp/:workspaceId", "none", learnMcpHandler);
+
   addRoute(routes, "POST", "/workspace/:id/mcp", "client", async (ctx) => {
     ensureWritable(config);
     requireClientScope(ctx, "collaborator");
@@ -4812,6 +4818,9 @@ async function resolveWorkspace(config: ServerConfig, id: string): Promise<Works
     const bootstrapReloadReasons = new Set<ReloadReason>(ensured.reloadReasons);
     if (await repairCommands(resolvedWorkspace)) {
       bootstrapReloadReasons.add("commands");
+    }
+    if (await ensureLearnMcpRuntimeEntry(config, workspace).catch(() => false)) {
+      void syncRuntimeMcpToOpencodeEngine(config, workspace, [OPENLEARN_MCP_NAME]).catch(() => undefined);
     }
     if (bootstrapReloadReasons.size > 0) {
       await reloadBaselineRefreshers.get(config)?.(workspace.id, Array.from(bootstrapReloadReasons));

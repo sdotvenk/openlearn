@@ -39,19 +39,22 @@ import { isOrganizationMcpName } from "./organization-mcp-names.js";
 import { readEffectiveRuntimeOpencodeConfig, readRuntimeOpencodeConfig, runtimeMcpMap, readRuntimeMcpConfigRevisions } from "./runtime-opencode-config-store.js";
 import { localManagedMcpAppIdentity } from "./local-managed-mcp.js";
 import { externalFetch } from "./server-fetch.js";
+import { OPENLEARN_MCP_NAME, learnMcpRuntimeEntry } from "./openlearn/learn-mcp-host.js";
 
 type AppEndpoint = { config: Record<string, unknown>; desktopLoopback?: boolean };
 
 async function listMcp(serverConfig: ServerConfig, workspaceId: string, workspaceRoot: string) {
   const items = await listMcpFromRuntimeSnapshot(workspaceRoot, await readEffectiveRuntimeOpencodeConfig(serverConfig, workspaceId));
-  if (!serverConfig.desktopWorkspaceMcpApps) return items;
+  const ownLearnMcpUrl = learnMcpRuntimeEntry(serverConfig, workspaceId).url;
+  const ownLearnMcp = (item: { name: string; config: Record<string, unknown> }) => item.name === OPENLEARN_MCP_NAME && item.config.url === ownLearnMcpUrl;
+  if (!serverConfig.desktopWorkspaceMcpApps) return items.map(item => ownLearnMcp(item) ? { ...item, desktopLoopback: true } : item);
   const workspace = runtimeMcpMap(await readRuntimeOpencodeConfig(serverConfig, workspaceId));
   return items.map(item => {
     const url = remoteUrl(item.config);
     const desktopLoopback = item.source === "config.remote" && Boolean(url && isLoopbackHostname(url.hostname))
       && Object.hasOwn(workspace, item.name) && workspace[item.name]?.url === item.config.url
       && item.name !== "openwork" && !isOrganizationMcpName(item.name);
-    return { ...item, desktopLoopback };
+    return { ...item, desktopLoopback: desktopLoopback || ownLearnMcp(item) };
   });
 }
 

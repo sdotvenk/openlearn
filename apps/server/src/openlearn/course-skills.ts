@@ -279,6 +279,23 @@ description: "Build an exam-focused study guide across a range of lectures, read
 6. Mark in-scope topics that are thin in the materials, and reply with what the guide covers and a link to it.
 `;
 
+const PRACTICE_EXAM_SKILL = `---
+name: "practice-exam"
+description: "Write practice exams and quick quizzes from the course materials, in the style this instructor tests, with an answer key cited to the materials. Use when the student asks for a practice exam, mock midterm or final, quiz, or questions to test themselves."
+---
+
+# Practice exam
+
+1. Pin down the scope (lectures, chapters or an exam) and the length from the student's words, course.json and the syllabus in materials/. Ask only if none of them says.
+2. Read .openlearn/instructor-profile.md. Match its question formats, difficulty, point split and emphasis map; if past exams are in materials/exams/, mirror their structure but never copy a question.
+3. Search and read the passages each question tests with materials_search and materials_read. Every question must be answerable from the course materials.
+4. For a quick check (10 questions or fewer), call show_quiz: mix choice, numeric and short questions, give each an explanation, a citation and a topic that matches the tutor's subskill names. Skip the files.
+5. For a full practice exam, write exams/practice-<scope-slug>.md (questions only, with points and a time limit like the real exam) and exams/practice-<scope-slug>.key.md (worked solutions, a grading rubric for written answers, and a citation for each). Never put answers in the question file.
+6. If the student is in tutor mode, do not reveal the key until they have attempted the exam or ask for it. Offer to grade their answers against the rubric.
+7. After grading or quiz results, update .openlearn/tutor/<topic>.json for the topics tested (as the tutor skill describes) and call show_progress.
+8. Reply with what the exam covers, its length, and links to the files.
+`;
+
 export const COURSE_SKILLS: CourseSkill[] = [
   { name: "socratic-tutor", files: { "SKILL.md": SOCRATIC_TUTOR_SKILL, "LICENSE.md": SOCRATIC_TUTOR_LICENSE } },
   { name: "instructor-profile", files: { "SKILL.md": INSTRUCTOR_PROFILE_SKILL } },
@@ -287,4 +304,5 @@ export const COURSE_SKILLS: CourseSkill[] = [
   { name: "tutor", files: { "SKILL.md": TUTOR_SKILL } },
   { name: "lecture-notes", files: { "SKILL.md": LECTURE_NOTES_SKILL } },
   { name: "study-guide", files: { "SKILL.md": STUDY_GUIDE_SKILL } },
+  { name: "practice-exam", files: { "SKILL.md": PRACTICE_EXAM_SKILL } },
 ];

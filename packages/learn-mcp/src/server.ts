@@ -13,11 +13,14 @@ import {
   graphSpecSchema,
   progressInput,
   progressSpecSchema,
+  quizInput,
+  quizSpecSchema,
   stepsInput,
   stepsSpecSchema,
   type DiagramSpec,
   type GraphSpec,
   type ProgressSpec,
+  type QuizSpec,
   type StepsSpec,
   type ViewSpec,
 } from "./spec.js"
@@ -70,6 +73,18 @@ export function stepsFallback(spec: StepsSpec): string {
     ...(spec.problem ? [spec.problem] : []),
     ...spec.steps.map((step, index) => `${index + 1}. ${step.title}: ${step.body}${step.work ? `\n   ${step.work}` : ""}`),
     ...(spec.conclusion ? [spec.conclusion] : []),
+  ].join("\n")
+}
+
+export function quizFallback(spec: QuizSpec): string {
+  return [
+    `Quiz: ${spec.title}`,
+    ...(spec.instructions ? [spec.instructions] : []),
+    ...spec.questions.map((question, index) => [
+      `${index + 1}. ${question.prompt}`,
+      ...question.choices.map((choice, option) => `   ${String.fromCharCode(65 + option)}. ${choice}`),
+    ].join("\n")),
+    "Answers are hidden until the student answers.",
   ].join("\n")
 }
 
@@ -147,6 +162,18 @@ export function createLearnMcpServer(options: LearnMcpOptions): McpServer {
     const parsed = stepsSpecSchema.safeParse({ ...args, kind: "steps" })
     if (!parsed.success) return failure(`The steps were not shown: ${issues(parsed.error)}`)
     return viewResult(parsed.data, stepsFallback(parsed.data))
+  })
+
+  registerAppTool(server, "show_quiz", {
+    title: "Show a practice quiz",
+    description: "Give the student an interactive practice quiz: multiple choice, numeric and short-answer questions they answer in place, with the explanation and citation shown after each answer. Ground every question in the course materials. When the student sends their results, use them to update tutor progress.",
+    inputSchema: quizInput.shape,
+    annotations: READ_ONLY,
+    _meta: ui,
+  }, async (args) => {
+    const parsed = quizSpecSchema.safeParse({ ...args, kind: "quiz" })
+    if (!parsed.success) return failure(`The quiz was not shown: ${issues(parsed.error)}`)
+    return viewResult(parsed.data, quizFallback(parsed.data))
   })
 
   registerAppTool(server, "show_progress", {

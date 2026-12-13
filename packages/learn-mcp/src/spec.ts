@@ -89,12 +89,47 @@ export const progressInput = z.object({
 
 export const progressSpecSchema = progressInput.extend({ kind: z.literal("progress") })
 
-export const viewSpecSchema = z.union([graphSpecSchema, diagramSpecSchema, stepsSpecSchema, progressSpecSchema])
+const quizQuestion = z.object({
+  prompt: text(1200),
+  kind: z.enum(["choice", "numeric", "short"]).describe("choice: pick one option; numeric: a number checked within tolerance; short: a written answer the student compares with the model answer."),
+  choices: z.array(text(300)).max(6).default([]).describe("Options for a choice question, 2 to 6."),
+  answer: z.number().finite().optional().describe("choice: the 0-based index of the right option. numeric: the right value."),
+  tolerance: z.number().nonnegative().default(0).describe("numeric: how far from the answer still counts as right."),
+  unit: z.string().max(20).optional(),
+  modelAnswer: z.string().max(1200).optional().describe("short: what a full-credit answer says."),
+  explanation: text(1200).describe("Why the answer is right, shown after the student answers."),
+  citation: z.string().max(300).optional().describe("Where this is taught, such as materials/lectures/week3.pdf#page=4."),
+  topic: z.string().max(80).optional(),
+})
+
+export const quizInput = z.object({
+  title: text(120),
+  instructions: z.string().max(400).optional(),
+  questions: z.array(quizQuestion).min(1).max(30),
+})
+
+export const quizSpecSchema = quizInput.extend({ kind: z.literal("quiz") }).superRefine((spec, context) => {
+  spec.questions.forEach((question, index) => {
+    const path = ["questions", index]
+    if (question.kind === "choice") {
+      if (question.choices.length < 2) context.addIssue({ code: "custom", path, message: "A choice question needs 2 to 6 choices." })
+      if (question.answer === undefined || !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.choices.length) {
+        context.addIssue({ code: "custom", path, message: "A choice question needs answer set to the index of the right choice." })
+      }
+    }
+    if (question.kind === "numeric" && question.answer === undefined) context.addIssue({ code: "custom", path, message: "A numeric question needs an answer." })
+    if (question.kind === "short" && !question.modelAnswer?.trim()) context.addIssue({ code: "custom", path, message: "A short question needs a modelAnswer." })
+  })
+})
+
+export const viewSpecSchema = z.union([graphSpecSchema, diagramSpecSchema, stepsSpecSchema, progressSpecSchema, quizSpecSchema])
 
 export type GraphSpec = z.infer<typeof graphSpecSchema>
 export type DiagramSpec = z.infer<typeof diagramSpecSchema>
 export type StepsSpec = z.infer<typeof stepsSpecSchema>
 export type ProgressSpec = z.infer<typeof progressSpecSchema>
+export type QuizSpec = z.infer<typeof quizSpecSchema>
+export type QuizQuestion = QuizSpec["questions"][number]
 export type ViewSpec = z.infer<typeof viewSpecSchema>
 
 export const viewPayloadSchema = z.object({

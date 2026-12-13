@@ -7,6 +7,7 @@ import { GraphView } from "./graph.js"
 import { DiagramView } from "./diagram.js"
 import { StepsView } from "./steps.js"
 import { ProgressView } from "./progress.js"
+import { QuizView } from "./quiz.js"
 import "./theme.css"
 
 type ToolResult = { structuredContent?: unknown; isError?: boolean }
@@ -18,10 +19,11 @@ function readSpec(result: ToolResult): ViewSpec {
   return parsed.data.spec
 }
 
-export function SpecView({ spec }: { spec: ViewSpec }) {
+export function SpecView({ spec, onSendResults }: { spec: ViewSpec; onSendResults?: (text: string) => Promise<void> }) {
   if (spec.kind === "graph") return <GraphView spec={spec} />
   if (spec.kind === "diagram") return <DiagramView spec={spec} />
   if (spec.kind === "steps") return <StepsView spec={spec} />
+  if (spec.kind === "quiz") return <QuizView spec={spec} onSendResults={onSendResults} />
   return <ProgressView spec={spec} />
 }
 
@@ -51,7 +53,13 @@ function HostedView() {
   useHostStyles(app, hostContext ?? app?.getHostContext())
   if (error || failure) return <p className="status" role="status">{failure ?? "The host connection failed. Reopen the view to continue."}</p>
   if (!received) return <div className="placeholder" role="status" aria-label="Waiting for the view" />
-  return <SpecView key={received.revision} spec={received.spec} />
+  const sendResults = app
+    ? async (text: string) => {
+        const result = await app.sendMessage({ role: "user", content: [{ type: "text", text }] })
+        if (result.isError) throw new Error("The host did not accept the results.")
+      }
+    : undefined
+  return <SpecView key={received.revision} spec={received.spec} onSendResults={sendResults} />
 }
 
 function PreviewView({ source }: { source: string }) {

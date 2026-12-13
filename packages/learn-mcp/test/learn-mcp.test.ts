@@ -50,7 +50,7 @@ test("diagram layout layers nodes by dependency and survives cycles", () => {
 test("the server exposes four read-only view tools linked to one MCP App resource", async () => {
   const client = await connect()
   const { tools } = await client.listTools()
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ["show_diagram", "show_graph", "show_progress", "show_steps"])
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), ["show_diagram", "show_graph", "show_progress", "show_quiz", "show_steps"])
   for (const tool of tools) {
     assert.equal(tool.annotations?.readOnlyHint, true)
     assert.deepEqual(tool._meta?.ui, { resourceUri: VIEW_RESOURCE_URI })
@@ -106,7 +106,7 @@ test("the standalone command serves the views over stdio", async () => {
   await client.connect(transport)
   try {
     const tools = await client.listTools()
-    assert.deepEqual(tools.tools.map((tool) => tool.name).sort(), ["show_diagram", "show_graph", "show_progress", "show_steps"])
+    assert.deepEqual(tools.tools.map((tool) => tool.name).sort(), ["show_diagram", "show_graph", "show_progress", "show_quiz", "show_steps"])
     const resource = await client.readResource({ uri: VIEW_RESOURCE_URI })
     assert.ok(resource.contents[0] && "text" in resource.contents[0] && resource.contents[0].text.includes("<html"))
     const noCourse = await client.callTool({ name: "show_progress", arguments: { file: ".openlearn/tutor/x.json" } })
@@ -114,4 +114,26 @@ test("the standalone command serves the views over stdio", async () => {
   } finally {
     await client.close()
   }
+})
+
+test("quizzes validate their answers and keep them out of the text fallback", async () => {
+  const client = await connect()
+  const quiz = {
+    title: "Limits check",
+    questions: [
+      { prompt: "lim x->2 of (x^2-4)/(x-2)?", kind: "numeric", answer: 4, explanation: "Factor and cancel.", citation: "materials/lectures/week2.pdf#page=3", topic: "Factoring" },
+      { prompt: "Which rule applies to 0/0?", kind: "choice", choices: ["Squeeze", "L'Hopital"], answer: 1, explanation: "0/0 is indeterminate." },
+      { prompt: "Define continuity at a point.", kind: "short", modelAnswer: "The limit exists and equals f(a).", explanation: "Three conditions." },
+    ],
+  }
+  const shown = await client.callTool({ name: "show_quiz", arguments: quiz })
+  assert.equal(shown.isError, undefined)
+  const text = shown.content.map((part) => ("text" in part ? part.text : "")).join("\n")
+  assert.match(text, /B\. L'Hopital/)
+  assert.doesNotMatch(text, /Factor and cancel|equals f\(a\)/)
+  const bad = await client.callTool({ name: "show_quiz", arguments: { title: "Bad", questions: [{ prompt: "Pick", kind: "choice", choices: ["a", "b"], answer: 5, explanation: "x" }, { prompt: "Say", kind: "short", explanation: "x" }] } })
+  assert.equal(bad.isError, true)
+  const message = bad.content.map((part) => ("text" in part ? part.text : "")).join("\n")
+  assert.match(message, /index of the right choice/)
+  assert.match(message, /modelAnswer/)
 })

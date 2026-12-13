@@ -56,19 +56,23 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; onChang
       if (data.type === "keep" && "requestId" in data) {
         const item = pending.current.get(String(data.requestId))
         if (!item?.html) return
-        api(`/book/${encodeURIComponent(file)}/keep`, { body: { afterId: item.olId, html: item.html, action: item.action } }).then(() => {
+        api(`/book/${encodeURIComponent(file)}/keep`, { body: { afterId: item.olId, html: item.html, action: item.action, localHour: new Date().getHours() } }).then(() => {
           pending.current.delete(item.requestId)
           load(file)
           props.onChanged()
         }, (cause: unknown) => toFrame({ type: "preview", requestId: item.requestId, olId: item.olId, state: "error", error: cause instanceof Error ? cause.message : String(cause) }))
       }
       if (data.type === "dismiss" && "requestId" in data) {
+        const item = pending.current.get(String(data.requestId))
         pending.current.delete(String(data.requestId))
         toFrame({ type: "remove-preview", requestId: String(data.requestId) })
-        void api("/dismiss", { body: {} }).catch(() => undefined)
+        void api("/dismiss", { body: { action: item?.action ?? "explain", localHour: new Date().getHours() } }).catch(() => undefined)
       }
       if (data.type === "quiz-results" && "text" in data) {
-        void api("/activity", { body: { surface: "web", kind: "quiz", summary: String(data.text).slice(0, 600) } }).catch(() => undefined)
+        const text = String(data.text)
+        const score = /(\d+) of (\d+) right/.exec(text)
+        const outcome = score ? { right: Number(score[1]), total: Number(score[2]) } : undefined
+        void api("/activity", { body: { surface: "web", kind: "quiz", summary: text.slice(0, 600), format: "quiz", localHour: new Date().getHours(), ...(outcome ? { outcome } : {}) } }).catch(() => undefined)
       }
     }
     window.addEventListener("message", onMessage)

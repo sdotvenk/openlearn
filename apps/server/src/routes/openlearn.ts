@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { ApiError } from "../errors.js";
 import { readCourseManifest } from "../openlearn/course.js";
+import { recordActivity } from "../openlearn/preferences.js";
 import {
   activityInputSchema,
-  appendActivity,
   applyLearnerChange,
   completeHandoff,
   deviceReportSchema,
@@ -65,7 +65,7 @@ export function registerOpenLearnRoutes(options: RegisterOpenLearnRoutesOptions)
 
   addRoute(routes, "POST", "/workspace/:id/openlearn/activity", "client", async (ctx) => {
     const root = await writableCourseRoot(ctx);
-    return jsonResponse(await appendActivity(root, parseBody(activityInputSchema, await readJsonBody(ctx.request))), 201);
+    return jsonResponse(await recordActivity(root, parseBody(activityInputSchema, await readJsonBody(ctx.request))), 201);
   });
 
   addRoute(routes, "POST", "/workspace/:id/openlearn/learner", "client", async (ctx) => {

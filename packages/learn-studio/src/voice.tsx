@@ -48,7 +48,7 @@ export function VoiceView(props: { sound: boolean; moving: boolean; onSaved: () 
     setTurns((current) => [...current, { who: "student", text: words }])
     setStatus("thinking")
     setError(null)
-    apiParsed(voiceReplySchema, "/voice", { body: { text: words, deviceId: deviceId(), moving: props.moving, ...(threadId.current ? { threadId: threadId.current } : {}) } }).then((result) => {
+    apiParsed(voiceReplySchema, "/voice", { body: { text: words, deviceId: deviceId(), moving: props.moving, localHour: new Date().getHours(), ...(threadId.current ? { threadId: threadId.current } : {}) } }).then((result) => {
       threadId.current = result.threadId
       window.sessionStorage.setItem(THREAD_KEY, result.threadId)
       setTurns((current) => [...current, { who: "tutor", text: result.reply }])

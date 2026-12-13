@@ -150,7 +150,7 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
       return ""
     }).filter(Boolean).join("\n")
     if (!html) return
-    void api(`/book/${encodeURIComponent(file)}/keep`, { body: { afterId: "", html, action: "canvas" } }).then(() => setSelected([]))
+    void api(`/book/${encodeURIComponent(file)}/keep`, { body: { afterId: "", html, action: "canvas", localHour: new Date().getHours() } }).then(() => setSelected([]))
   }
 
   if (error && !scene) return <p className="status">{error}</p>

@@ -1,6 +1,6 @@
 html, body, #root { height: 100%; }
 body { margin: 0; padding: 0; font-family: system-ui, sans-serif; font-size: 14px; }
-.studio { display: grid; grid-template-rows: auto auto auto 1fr; height: 100%; }
+.studio { display: flex; flex-direction: column; height: 100%; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--rule); }
 header h1 { margin: 0; font-size: 15px; }
 .tabs { display: flex; gap: 4px; }
@@ -13,7 +13,7 @@ select, input[type="text"], input:not([type]) { font: inherit; color: inherit; b
 .saved-list { list-style: none; margin: 0; padding: 8px 16px; display: grid; gap: 6px; border-bottom: 1px solid var(--rule); }
 .saved-list li { display: flex; gap: 8px; align-items: baseline; }
 .saved-list button { margin-left: auto; }
-main { min-height: 0; overflow: hidden; }
+main { flex: 1; min-height: 0; overflow: hidden; }
 .fatal { padding: 32px; }
 .empty { padding: 48px; max-width: 34rem; }
 .book { display: grid; grid-template-columns: 220px 1fr; height: 100%; }

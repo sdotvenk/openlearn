@@ -42,6 +42,8 @@ export const learnerModelSchema = z.object({
     kept: z.number().int().min(0).default(0),
     dismissed: z.number().int().min(0).default(0),
   }).default({ kept: 0, dismissed: 0 }),
+  bestTime: z.enum(["morning", "afternoon", "evening", "night"]).optional(),
+  forgotten: z.array(z.string().max(300)).max(MAX_LIST).default([]),
 });
 
 export type LearnerModel = z.infer<typeof learnerModelSchema>;
@@ -60,6 +62,8 @@ export const activityInputSchema = z.object({
     kept: z.boolean().optional(),
   }).optional(),
   shape: z.string().max(40).optional(),
+  format: z.string().max(40).optional(),
+  localHour: z.number().int().min(0).max(23).optional(),
 });
 
 export const activityEventSchema = activityInputSchema.extend({ id: z.string(), at: z.string() });
@@ -162,6 +166,7 @@ export const learnerChangeSchema = z.object({
   deadline: z.object({ title: z.string().min(1).max(160), date: isoDate, kind: z.enum(["exam", "assignment", "project", "quiz", "other"]).default("other") }).optional(),
   pace: z.enum(["slower", "normal", "faster"]).optional(),
   outcome: z.enum(["kept", "dismissed"]).optional().describe("The student kept or dismissed something you made."),
+  forget: z.string().min(1).max(300).optional().describe("A preference to drop. A learned one is not learned again."),
 });
 
 export type LearnerChange = z.input<typeof learnerChangeSchema>;
@@ -190,6 +195,12 @@ export function applyLearnerChange(model: LearnerModel, rawChange: LearnerChange
   }
   if (change.pace) next.pace = change.pace;
   if (change.outcome) next.outcomes[change.outcome] += 1;
+  if (change.forget) {
+    const key = change.forget.toLowerCase();
+    const dropped = next.preferences.find((entry) => entry.statement.toLowerCase() === key);
+    next.preferences = next.preferences.filter((entry) => entry !== dropped);
+    if (dropped?.source === "learned") next.forgotten = [...next.forgotten.filter((entry) => entry !== dropped.statement), dropped.statement].slice(-MAX_LIST);
+  }
   return next;
 }
 
@@ -261,7 +272,7 @@ export async function pendingHandoffs(root: string, report?: DeviceReport): Prom
   return report ? open.filter((entry) => handoffFits(entry, report)) : open;
 }
 
-async function readDevices(root: string): Promise<Record<string, DeviceRecord>> {
+export async function readDevices(root: string): Promise<Record<string, DeviceRecord>> {
   const raw = await readJson(join(root, DEVICES_FILE));
   const parsed = z.record(z.string(), deviceRecordSchema).safeParse(raw ?? {});
   return parsed.success ? parsed.data : {};
@@ -395,6 +406,7 @@ export function courseStateSummary(state: CourseState): string {
     mistakes.length ? `Recurring mistakes: ${mistakes.map((entry) => `${entry.text}${entry.concept ? ` [${entry.concept}]` : ""} x${entry.count}`).join("; ")}.` : "",
     state.learner.preferences.length ? `Preferences: ${state.learner.preferences.map((entry) => entry.statement).join("; ")}.` : "",
     state.learner.pace !== "normal" ? `Pace: ${state.learner.pace}.` : "",
+    state.learner.bestTime ? `Quizzes have gone best in the ${state.learner.bestTime}${state.upcoming[0] ? `; when planning study for ${state.upcoming[0].title}, suggest the ${state.learner.bestTime}` : ""}.` : "",
     state.handoffs.length ? `Saved for later: ${state.handoffs.map((entry) => `${entry.title} (needs ${entry.needs}, id ${entry.id})`).join("; ")}.` : "",
     state.recent.length ? `Recent activity:\n${state.recent.slice(-8).map((event) => `- ${event.at} ${event.surface} ${event.kind}: ${event.summary}${event.outcome?.total ? ` (${event.outcome.right ?? 0}/${event.outcome.total})` : ""}`).join("\n")}` : "No activity recorded yet.",
   ];

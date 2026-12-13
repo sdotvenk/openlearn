@@ -4,9 +4,9 @@ import { z } from "zod";
 import { appendAgentInstructions, createInstructionSection } from "./agent-instruction-compose.js";
 import { COURSE_MANIFEST_FILENAME, INDEXED_FOLDERS, courseKindSchema, readCourseManifest, setUpCourseWorkspace, type CourseManifest } from "../openlearn/course.js";
 import { indexMaterials, loadIndex, readUnit, saveTranscript, searchIndex } from "../openlearn/materials.js";
+import { recordActivity } from "../openlearn/preferences.js";
 import {
   activityInputSchema,
-  appendActivity,
   applyLearnerChange,
   completeHandoff,
   courseStateSummary,
@@ -66,7 +66,7 @@ export function courseInstructions(manifest: CourseManifest): string {
 - ${mode}
 - Show, don't only tell: when a graph, diagram or worked step-through would make an explanation clearer, call the openlearn view tools (show_graph with sliders for parameters, show_diagram, show_steps), and keep the written explanation short beside it. After tutor progress changes, call show_progress with the skill map. For practice and retrieval checks, call show_quiz; when the student sends quiz results, update their tutor progress from them. If those tools are missing, describe the picture in words.
 - The studio: the student's living textbook (textbook/*.html, written with the textbook skill) and a shared canvas live in the studio; call open_studio for the link. On the canvas, teach with canvas_run: one short program that places objects, animates them, speaks, waits for the student's answer or ink, checks it, and responds, instead of many separate calls. Read what the student did with canvas_read. When the student pins a passage or selects objects and asks about them, it shows up there as an event; pick it up with canvas_read or a canvas program that awaits a selection.
-- One course state, many surfaces: the student may reach this course from the desktop, the web, a phone or by voice. At the start of a session, and before choosing how to teach, call course_state: it gives the current shape (standard, desk, voice, glance, companion or wind-down), deadlines, concepts below target, recurring mistakes, preferences and anything saved for later. Fit the shape: voice means speak and describe pictures, then save them with handoff_save for a screen; glance means one quick question; companion means stay quiet and brief beside a live lecture; wind-down means short pieces, worked examples and a suggestion to stop. Offer saved items when they fit. Change shape only between activities, never mid-thought, and say so in a few words. When the student asks to learn differently ("just talk me through it", "show me instead"), do it now and record it with learner_update. After each lesson, quiz, tutoring run or notes session, call activity_record with what happened and how it went.
+- One course state, many surfaces: the student may reach this course from the desktop, the web, a phone or by voice. At the start of a session, and before choosing how to teach, call course_state: it gives the current shape (standard, desk, voice, glance, companion or wind-down), deadlines, concepts below target, recurring mistakes, preferences and anything saved for later. Fit the shape: voice means speak and describe pictures, then save them with handoff_save for a screen; glance means one quick question; companion means stay quiet and brief beside a live lecture; wind-down means short pieces, worked examples and a suggestion to stop. Offer saved items when they fit. Change shape only between activities, never mid-thought, and say so in a few words. When the student asks to learn differently ("just talk me through it", "show me instead"), do it now and record it with learner_update. After each lesson, quiz, tutoring run or notes session, call activity_record with what happened and how it went. Some preferences are learned from what the student kept, dismissed and scored, and the state may name their best study time: follow them, suggest that time when planning study before a deadline, and if the student disagrees, drop the preference with learner_update forget.
 - Three roles, as skills: professor (teaches the course material and builds the e-textbook, in the real instructor's style), ta (any course-related work, especially homework and projects, with explanations and hints), tutor (focused, repetition-driven drilling of specific skills, built on socratic-tutor). All three read .openlearn/instructor-profile.md; the instructor-profile skill keeps it current from lectures, homework and exams.`;
 }
 
@@ -189,12 +189,12 @@ export const OpenLearnMaterials = async (factoryInput?: unknown) => {
         args: activityInputSchema.shape,
         async execute(rawArgs: unknown, context?: unknown) {
           const root = await workspaceRoot(factoryContext, context);
-          const event = await appendActivity(root, activityInputSchema.parse(rawArgs));
+          const event = await recordActivity(root, activityInputSchema.parse(rawArgs));
           return JSON.stringify({ ok: true, id: event.id, at: event.at }, null, 2);
         },
       },
       learner_update: {
-        description: "Update the student's learner model (.openlearn/learner.json, which they can read and correct): a learning preference they asked for, a mistake they made (repeats are counted), a deadline or exam date, their preferred pace, or whether they kept or dismissed something you made.",
+        description: "Update the student's learner model (.openlearn/learner.json, which they can read and correct): a learning preference they asked for, a mistake they made (repeats are counted), a deadline or exam date, their preferred pace, whether they kept or dismissed something you made, or a preference to forget.",
         args: learnerChangeSchema.shape,
         async execute(rawArgs: unknown, context?: unknown) {
           const root = await workspaceRoot(factoryContext, context);

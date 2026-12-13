@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client"
 import "@openwork/learn-mcp/view/theme.css"
 import "katex/dist/katex.min.css"
 import "./studio.css"
-import { api, apiParsed, launch, studioStateSchema, type Handoff, type Shape, type StudioState } from "./api.js"
+import { api, apiParsed, launch, learnerSchema, studioStateSchema, type Handoff, type Shape, type StudioState } from "./api.js"
 import { BookView } from "./book.js"
 import { CanvasView } from "./canvas.js"
 import { VoiceView } from "./voice.js"
@@ -22,6 +22,7 @@ function Studio() {
   const [choices, setChoices] = useState<ContextChoices>({ lecture: false, moving: false })
   const [sound, setSound] = useState(true)
   const [showSaved, setShowSaved] = useState(false)
+  const [showNoticed, setShowNoticed] = useState(false)
 
   const refresh = () => apiParsed(studioStateSchema, "/state").then(setData, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
   useEffect(() => { void refresh() }, [])
@@ -52,8 +53,11 @@ function Studio() {
   }
   const markDone = (id: string) => void api(`/handoffs/${id}/done`, { body: {} }).then(() => setHandoffs((current) => current.filter((entry) => entry.id !== id)))
 
+  const forget = (statement: string) => void apiParsed(learnerSchema, "/forget", { body: { statement } }).then(() => refresh())
+
   if (error) return <main className="fatal"><h1>OpenLearn studio</h1><p>{error}</p></main>
   if (!data) return <main className="fatal"><p className="status">Loading your course…</p></main>
+  const noticed = data.state.learner.preferences.filter((entry) => entry.source === "learned")
   const title = [data.course?.code, data.course?.title].filter(Boolean).join(" ")
   return (
     <div className="studio">
@@ -80,10 +84,19 @@ function Studio() {
           </select>
           <label><input type="checkbox" checked={sound} onChange={(event) => setSound(event.target.checked)} /> Sound</label>
           {shape ? <span className="shape-chip" title={shape.why.join(", ")}>{SHAPE_LABELS[shape.shape] ?? shape.shape}</span> : null}
+          {noticed.length ? <button type="button" className="saved" onClick={() => setShowNoticed(!showNoticed)}>What I've noticed ({noticed.length})</button> : null}
           {handoffs.length ? <button type="button" className="saved" onClick={() => setShowSaved(!showSaved)}>Saved for you ({handoffs.length})</button> : null}
         </div>
       </header>
       {shape?.announce ? <p className="announce" role="status">{shape.announce}</p> : null}
+      {showNoticed && noticed.length ? (
+        <ul className="saved-list noticed">
+          {noticed.map((entry) => (
+            <li key={entry.statement}><span>{entry.statement}</span><button type="button" onClick={() => forget(entry.statement)}>Forget this</button></li>
+          ))}
+          {data.state.learner.bestTime ? <li className="hint">Best time to study so far: the {data.state.learner.bestTime}.</li> : null}
+        </ul>
+      ) : null}
       {showSaved && handoffs.length ? (
         <ul className="saved-list">
           {handoffs.map((handoff) => (

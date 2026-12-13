@@ -7,7 +7,8 @@ import type { ServerConfig, WorkspaceInfo } from "../types.js";
 import { assertChapterFile, keepInBook, listChapters, readChapter } from "./book.js";
 import { listScenes, readScene, recordStudentEvent, assertSceneId } from "./canvas-store.js";
 import { readCourseManifest } from "./course.js";
-import { activityInputSchema, appendActivity, applyLearnerChange, completeHandoff, readCourseState, recordDeviceReport, updateLearnerModel } from "./course-state.js";
+import { recordActivity } from "./preferences.js";
+import { activityInputSchema, applyLearnerChange, completeHandoff, readCourseState, readLearnerModel, recordDeviceReport, updateLearnerModel } from "./course-state.js";
 import { learnMcpToken } from "./learn-mcp-host.js";
 import { runTransform, transformRequestSchema } from "./transform.js";
 import { runVoiceTurn, voiceTurnSchema } from "./voice.js";
@@ -21,7 +22,9 @@ export function studioUrl(config: ServerConfig, workspaceId: string, view: { boo
   return `http://127.0.0.1:${config.port}/openlearn/studio/${encodeURIComponent(workspaceId)}#${hash.toString()}`;
 }
 
-const keepSchema = z.object({ afterId: z.string().max(80), html: z.string().min(1).max(200_000), action: z.string().max(40).default("explain") });
+const keepSchema = z.object({ afterId: z.string().max(80), html: z.string().min(1).max(200_000), action: z.string().max(40).default("explain"), localHour: z.number().int().min(0).max(23).optional() });
+const dismissSchema = z.object({ action: z.string().max(40).default("explain"), localHour: z.number().int().min(0).max(23).optional() });
+const forgetSchema = z.object({ statement: z.string().min(1).max(300) });
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -86,15 +89,24 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     const input = parse(keepSchema, await body(ctx));
     const kept = await guard(() => keepInBook(workspace.path, ctx.params.file ?? "", input.afterId, input.html, { action: input.action, from: "highlight" }));
     await updateLearnerModel(workspace.path, (model, now) => applyLearnerChange(model, { outcome: "kept" }, now));
+    await recordActivity(workspace.path, { surface: "web", kind: "reading", summary: `Kept a ${input.action} in ${ctx.params.file ?? "the book"}`, format: input.action, outcome: { kept: true }, ...(input.localHour === undefined ? {} : { localHour: input.localHour }) });
     return json(kept, 201);
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/activity", "none", async (ctx) => {
     const workspace = await course(ctx);
-    return json(await appendActivity(workspace.path, parse(activityInputSchema, await body(ctx))), 201);
+    return json(await recordActivity(workspace.path, parse(activityInputSchema, await body(ctx))), 201);
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/dismiss", "none", async (ctx) => {
     const workspace = await course(ctx);
-    return json(await updateLearnerModel(workspace.path, (model, now) => applyLearnerChange(model, { outcome: "dismissed" }, now)));
+    const input = parse(dismissSchema, await body(ctx));
+    await updateLearnerModel(workspace.path, (model, now) => applyLearnerChange(model, { outcome: "dismissed" }, now));
+    await recordActivity(workspace.path, { surface: "web", kind: "reading", summary: `Dismissed a ${input.action}`, format: input.action, outcome: { kept: false }, ...(input.localHour === undefined ? {} : { localHour: input.localHour }) });
+    return json(await readLearnerModel(workspace.path));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/forget", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(forgetSchema, await body(ctx));
+    return json(await updateLearnerModel(workspace.path, (model, now) => applyLearnerChange(model, { forget: input.statement }, now)));
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/transform", "none", async (ctx) => {
     const workspace = await course(ctx);

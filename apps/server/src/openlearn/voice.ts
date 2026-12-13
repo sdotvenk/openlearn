@@ -1,13 +1,14 @@
 import { createHeadlessThreadClient } from "@openwork/headless-threads";
 import { z } from "zod";
 import type { ServerConfig } from "../types.js";
-import { appendActivity } from "./course-state.js";
+import { recordActivity } from "./preferences.js";
 
 export const voiceTurnSchema = z.object({
   text: z.string().trim().min(1).max(2000),
   threadId: z.string().min(1).max(120).optional(),
   deviceId: z.string().max(80).optional(),
   moving: z.boolean().default(false),
+  localHour: z.number().int().min(0).max(23).optional(),
 });
 
 export type VoiceTurn = z.infer<typeof voiceTurnSchema>;
@@ -48,7 +49,7 @@ export async function runVoiceTurn(config: ServerConfig, workspace: { id: string
     ? (await threads.sendTurn(turn.threadId, { prompt: voicePrompt(turn, false), signal })).threadId
     : (await threads.createThread({ title: `Voice: ${turn.text.slice(0, 60)}`, prompt: voicePrompt(turn, true), signal })).id;
   if (first) {
-    await appendActivity(workspace.path, { surface: "voice", deviceId: turn.deviceId, kind: "tutor", summary: `Voice session: ${turn.text.slice(0, 500)}`, shape: "voice" });
+    await recordActivity(workspace.path, { surface: "voice", deviceId: turn.deviceId, kind: "tutor", summary: `Voice session: ${turn.text.slice(0, 500)}`, shape: "voice", format: "voice", ...(turn.localHour === undefined ? {} : { localHour: turn.localHour }) });
   }
   const waited = await threads.waitForThread(threadId, { timeoutMs: 120_000, signal });
   if (waited.outcome !== "settled") throw new Error(`The tutor did not finish (${waited.outcome}).`);

@@ -1,9 +1,9 @@
 import { ACCENT_SWATCHES, BOARD_SWATCHES, PALETTES, formatHour, type FontPair, type Mode, type NightPage, type Phase, type Theme } from "./theme.js"
 
-const FONT_LABELS: Record<FontPair, { label: string; note: string }> = {
-  "grotesque-serif": { label: "Grotesque and serif", note: "Bricolage for the interface, Newsreader for reading" },
-  sans: { label: "All sans", note: "One family everywhere" },
-  mono: { label: "Lab notebook", note: "Monospace pages for code-heavy courses" },
+const FONT_LABELS: Record<FontPair, { label: string }> = {
+  "grotesque-serif": { label: "Grotesque and serif" },
+  sans: { label: "All sans" },
+  mono: { label: "Lab notebook" },
 }
 const NIGHT_LABELS: Record<NightPage, string> = { warm: "Warm gray", black: "True black", sepia: "Sepia" }
 const FONT_PAIRS: FontPair[] = ["grotesque-serif", "sans", "mono"]
@@ -16,16 +16,12 @@ const PHASE_LABELS: Record<Phase, string> = { day: "Day", dusk: "Dusk", night: "
 export function ThemeStudio(props: { theme: Theme; course: string; onClose: () => void }) {
   const { theme } = props
   const { choice } = theme
-  const sunset = formatHour(theme.schedule.sunset)
-  const sunrise = formatHour(theme.schedule.sunrise)
+  const autoTitle = `Night ${formatHour(theme.schedule.sunset)} to ${formatHour(theme.schedule.sunrise)}`
   return (
     <div className="theme-scrim" role="presentation" onClick={props.onClose}>
       <section className="sheet theme-studio" role="dialog" aria-label="Theme" onClick={(event) => event.stopPropagation()}>
         <div className="theme-head">
-          <div>
-            <p className="kicker">Theme</p>
-            <h2>Make the room yours</h2>
-          </div>
+          <h2>Theme</h2>
           <button type="button" className="ghost" onClick={props.onClose} aria-label="Close">Close</button>
         </div>
 
@@ -66,16 +62,15 @@ export function ThemeStudio(props: { theme: Theme; course: string; onClose: () =
           {FONT_PAIRS.map((fonts) => (
             <button key={fonts} type="button" className={choice.fonts === fonts ? "font-option selected" : "font-option"} onClick={() => theme.update({ fonts })}>
               <span className={`font-sample fonts-${fonts}`}>Aa</span>
-              <span><strong>{FONT_LABELS[fonts].label}</strong><span className="hint">{FONT_LABELS[fonts].note}</span></span>
+              <strong>{FONT_LABELS[fonts].label}</strong>
             </button>
           ))}
         </div>
 
         <h3>Light and dark</h3>
         <div className="seg on-paper" role="group" aria-label="Mode">
-          {MODES.map((mode) => <button key={mode} type="button" aria-pressed={choice.mode === mode} onClick={() => theme.update({ mode })}>{mode === "auto" ? "Auto" : mode === "light" ? "Light" : "Dark"}</button>)}
+          {MODES.map((mode) => <button key={mode} type="button" title={mode === "auto" ? autoTitle : undefined} aria-pressed={choice.mode === mode} onClick={() => theme.update({ mode })}>{mode === "auto" ? "Auto" : mode === "light" ? "Light" : "Dark"}</button>)}
         </div>
-        <p className="hint">{choice.mode === "auto" ? `Fades to night over 45 minutes around sunset (about ${sunset}) and back after sunrise (about ${sunrise}). Unit colors stay the same so you never lose your place.` : choice.mode === "dark" ? "Night pages all day." : "Day pages all day."}</p>
         <div className="theme-two">
           <div>
             <h3>Night page</h3>
@@ -101,18 +96,5 @@ export function ThemeStudio(props: { theme: Theme; course: string; onClose: () =
         </div>
       </section>
     </div>
-  )
-}
-
-export function TimeChip(props: { theme: Theme; onOpen: () => void }) {
-  const { theme } = props
-  const label = theme.preview ? `Previewing ${PHASE_LABELS[theme.phase].toLowerCase()}` : theme.choice.mode === "auto" ? `${PHASE_LABELS[theme.phase]} · auto` : PHASE_LABELS[theme.phase]
-  return (
-    <button type="button" className={`time-chip phase-${theme.phase}`} onClick={props.onOpen} title="Theme and time of day">
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-        {theme.phase === "night" ? <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor" /> : <><circle cx="12" cy="12" r="5" fill="currentColor" />{theme.phase === "day" ? [0, 45, 90, 135, 180, 225, 270, 315].map((angle) => <line key={angle} x1="12" y1="2.5" x2="12" y2="5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" transform={`rotate(${angle} 12 12)`} />) : <line x1="2" y1="17" x2="22" y2="17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}</>}
-      </svg>
-      {label}
-    </button>
   )
 }

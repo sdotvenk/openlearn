@@ -131,7 +131,6 @@ function chipFor(row: OutlineRow): Chip | null {
   if (row.state === "done" && row.level !== undefined && row.level <= Math.max(1, Math.floor(row.target * 0.4))) return { label: "Weak spot", tone: "weak" }
   if (row.next && row.state !== "here") return { label: "Ready next", tone: "next" }
   if (row.bridge) return { label: "Bridge", tone: "soft" }
-  if (!row.ready && row.state === "todo") return { label: "Needs earlier work", tone: "soft" }
   return null
 }
 
@@ -279,7 +278,6 @@ export function HomeView(props: {
         <div className="outline-head">
           <div>
             <h2>{outline.title} · {done} of {outline.rows.length} done</h2>
-            <p>{big ? "Finished units fold away on their own at this size. Click any unit to open it." : "Click a row to see it on the right. Double-click to open it. Click a unit to fold it."}</p>
           </div>
           <div className="outline-tools">
             <div className="seg" role="group" aria-label="Order">
@@ -299,8 +297,7 @@ export function HomeView(props: {
           </div>
         ) : (
           <div className="ol-flat">
-            <p className="hint-on-board">Started work, weakest first. The same rows without branches, so the order is the point.</p>
-            {weakFirst.length ? weakFirst.map((row) => <Row key={row.id} row={row} showUnit selected={current?.id === row.id} onSelect={() => setSelected(row.id)} onOpen={() => open(row)} />) : <p className="hint-on-board">Nothing started yet.</p>}
+            {weakFirst.length ? weakFirst.map((row) => <Row key={row.id} row={row} showUnit selected={current?.id === row.id} onSelect={() => setSelected(row.id)} onOpen={() => open(row)} />) : null}
           </div>
         )}
       </section>
@@ -323,8 +320,8 @@ export function HomeView(props: {
                 </div>
               ) : current.mastery ? <p className="hint">Mastery means: {current.mastery}</p> : null}
               <div className="actions">
-                {current.chapter ? <button type="button" className="action primary" onClick={() => open(current)}>{current.state === "done" ? "Reread" : current.state === "here" || current.state === "learning" ? "Continue reading" : "Preview"}<span>Book</span></button> : null}
-                <button type="button" className="action" onClick={props.onPractice}>{current.state === "done" && chipFor(current)?.tone === "weak" ? "Fix the weak spot" : "Practice this"}<span>Practice</span></button>
+                {current.chapter ? <button type="button" className="action primary" onClick={() => open(current)}>{current.state === "done" ? "Reread" : current.state === "here" || current.state === "learning" ? "Continue reading" : "Preview"}</button> : null}
+                <button type="button" className="action" onClick={props.onPractice}>{current.state === "done" && chipFor(current)?.tone === "weak" ? "Fix the weak spot" : "Practice this"}</button>
                 {current.due ? <button type="button" className="action" onClick={props.onPlan}>{current.due.title}<span>{dueLabel(current.due)}</span></button> : null}
               </div>
               {outline.fromMap ? (
@@ -341,7 +338,7 @@ export function HomeView(props: {
               {current.requires.length ? <p className="hint">Builds on: {current.requires.join(", ")}</p> : null}
               {current.cites.length ? (
                 <>
-                  <p className="mini-head">Sources for this</p>
+                  <p className="mini-head">Sources</p>
                   <div className="cite-chips">{current.cites.slice(0, 6).map((cite) => <span key={cite} className="cite-chip">{cite}</span>)}</div>
                 </>
               ) : null}
@@ -355,7 +352,7 @@ export function HomeView(props: {
             <ul className="coming">
               {coming.map((item) => <li key={`${item.title}-${item.date}`}><span className="coming-when">{dueLabel(item)}</span><span>{item.title}</span></li>)}
             </ul>
-            <button type="button" className="link-button" onClick={props.onPlan}>Plan the week</button>
+            
           </section>
         ) : null}
         {noticed.length ? (

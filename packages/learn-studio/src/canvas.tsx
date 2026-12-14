@@ -174,7 +174,7 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
             ) : null}
             <button type="button" onClick={() => setSelected([])}>Clear</button>
           </>
-        ) : <span className="hint">Click objects to select them, or turn on the pen to write.</span>}
+        ) : null}
       </div>
       {scene.awaiting ? <div className="awaiting" role="status">{scene.awaiting.prompt ?? (scene.awaiting.kind === "strokes" ? "Your turn: write on the board." : "Your turn.")}</div> : null}
       <div className="stage-scroll">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 import "@openwork/learn-mcp/view/theme.css"
 import "katex/dist/katex.min.css"
@@ -16,27 +16,21 @@ import { HomeView } from "./home.js"
 import { PlanView, type Target } from "./plan.js"
 import { reportContext, type ContextChoices } from "./context.js"
 import { PHASE_AMOUNT, chapterThemeCss, cssVariables, installFonts, resolveColors, useTheme } from "./theme.js"
-import { ThemeStudio, TimeChip } from "./theme-studio.js"
+import { ThemeStudio } from "./theme-studio.js"
+import { AppFrame, useApps } from "./apps.js"
 
 const SHAPE_LABELS: Record<string, string> = { standard: "Standard", desk: "Desk session", voice: "Voice", glance: "Quick check", companion: "Lecture companion", "wind-down": "Wind-down" }
 const REPORT_EVERY_MS = 5 * 60_000
 
-type Tab = "home" | "book" | "plan" | "practice" | "study" | "canvas" | "media" | "sources" | "voice" | "map"
-const TABS: { id: Tab; label: string }[] = [
-  { id: "home", label: "Home" },
-  { id: "book", label: "Book" },
-  { id: "plan", label: "Plan" },
-  { id: "practice", label: "Practice" },
-  { id: "study", label: "Study" },
-  { id: "canvas", label: "Canvas" },
-  { id: "media", label: "Media" },
-  { id: "sources", label: "Sources" },
-  { id: "voice", label: "Voice" },
-]
-const PHONE_TABS: Tab[] = ["home", "book", "study", "plan", "voice"]
-const MORE_TABS: Tab[] = ["practice", "canvas", "media", "sources", "map"]
+type Tab = "home" | "book" | "plan" | "practice" | "study" | "canvas" | "media" | "sources" | "voice" | "map" | "app"
+const LABELS: Record<Tab, string> = { home: "Home", book: "Book", plan: "Plan", practice: "Practice", study: "Study", canvas: "Canvas", media: "Media", sources: "Sources", voice: "Voice", map: "Learning map", app: "App" }
+type Section = Exclude<Tab, "app">
+const SWITCHER: Section[] = ["home", "book", "plan", "practice", "study", "canvas", "media", "voice"]
+const PHONE_TABS: Section[] = ["home", "book", "study", "plan", "voice"]
+const MORE_TABS: Section[] = ["practice", "canvas", "media", "sources", "map"]
+type IconName = Section | "more" | "theme" | "desk" | "lecture" | "moving" | "sound" | "inbox" | "sun" | "moon" | "close"
 
-const ICONS: Record<Tab | "more", ReactNode> = {
+const ICONS: Record<IconName, ReactNode> = {
   home: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
   book: <path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14" />,
   study: <><rect x="4" y="6" width="13" height="10" rx="2" /><path d="M8 19h11a1 1 0 0 0 1-1V9" /></>,
@@ -48,13 +42,41 @@ const ICONS: Record<Tab | "more", ReactNode> = {
   sources: <path d="M6 3h9l4 4v14H6zM14 3v5h5" />,
   map: <><circle cx="6" cy="6" r="2" /><circle cx="6" cy="18" r="2" /><circle cx="18" cy="12" r="2" /><path d="M8 6c6 0 4 6 8 6M8 18c6 0 4-6 8-6" /></>,
   more: <><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></>,
+  theme: <><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" /></>,
+  desk: <><rect x="3" y="5" width="18" height="11" rx="1.5" /><path d="M8 20h8M12 16v4" /></>,
+  lecture: <><path d="M3 9l9-5 9 5-9 5z" /><path d="M7 11v5c3 2 7 2 10 0v-5" /></>,
+  moving: <><circle cx="13" cy="4.5" r="1.8" /><path d="M9 21l2.5-6 3 3V22M7 12l3-4 4 1 3 3M11.5 15l1-6" /></>,
+  sound: <><path d="M4 10v4h4l5 4V6L8 10z" /><path d="M16 9a4 4 0 0 1 0 6" /></>,
+  inbox: <><path d="M4 13l2.5-8h11L20 13v6H4z" /><path d="M4 13h5a3 3 0 0 0 6 0h5" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" /></>,
+  moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
 }
 
-function Icon(props: { name: Tab | "more" }) {
-  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[props.name]}</svg>
+function Icon(props: { name: IconName }) {
+  return <svg className="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[props.name]}</svg>
+}
+
+function Popover(props: { onClose: () => void; className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") props.onClose() }
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target
+      if (target instanceof Node && !box.current?.parentElement?.contains(target)) props.onClose()
+    }
+    document.addEventListener("keydown", onKey)
+    document.addEventListener("pointerdown", onPointer)
+    return () => {
+      document.removeEventListener("keydown", onKey)
+      document.removeEventListener("pointerdown", onPointer)
+    }
+  }, [])
+  return <div ref={box} className={`popover sheet ${props.className ?? ""}`}>{props.children}</div>
 }
 
 function initialTab(): Tab {
+  if (launch.get("app")) return "app"
   for (const tab of ["practice", "map", "plan", "sources", "voice", "media", "study", "canvas", "book"] as const) if (launch.get(tab)) return tab
   return "home"
 }
@@ -83,16 +105,19 @@ function Studio() {
   const [handoffs, setHandoffs] = useState<Handoff[]>([])
   const [choices, setChoices] = useState<ContextChoices>({ lecture: false, moving: false })
   const [sound, setSound] = useState(true)
-  const [showSaved, setShowSaved] = useState(false)
-  const [showNoticed, setShowNoticed] = useState(false)
+  const [open, setOpen] = useState<"course" | "context" | "inbox" | null>(null)
+  const [appId, setAppId] = useState(launch.get("app") ?? "")
+  const [selection, setSelection] = useState("")
   const [showTheme, setShowTheme] = useState(launch.get("theme") === "1")
   const [showMore, setShowMore] = useState(false)
   const [focus, setFocus] = useState(false)
-  const [aside, setAside] = useState<"wide" | "narrow" | "hidden">(launch.get("aside") === "wide" ? "wide" : launch.get("aside") === "narrow" ? "narrow" : "hidden")
+  const [beside, setBeside] = useState<string | null>(launch.get("beside"))
   const [practiceKey, setPracticeKey] = useState<string | undefined>(launch.get("practice") ?? undefined)
   const pomodoro = usePomodoro(sound)
   const narrow = useNarrow()
   const theme = useTheme(workspace)
+  const apps = useApps()
+  const toggle = (which: "course" | "context" | "inbox") => setOpen(open === which ? null : which)
 
   useEffect(() => installFonts(), [])
   useEffect(() => {
@@ -142,7 +167,7 @@ function Studio() {
     void api(`/canvas/${sceneId}/events`, { body: { kind: "selection", target: `textbook/${file}`, value: text, question: "Work through this passage with me" } }).then(() => {
       setSceneRevision((value) => value + 1)
       if (narrow) setTab("canvas")
-      else if (aside === "hidden") setAside("narrow")
+      else setBeside("canvas")
     })
   }
   const markDone = (id: string) => void api(`/handoffs/${id}/done`, { body: {} }).then(() => setHandoffs((current) => current.filter((entry) => entry.id !== id)))
@@ -160,7 +185,23 @@ function Studio() {
   const title = [data.course?.code, data.course?.title].filter(Boolean).join(" ")
   const shortTitle = data.course?.code || data.course?.title || "Course"
   const selfStudy = data.course?.origin === "self"
-  const canvas = <CanvasView key={`${sceneId}:${sceneRevision}`} sceneId={sceneId} chapters={data.chapters} sound={sound} penDefault={shape?.shape === "desk"} />
+  const canvasView = () => <CanvasView key={`${sceneId}:${sceneRevision}`} sceneId={sceneId} chapters={data.chapters} sound={sound} penDefault={shape?.shape === "desk"} />
+  const canvas = canvasView()
+  const sceneSelect = data.scenes.length > 1 ? <select className="scene-select" aria-label="Canvas" value={sceneId} onChange={(event) => setSceneId(event.target.value)}>{data.scenes.map((scene) => <option key={scene.id} value={scene.id}>{scene.title}</option>)}</select> : null
+  const besideApps = apps.filter((app) => app.mounts.includes("beside"))
+  const appContext = { chapter: bookFile, selection: selection || undefined }
+  const besidePanel = beside ? (
+    <div className="beside">
+      <div className="beside-head" role="tablist" aria-label="Beside the page">
+        <button type="button" role="tab" aria-selected={beside === "canvas"} title="Canvas" aria-label="Canvas" onClick={() => setBeside("canvas")}><Icon name="canvas" /></button>
+        {besideApps.map((app) => <button key={app.id} type="button" role="tab" aria-selected={beside === app.id} title={app.title} aria-label={app.title} onClick={() => setBeside(app.id)}><span className="app-glyph">{app.glyph}</span></button>)}
+        <span className="push" />
+        {beside === "canvas" ? sceneSelect : null}
+        <button type="button" aria-label="Close" title="Close" onClick={() => setBeside(null)}><Icon name="close" /></button>
+      </div>
+      {beside === "canvas" ? canvasView() : <AppFrame key={beside} id={beside} variables={theme.variables} context={appContext} onOpenChapter={openChapter} />}
+    </div>
+  ) : null
 
   return (
     <div className={`studio${focus ? " focus" : ""} phase-${theme.phase}`}>
@@ -177,82 +218,98 @@ function Studio() {
       ) : null}
       <header className="chalk-head">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">o</span>
-          <h1>{title || "Course"}</h1>
-          <span className={selfStudy ? "origin-chip self" : "origin-chip"} title={selfStudy ? "You run this course: your material, your goal, your pace." : "A class: its syllabus and deadlines set the pace."}>{selfStudy ? "Self-study" : "Class"}</span>
+          <button type="button" className="brand-mark" aria-label="Course menu" aria-expanded={open === "course"} onClick={() => toggle("course")}>o</button>
+          <h1 title={selfStudy ? "Self-study" : "Class"}>{title || "Course"}</h1>
+          {open === "course" ? (
+            <Popover onClose={() => setOpen(null)} className="pop-left">
+              <button type="button" className="menu-row" onClick={() => { go("sources"); setOpen(null) }}><Icon name="sources" />Sources</button>
+              <button type="button" className="menu-row" onClick={() => { go("map"); setOpen(null) }}><Icon name="map" />Learning map</button>
+              <button type="button" className="menu-row" onClick={() => { setShowTheme(true); setOpen(null) }}><Icon name="theme" />Theme</button>
+            </Popover>
+          ) : null}
         </div>
-        <nav className="tabs" role="tablist" aria-label="Sections">
-          {TABS.map((entry) => <button key={entry.id} role="tab" aria-selected={tab === entry.id} className={tab === entry.id ? "active" : ""} onClick={() => go(entry.id)}>{entry.label}</button>)}
+        <nav className="switcher" role="tablist" aria-label="Sections">
+          {SWITCHER.map((entry) => (
+            <button key={entry} role="tab" aria-selected={tab === entry} aria-label={LABELS[entry]} title={LABELS[entry]} className={tab === entry ? "active" : ""} onClick={() => go(entry)}>
+              <Icon name={entry} />{tab === entry ? <span>{LABELS[entry]}</span> : null}
+            </button>
+          ))}
+          {apps.length ? <span className="switcher-rule" aria-hidden="true" /> : null}
+          {apps.map((app) => (
+            <button key={app.id} role="tab" aria-selected={tab === "app" && appId === app.id} aria-label={app.title} title={app.title} className={tab === "app" && appId === app.id ? "active app" : "app"} onClick={() => { setAppId(app.id); go("app") }}>
+              <span className="app-glyph" aria-hidden="true">{app.glyph}</span>{tab === "app" && appId === app.id ? <span>{app.title}</span> : null}
+            </button>
+          ))}
         </nav>
-        <TimeChip theme={theme} onOpen={() => setShowTheme(true)} />
-      </header>
-      <div className="context-row">
-        <label className={choices.moving ? "pill on" : "pill"}><input type="checkbox" checked={choices.moving} onChange={(event) => setChoices({ ...choices, moving: event.target.checked })} /> On the go</label>
-        <label className={choices.lecture ? "pill on" : "pill"}><input type="checkbox" checked={choices.lecture} onChange={(event) => setChoices({ ...choices, lecture: event.target.checked })} /> In a lecture</label>
-        <select className="pill" aria-label="Time available" value={choices.freeMinutes ?? ""} onChange={(event) => setChoices({ ...choices, freeMinutes: event.target.value ? Number(event.target.value) : undefined })}>
-          <option value="">Time: open</option>
-          <option value="2">2 minutes</option>
-          <option value="20">20 minutes</option>
-          <option value="60">An hour</option>
-        </select>
-        <label className={sound ? "pill on" : "pill"}><input type="checkbox" checked={sound} onChange={(event) => setSound(event.target.checked)} /> Sound</label>
-        {shape ? <span className="shape-chip" title={shape.why.join(", ")}>{SHAPE_LABELS[shape.shape] ?? shape.shape}</span> : null}
-        {tab === "canvas" && data.scenes.length > 1 ? (
-          <select className="pill" aria-label="Canvas" value={sceneId} onChange={(event) => setSceneId(event.target.value)}>
-            {data.scenes.map((scene) => <option key={scene.id} value={scene.id}>{scene.title}</option>)}
-          </select>
-        ) : null}
-        {tab === "book" && !narrow ? (
-          <div className="seg" role="group" aria-label="Canvas beside the page">
-            {(["hidden", "narrow", "wide"] as const).map((mode) => <button key={mode} type="button" aria-pressed={aside === mode} onClick={() => setAside(mode)}>{mode === "hidden" ? "Page only" : mode === "narrow" ? "Canvas beside" : "Canvas wide"}</button>)}
+        <div className="head-tools">
+          {pomodoro.phase !== "idle" && !focus && tab !== "study" ? <TimerControls pomodoro={pomodoro} compact /> : null}
+          <div className="tool">
+            <button type="button" className={choices.moving || choices.lecture || choices.freeMinutes ? "icon-button on" : "icon-button"} aria-label="Where you are" title={shape ? SHAPE_LABELS[shape.shape] ?? shape.shape : "Where you are"} aria-expanded={open === "context"} onClick={() => toggle("context")}>
+              <Icon name={choices.lecture ? "lecture" : choices.moving ? "moving" : "desk"} />
+            </button>
+            {open === "context" ? (
+              <Popover onClose={() => setOpen(null)}>
+                <div className="seg on-paper stack-seg" role="group" aria-label="Where you are">
+                  <button type="button" aria-pressed={!choices.moving && !choices.lecture} onClick={() => setChoices({ ...choices, moving: false, lecture: false })}><Icon name="desk" />At a desk</button>
+                  <button type="button" aria-pressed={choices.lecture} onClick={() => setChoices({ ...choices, moving: false, lecture: true })}><Icon name="lecture" />In a lecture</button>
+                  <button type="button" aria-pressed={choices.moving} onClick={() => setChoices({ ...choices, moving: true, lecture: false })}><Icon name="moving" />On the go</button>
+                </div>
+                <div className="seg on-paper" role="group" aria-label="Time available">
+                  {[undefined, 2, 20, 60].map((minutes) => <button key={minutes ?? "open"} type="button" aria-pressed={choices.freeMinutes === minutes} onClick={() => setChoices({ ...choices, freeMinutes: minutes })}>{minutes === undefined ? "Open" : minutes === 60 ? "1 h" : `${minutes} min`}</button>)}
+                </div>
+                <label className="menu-row switch"><Icon name="sound" />Sound<input type="checkbox" checked={sound} onChange={(event) => setSound(event.target.checked)} /></label>
+              </Popover>
+            ) : null}
           </div>
-        ) : null}
-        <span className="push" />
-        {noticed.length ? <button type="button" className="pill" onClick={() => setShowNoticed(!showNoticed)}>What I've noticed ({noticed.length})</button> : null}
-        {handoffs.length ? <button type="button" className="pill hl" onClick={() => setShowSaved(!showSaved)}>Saved for you ({handoffs.length})</button> : null}
-      </div>
-      {pomodoro.phase !== "idle" && !focus && tab !== "study" ? <div className="timer-strip"><TimerControls pomodoro={pomodoro} compact /></div> : null}
+          <div className="tool">
+            <button type="button" className="icon-button" aria-label="For you" aria-expanded={open === "inbox"} onClick={() => toggle("inbox")}>
+              <Icon name="inbox" />{handoffs.length ? <span className="badge">{handoffs.length}</span> : null}
+            </button>
+            {open === "inbox" ? (
+              <Popover onClose={() => setOpen(null)} className="pop-wide">
+                {handoffs.length ? <p className="mini-head">Saved for you</p> : null}
+                {handoffs.map((handoff) => (
+                  <div key={handoff.id} className="inbox-row"><span><strong>{handoff.title}</strong>{handoff.note ? <span className="dim"> {handoff.note}</span> : null}</span><button type="button" onClick={() => markDone(handoff.id)}>Done</button></div>
+                ))}
+                {noticed.length ? <p className="mini-head">Noticed</p> : null}
+                {noticed.map((entry) => (
+                  <div key={entry.statement} className="inbox-row"><span className="read">{entry.statement}</span><button type="button" onClick={() => forget(entry.statement)}>Forget</button></div>
+                ))}
+                {!handoffs.length && !noticed.length ? <p className="dim">Nothing new</p> : null}
+              </Popover>
+            ) : null}
+          </div>
+          <button type="button" className="icon-button" aria-label="Theme" title={theme.phase === "night" ? "Night" : theme.phase === "dusk" ? "Dusk" : "Day"} onClick={() => setShowTheme(true)}><Icon name={theme.phase === "night" ? "moon" : "sun"} /></button>
+        </div>
+      </header>
       {shape?.announce && !focus ? <p className="announce" role="status">{shape.announce}</p> : null}
-      {showNoticed && noticed.length && !focus ? (
-        <ul className="saved-list noticed">
-          {noticed.map((entry) => (
-            <li key={entry.statement}><span>{entry.statement}</span><button type="button" onClick={() => forget(entry.statement)}>Forget this</button></li>
-          ))}
-          {data.state.learner.bestTime ? <li className="hint">Best time to study so far: the {data.state.learner.bestTime}.</li> : null}
-        </ul>
-      ) : null}
-      {showSaved && handoffs.length && !focus ? (
-        <ul className="saved-list">
-          {handoffs.map((handoff) => (
-            <li key={handoff.id}><strong>{handoff.title}</strong>{handoff.note ? <span> {handoff.note}</span> : null}<button type="button" onClick={() => markDone(handoff.id)}>Done</button></li>
-          ))}
-        </ul>
-      ) : null}
       <main className={`board tab-${tab}`}>
         {tab === "home" ? <HomeView state={data} courseTitle={title || "Course"} onOpenChapter={openChapter} onPractice={() => go("practice")} onEditMap={() => go("map")} onPlan={() => go("plan")} /> : null}
-        {tab === "book" ? <BookView key={bookFile ?? ""} chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} aside={!narrow && aside !== "hidden" ? canvas : undefined} asideWidth={aside} onFile={setBookFile} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} /> : null}
+        {tab === "book" ? <BookView key={bookFile ?? ""} chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} aside={!narrow ? besidePanel : undefined} onToggleAside={narrow ? undefined : () => setBeside(beside ? null : "canvas")} onSelect={setSelection} onFile={setBookFile} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} /> : null}
         {tab === "plan" ? <PlanView courseKey={workspace} course={shortTitle} color={theme.colors.accent} state={data} onOpen={openTarget} /> : null}
-        {tab === "canvas" ? <div className="sheet-wrap full">{canvas}</div> : null}
+        {tab === "canvas" ? <div className="sheet-wrap full">{sceneSelect}{canvas}</div> : null}
         {tab === "map" ? <div className="sheet-wrap"><MapView onOpenChapter={openChapter} /></div> : null}
         {tab === "practice" ? <div className="sheet-wrap"><PracticeView key={practiceKey ?? ""} initial={practiceKey} /></div> : null}
         {tab === "sources" ? <div className="sheet-wrap"><div className="pad"><SourcesView /></div></div> : null}
         {tab === "media" ? <div className="sheet-wrap"><MediaView initial={launch.get("media") ?? undefined} sound={sound} /></div> : null}
         {tab === "study" ? <div className="sheet-wrap"><StudyView pomodoro={pomodoro} onFocus={enterFocus} /></div> : null}
+        {tab === "app" && appId ? <div className="sheet-wrap full"><AppFrame key={appId} id={appId} variables={theme.variables} context={appContext} onOpenChapter={openChapter} /></div> : null}
         {tab === "voice" ? <div className="sheet-wrap voice-wrap"><VoiceView sound={sound} moving={choices.moving} onSaved={() => void reportContext(choices).then((result) => setHandoffs(result.handoffs), () => undefined)} /></div> : null}
       </main>
       {narrow && !focus ? (
         <nav className="phone-tabs" aria-label="Sections">
           {PHONE_TABS.map((entry) => (
-            <button key={entry} type="button" aria-current={tab === entry ? "page" : undefined} onClick={() => go(entry)}><Icon name={entry} /><span>{TABS.find((item) => item.id === entry)?.label}</span></button>
+            <button key={entry} type="button" aria-current={tab === entry ? "page" : undefined} onClick={() => go(entry)}><Icon name={entry} /><span>{LABELS[entry]}</span></button>
           ))}
-          <button type="button" aria-expanded={showMore} aria-current={MORE_TABS.includes(tab) ? "page" : undefined} onClick={() => setShowMore(!showMore)}><Icon name="more" /><span>More</span></button>
+          <button type="button" aria-expanded={showMore} aria-current={MORE_TABS.some((entry) => entry === tab) ? "page" : undefined} onClick={() => setShowMore(!showMore)}><Icon name="more" /><span>More</span></button>
         </nav>
       ) : null}
       {showMore && narrow ? (
         <div className="theme-scrim" role="presentation" onClick={() => setShowMore(false)}>
           <div className="sheet more-sheet" role="menu" onClick={(event) => event.stopPropagation()}>
-            {MORE_TABS.map((entry) => <button key={entry} type="button" role="menuitem" onClick={() => go(entry)}><Icon name={entry} />{entry === "map" ? "Edit the learning map" : TABS.find((item) => item.id === entry)?.label}</button>)}
-            <button type="button" role="menuitem" onClick={() => { setShowMore(false); setShowTheme(true) }}><Icon name="canvas" />Theme</button>
+            {MORE_TABS.map((entry) => <button key={entry} type="button" role="menuitem" onClick={() => go(entry)}><Icon name={entry} />{LABELS[entry]}</button>)}
+            {apps.filter((app) => app.mounts.includes("tab")).map((app) => <button key={app.id} type="button" role="menuitem" onClick={() => { setAppId(app.id); go("app") }}><span className="app-glyph">{app.glyph}</span>{app.title}</button>)}
+            <button type="button" role="menuitem" onClick={() => { setShowMore(false); setShowTheme(true) }}><Icon name="theme" />Theme</button>
           </div>
         </div>
       ) : null}

@@ -12,6 +12,7 @@ import { PACK_LIMITS, exportCoursePack, importCoursePack } from "./course-pack.j
 import { externalFetch } from "../server-fetch.js";
 import { addFolder, pollOneNote, removeFolder, removeOneNote, setCanvas, sourcesStatus, startOneNote, syncSources } from "./sources/index.js";
 import { assertMediaId, listMedia, readMedia } from "./media-store.js";
+import { assertAppId, listApps, readApp, readAppState, writeAppState } from "./app-store.js";
 import { addCards, assertDeckId, cardInputSchema, dueCards, gradeSchema, listDecks, readDeck, reviewCard } from "./flashcards.js";
 import { conceptStatusSchema, mapView, saveLearningMap, setConceptStatus } from "./learning-map.js";
 import { readStudioAsset } from "./assets.js";
@@ -26,8 +27,8 @@ export function studioToken(config: ServerConfig, workspaceId: string): string {
   return createHmac("sha256", learnMcpToken(config, workspaceId)).update("studio").digest("base64url");
 }
 
-export function studioUrl(config: ServerConfig, workspaceId: string, view: { book?: string; canvas?: string; voice?: boolean; media?: string; sources?: boolean; map?: boolean; practice?: string } = {}): string {
-  const hash = new URLSearchParams({ t: studioToken(config, workspaceId), ...(view.book ? { book: view.book } : {}), ...(view.canvas ? { canvas: view.canvas } : {}), ...(view.voice ? { voice: "1" } : {}), ...(view.media ? { media: view.media } : {}), ...(view.sources ? { sources: "1" } : {}), ...(view.map ? { map: "1" } : {}), ...(view.practice ? { practice: view.practice } : {}) });
+export function studioUrl(config: ServerConfig, workspaceId: string, view: { book?: string; canvas?: string; voice?: boolean; media?: string; sources?: boolean; map?: boolean; practice?: string; app?: string } = {}): string {
+  const hash = new URLSearchParams({ t: studioToken(config, workspaceId), ...(view.book ? { book: view.book } : {}), ...(view.canvas ? { canvas: view.canvas } : {}), ...(view.voice ? { voice: "1" } : {}), ...(view.media ? { media: view.media } : {}), ...(view.sources ? { sources: "1" } : {}), ...(view.map ? { map: "1" } : {}), ...(view.practice ? { practice: view.practice } : {}), ...(view.app ? { app: view.app } : {}) });
   return `http://127.0.0.1:${config.port}/openlearn/studio/${encodeURIComponent(workspaceId)}#${hash.toString()}`;
 }
 
@@ -192,6 +193,23 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     const media = await guard(() => readMedia(workspace.path, assertMediaId(ctx.params.id ?? "")));
     if (!media) throw new ApiError(404, "no_media", "That lesson does not exist.");
     return json(media);
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/apps", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json({ apps: await listApps(workspace.path) });
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/apps/:id", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const id = await guard(async () => assertAppId(ctx.params.id ?? ""));
+    const app = await guard(() => readApp(workspace.path, id));
+    if (!app) throw new ApiError(404, "no_app", "That app does not exist.");
+    return json({ app, state: await guard(() => readAppState(workspace.path, id)) });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/apps/:id/state", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(z.object({ value: z.unknown() }), await body(ctx));
+    await guard(() => writeAppState(workspace.path, assertAppId(ctx.params.id ?? ""), input.value));
+    return json({ ok: true });
   });
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/map", "none", async (ctx) => {
     const workspace = await course(ctx);

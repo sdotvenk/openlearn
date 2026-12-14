@@ -47,11 +47,11 @@ function cardVars(color: string): CssVars {
 }
 
 const KIND_LABEL: Record<Kind, string> = { read: "Read", practice: "Practice", homework: "Homework", exam: "Practice exam", flashcards: "Flashcards", review: "Review notes", lecture: "Lecture" }
-const COLUMNS: { id: Column; title: string; hint: string }[] = [
-  { id: "suggested", title: "Suggested", hint: "The tutor's picks, ranked by what is due and what is weak." },
-  { id: "week", title: "This week", hint: "What you agreed to. The day bars above follow this column." },
-  { id: "doing", title: "Doing", hint: "Started, with your place saved." },
-  { id: "done", title: "Done", hint: "Results feed mastery and the next suggestions." },
+const COLUMNS: { id: Column; title: string }[] = [
+  { id: "suggested", title: "Suggested" },
+  { id: "week", title: "This week" },
+  { id: "doing", title: "Doing" },
+  { id: "done", title: "Done" },
 ]
 
 const storeKey = (course: string) => `openlearn.plan.${course}`
@@ -262,14 +262,10 @@ export function PlanView(props: { courseKey: string; course: string; color: stri
           <button type="button" aria-pressed={scope === "one"} onClick={() => setScope("one")}>{props.course}</button>
           <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>All courses{scope === "all" && others.length ? ` (${others.length + 1})` : ""}</button>
         </div>
-        <p className="hint">Made from your deadlines, learning map, practice and flashcards. Drag cards between columns.</p>
-        <label className="plan-available">Study time per day
-          <select value={stored.available} onChange={(event) => setStored({ ...stored, available: Number(event.target.value) })}>
-            {[30, 60, 90, 120, 180, 240].map((minutes) => <option key={minutes} value={minutes}>{format(minutes)}</option>)}
-          </select>
-        </label>
+        <select className="plan-available" aria-label="Study time per day" value={stored.available} onChange={(event) => setStored({ ...stored, available: Number(event.target.value) })}>
+          {[30, 60, 90, 120, 180, 240].map((minutes) => <option key={minutes} value={minutes}>{format(minutes)} a day</option>)}
+        </select>
       </div>
-      {scope === "all" && !others.length ? <p className="plan-note">Open each of your other courses once and their boards join this one.</p> : null}
       <section className="sheet week" aria-label="Week ahead">
         {days.map((day) => {
           const key = iso(day)
@@ -286,7 +282,6 @@ export function PlanView(props: { courseKey: string; course: string; color: stri
             </div>
           )
         })}
-        <p className="week-note">The bar under each day is planned study against your time. Amber is nearly full and coral is overloaded, so move a card to an earlier day.</p>
       </section>
       <div className="plan-columns">
         {COLUMNS.map((column, index) => {
@@ -295,11 +290,10 @@ export function PlanView(props: { courseKey: string; course: string; color: stri
             <section key={column.id} className={`plan-col${index === 0 ? " board-col" : ""}${over === column.id ? " over" : ""}`} aria-label={column.title}
               onDragOver={(event) => { event.preventDefault(); setOver(column.id) }} onDragLeave={() => setOver(null)} onDrop={drop(column.id)}>
               <div className="plan-col-head"><h3>{column.title}</h3><span>{format(totals[index] ?? 0)}</span></div>
-              <p className="plan-col-hint">{column.hint}</p>
               <div className="plan-cards">
                 {cards.length ? cards.map((card) => (
                   <CardView key={card.id} card={card} showCourse={scope === "all"} onMove={(to) => move(card.id, to)} onDismiss={() => dismiss(card.id)} onOpen={openFor(card)} />
-                )) : <p className="plan-empty">{index === 0 ? "Nothing to suggest right now." : "Drop a card here."}</p>}
+                )) : <div className="plan-empty" />}
               </div>
             </section>
           )

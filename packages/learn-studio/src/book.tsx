@@ -28,13 +28,15 @@ export function chapterDocument(html: string, themeCss = ""): string {
   return /<\/body>/i.test(withHead) ? withHead.replace(/<\/body>/i, () => `${runtime}</body>`) : `${withHead}${runtime}`
 }
 
-export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: ReactNode; asideWidth?: "wide" | "narrow" | "hidden"; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void }) {
+export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: ReactNode; onToggleAside?: () => void; onSelect?: (text: string) => void; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void }) {
   const [file, setFile] = useState(props.initial ?? props.chapters[0]?.file ?? "")
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [question, setQuestion] = useState("")
   const frame = useRef<HTMLIFrameElement>(null)
+  const split = useRef<HTMLDivElement>(null)
+  const [asideShare, setAsideShare] = useState(0.42)
   const pending = useRef(new Map<string, Pending>())
 
   const sound = useRef(props.sound)
@@ -63,6 +65,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
       if (data.type === "selection" && "text" in data && "olId" in data && "rect" in data) {
         const rect = data.rect
         if (rect && typeof rect === "object" && "x" in rect && "bottom" in rect && "width" in rect && "y" in rect && "height" in rect) {
+          props.onSelect?.(String(data.text))
           setSelection({ text: String(data.text), olId: String(data.olId), rect: { x: Number(rect.x), y: Number(rect.y), width: Number(rect.width), height: Number(rect.height), bottom: Number(rect.bottom) } })
         }
       }
@@ -135,15 +138,15 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
   }
   const frameBox = frame.current?.getBoundingClientRect()
   return (
-    <div className={`book aside-${props.aside ? props.asideWidth ?? "narrow" : "hidden"}`}>
+    <div className={props.aside ? "book with-aside" : "book"} ref={split} style={props.aside ? { gridTemplateColumns: `52px minmax(0, ${1 - asideShare}fr) 10px minmax(0, ${asideShare}fr)` } : undefined}>
       <nav className="chapters" aria-label="Chapters">
-        <p className="rail-head">Chapters</p>
         {props.chapters.map((chapter, index) => (
-          <button key={chapter.file} type="button" className={chapter.file === file ? "active" : ""} onClick={() => setFile(chapter.file)}><span className="rail-n">{index + 1}</span>{chapter.title}</button>
+          <button key={chapter.file} type="button" title={chapter.title} aria-current={chapter.file === file ? "page" : undefined} className={chapter.file === file ? "active" : ""} onClick={() => setFile(chapter.file)}><span className="rail-n">{index + 1}</span><span className="rail-title">{chapter.title}</span></button>
         ))}
         <button type="button" className={file === BLOCK_GALLERY_FILE ? "active gallery-link" : "gallery-link"} onClick={() => setFile(BLOCK_GALLERY_FILE)}>Book blocks</button>
       </nav>
       <div className="page">
+        {props.onToggleAside && !props.aside ? <button type="button" className="aside-toggle" aria-label="Open the canvas beside the page" title="Canvas" onClick={props.onToggleAside}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M14 4v16" /></svg></button> : null}
         {error ? <p className="status">{error}</p> : null}
         {srcDoc ? <iframe ref={frame} title="Chapter" sandbox="allow-scripts" srcDoc={srcDoc} /> : <p className="status">Loading…</p>}
         {selection && frameBox && file !== BLOCK_GALLERY_FILE ? (
@@ -156,6 +159,28 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
           </div>
         ) : null}
       </div>
+      {props.aside ? (
+        <div
+          className="splitter"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize"
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft") setAsideShare(Math.min(0.75, asideShare + 0.05))
+            if (event.key === "ArrowRight") setAsideShare(Math.max(0.25, asideShare - 0.05))
+          }}
+          onPointerDown={(event) => {
+            const box = split.current?.getBoundingClientRect()
+            if (!box) return
+            event.currentTarget.setPointerCapture(event.pointerId)
+            const move = (next: PointerEvent) => setAsideShare(Math.min(0.75, Math.max(0.25, (box.right - next.clientX) / (box.width - 62))))
+            const stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop) }
+            window.addEventListener("pointermove", move)
+            window.addEventListener("pointerup", stop)
+          }}
+        />
+      ) : null}
       {props.aside ? <aside className="book-aside">{props.aside}</aside> : null}
     </div>
   )

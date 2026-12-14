@@ -11,6 +11,7 @@ import { installCourseSkills, readCourseManifest } from "./course.js";
 import { assertSceneId, readScene, waitForStudentEvent, writeScene } from "./canvas-store.js";
 import { studioUrl } from "./studio-host.js";
 import { saveMedia } from "./media-store.js";
+import { appInputSchema, readAppState, saveApp } from "./app-store.js";
 import { exportCoursePack, importCoursePack } from "./course-pack.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join, relative, isAbsolute } from "node:path";
@@ -106,7 +107,7 @@ function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: Wo
   mcp.registerTool("open_studio", {
     title: "Open the course studio",
     description: "Get the link to the student's studio for this course: the living textbook (with highlight-to-explain), the learning map, practice activities, the shared canvas and the voice tutor. Give the link to the student when they want to read the book, work on the canvas or talk through the course hands-free.",
-    inputSchema: { book: z.string().max(130).optional().describe("A chapter file under textbook/ to open, such as 03-limits.html."), canvas: z.string().max(64).optional().describe("A canvas id to open."), voice: z.boolean().optional().describe("Open the voice tutor, for a phone or when the student is on the move."), media: z.string().max(64).optional().describe("A saved lesson id to open in the Media tab."), map: z.boolean().optional().describe("Open the learning map."), practice: z.string().max(80).optional().describe("An activity id to open in the Practice tab, or \"all\" for the list.") },
+    inputSchema: { book: z.string().max(130).optional().describe("A chapter file under textbook/ to open, such as 03-limits.html."), canvas: z.string().max(64).optional().describe("A canvas id to open."), voice: z.boolean().optional().describe("Open the voice tutor, for a phone or when the student is on the move."), media: z.string().max(64).optional().describe("A saved lesson id to open in the Media tab."), map: z.boolean().optional().describe("Open the learning map."), practice: z.string().max(80).optional().describe("An activity id to open in the Practice tab, or \"all\" for the list."), app: z.string().max(48).optional().describe("A course app id to open.") },
     annotations: { readOnlyHint: true },
   }, async (args) => ({ content: [{ type: "text", text: studioUrl(config, workspace.id, args) }] }));
 
@@ -163,6 +164,26 @@ function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: Wo
     if (!result.ok) return { isError: true, content: [{ type: "text", text: `Fix these and save again:\n${result.problems.join("\n")}` }] };
     return { content: [{ type: "text", text: JSON.stringify({ id: result.media.id, scenes: result.media.scenes.length, studio: studioUrl(config, workspace.id, { media: result.media.id }) }, null, 2) }] };
   });
+
+  mcp.registerTool("app_save", {
+    title: "Save a course app",
+    description: `Build an interactive app from this course's material: a simulator, a drill, a sorter, an explorable diagram, a lab notebook. It appears as an icon in the studio's switcher and can open beside the book page. Write one self-contained HTML page with inline scripts and styles and no network. Use the studio's theme variables (--paper, --card, --ink, --muted, --rule, --board, --chalk, --hl, --tile-a, --tile-b, --font-ui, --font-read) so it matches the room. The page talks to the studio only through window.openlearn:
+- openlearn.context -> { chapter, selection, concept } and openlearn.onContext(fn) when the student reads or selects something else
+- await openlearn.load() -> the value this app saved last time, or null; await openlearn.save(value) keeps a JSON value (results, answers, progress) that you can read back with app_state
+- openlearn.openChapter(file) opens a chapter in the book.
+Saving with an existing id replaces that app. Cite the materials it draws on inside the page.`,
+    inputSchema: { app: appInputSchema },
+  }, async (args) => {
+    const app = await saveApp(workspace.path, args.app);
+    return { content: [{ type: "text", text: JSON.stringify({ id: app.id, studio: studioUrl(config, workspace.id, { app: app.id }) }, null, 2) }] };
+  });
+
+  mcp.registerTool("app_state", {
+    title: "Read a course app's saved state",
+    description: "Read what a course app saved through openlearn.save: the student's answers, results or progress, so the next turn can build on them instead of asking again.",
+    inputSchema: { id: z.string().max(48) },
+    annotations: { readOnlyHint: true },
+  }, async (args) => ({ content: [{ type: "text", text: JSON.stringify(await readAppState(workspace.path, args.id)) }] }));
 
   mcp.registerTool("canvas_run", {
     title: "Run a canvas program",

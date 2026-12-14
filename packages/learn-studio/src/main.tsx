@@ -17,6 +17,7 @@ import { PlanView, type Target } from "./plan.js"
 import { reportContext, type ContextChoices } from "./context.js"
 import { PHASE_AMOUNT, chapterThemeCss, cssVariables, installFonts, resolveColors, useTheme } from "./theme.js"
 import { ThemeStudio } from "./theme-studio.js"
+import { useReading } from "./reading.js"
 import { AppHostContext, HostedApp, useApps, type AppSummary } from "./apps.js"
 import { AppLibrary, AppPopup, ChatPanel, useChat } from "./chat.js"
 import { MaterialsView, MaterialViewer, SearchPalette, SearchGlyph, useMaterials, useOutline, type MaterialSpot, type Spot } from "./library.js"
@@ -130,6 +131,7 @@ function Studio() {
   const pomodoro = usePomodoro(sound)
   const narrow = useNarrow()
   const theme = useTheme(workspace)
+  const [reading, setReading] = useReading(workspace)
   const { apps, refresh: refreshApps } = useApps()
   const outline = useOutline(outlineRevision)
   const files = useMaterials()
@@ -387,7 +389,7 @@ function Studio() {
       {shape?.announce && !focus ? <p className="announce" role="status">{shape.announce}</p> : null}
       <main className={`board tab-${tab}`}>
         {tab === "home" ? <HomeView state={data} courseTitle={title || "Course"} onOpenChapter={openChapter} onPractice={() => go("practice")} onEditMap={() => go("map")} onPlan={() => go("plan")} /> : null}
-        {tab === "book" ? <BookView key={bookFile ?? ""} chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} aside={!narrow ? besidePanel : undefined} onToggleAside={narrow ? undefined : () => setBeside(beside ? null : "canvas")} onSelect={(text, olId) => setSelection({ text, olId })} onMakeApp={makeApp} apps={besideApps.map((app) => ({ id: app.id, title: app.title, glyph: app.glyph }))} onOpenApp={(id) => setBeside(id)} onFile={setBookFile} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} outline={outline} target={bookTarget} onGo={openSpot} courseTitle={title || "Course"} asideDock={besideTabs} /> : null}
+        {tab === "book" ? <BookView key={bookFile ?? ""} chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} aside={!narrow ? besidePanel : undefined} onToggleAside={narrow ? undefined : () => setBeside(beside ? null : "canvas")} onSelect={(text, olId) => setSelection({ text, olId })} onMakeApp={makeApp} apps={besideApps.map((app) => ({ id: app.id, title: app.title, glyph: app.glyph }))} onOpenApp={(id) => setBeside(id)} onFile={setBookFile} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} outline={outline} target={bookTarget} onGo={openSpot} courseTitle={title || "Course"} asideDock={besideTabs} reading={reading} onReading={setReading} /> : null}
         {tab === "materials" ? <div className="sheet-wrap full"><MaterialsView files={files} spot={materialSpot} nonce={spotNonce} onSpot={(spot) => { setMaterialSpot(spot); setSpotNonce((value) => value + 1) }} onBeside={narrow ? undefined : (spot) => { setBesideMaterial(spot); setBeside("material"); setTab("book") }} /></div> : null}
         {tab === "chat" ? chatPanel("full") : null}
         {tab === "plan" ? <PlanView courseKey={workspace} course={shortTitle} color={theme.colors.accent} state={data} onOpen={openTarget} /> : null}

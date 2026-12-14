@@ -126,6 +126,15 @@ window.addEventListener("message", (event) => {
   }
   if (data.type === "remove-preview" && "requestId" in data) previewFor(String(data.requestId))?.remove()
   if (data.type === "goto" && "olId" in data) goTo(String(data.olId))
+  if (data.type === "style" && "css" in data && typeof data.css === "string") {
+    let style = document.getElementById("ol-reading")
+    if (!style) {
+      style = document.createElement("style")
+      style.id = "ol-reading"
+      document.head.append(style)
+    }
+    style.textContent = data.css
+  }
 })
 
 function goTo(olId: string) {

@@ -6,6 +6,7 @@ import { speakForBook, stopBookSpeech } from "./book-speech.js"
 import { BLOCK_GALLERY_FILE, blockGalleryHtml } from "./gallery.js"
 import { Contents, type OutlineChapter, type Spot } from "./library.js"
 import { MindMap } from "./mindmap.js"
+import { readingCss, SPACINGS, WIDTHS, type Reading } from "./reading.js"
 
 const speakRequestSchema = z.object({ text: z.string().max(4000), lang: z.string().max(40).optional(), rate: z.number().min(0.5).max(1.5).optional(), voice: z.number().int().min(0).max(20).optional() })
 
@@ -30,7 +31,7 @@ export function chapterDocument(html: string, themeCss = ""): string {
   return /<\/body>/i.test(withHead) ? withHead.replace(/<\/body>/i, () => `${runtime}</body>`) : `${withHead}${runtime}`
 }
 
-export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: ReactNode; onToggleAside?: () => void; onSelect?: (text: string, olId: string) => void; onMakeApp?: (text: string, olId: string, file: string) => void; apps?: { id: string; title: string; glyph: string }[]; onOpenApp?: (id: string) => void; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void; outline?: OutlineChapter[]; target?: { olId?: string; nonce: number }; onGo?: (spot: Spot) => void; courseTitle?: string; asideDock?: ReactNode }) {
+export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: ReactNode; onToggleAside?: () => void; onSelect?: (text: string, olId: string) => void; onMakeApp?: (text: string, olId: string, file: string) => void; apps?: { id: string; title: string; glyph: string }[]; onOpenApp?: (id: string) => void; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void; outline?: OutlineChapter[]; target?: { olId?: string; nonce: number }; onGo?: (spot: Spot) => void; courseTitle?: string; asideDock?: ReactNode; reading?: Reading; onReading?: (next: Reading) => void }) {
   const [file, setFile] = useState(props.initial ?? props.chapters[0]?.file ?? "")
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -63,7 +64,11 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
     apiParsed(htmlResultSchema, `/book/${encodeURIComponent(target)}`).then((result) => setHtml(result.html), (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
   }
   useEffect(() => { load(file); props.onFile?.(file) }, [file])
-  const srcDoc = useMemo(() => (html === null ? undefined : chapterDocument(html, props.themeCss)), [html, props.themeCss])
+  const readingStyle = props.reading ? readingCss(props.reading) : ""
+  const readingRef = useRef(readingStyle)
+  readingRef.current = readingStyle
+  const srcDoc = useMemo(() => (html === null ? undefined : chapterDocument(html, `${props.themeCss ?? ""}\n${readingRef.current}`)), [html, props.themeCss])
+  const [readingOpen, setReadingOpen] = useState(false)
 
   const toFrame = (message: Record<string, unknown>) => frame.current?.contentWindow?.postMessage(message, "*")
   useEffect(() => {
@@ -71,6 +76,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
     if (ready.current && goal.current) toFrame({ type: "goto", olId: goal.current })
   }, [props.target?.nonce])
   useEffect(() => { ready.current = false }, [srcDoc])
+  useEffect(() => { if (ready.current) toFrame({ type: "style", css: readingStyle }) }, [readingStyle])
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -88,6 +94,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
       if (data.type === "ready") {
         ready.current = true
         if (goal.current) toFrame({ type: "goto", olId: goal.current })
+        toFrame({ type: "style", css: readingRef.current })
       }
       if (data.type === "position" && "olId" in data) setCurrent(String(data.olId))
       if ("requestId" in data && (data.type === "asset" || data.type === "speak" || data.type === "cards-add")) {
@@ -193,6 +200,12 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
             {section ? <><span className="crumb-sep" aria-hidden="true">›</span><span className="crumb current"><span className="crumb-n">{section.number}</span>{section.title}</span></> : null}
           </span>
           <span className="push" />
+          {props.reading && props.onReading ? (
+            <div className="tool">
+              <button type="button" className={readingOpen ? "icon-only reading-button on" : "icon-only reading-button"} aria-label="Reading" title="Reading" aria-expanded={readingOpen} onClick={() => setReadingOpen(!readingOpen)}>Aa</button>
+              {readingOpen ? <ReadingPopover reading={props.reading} onChange={props.onReading} onClose={() => setReadingOpen(false)} /> : null}
+            </div>
+          ) : null}
           {props.apps?.length && !props.aside ? props.apps.map((app) => <button key={app.id} type="button" className="page-app" title={app.title} aria-label={app.title} onClick={() => props.onOpenApp?.(app.id)}>{app.glyph}</button>) : null}
           {props.onToggleAside && !props.aside ? <button type="button" className="aside-toggle" aria-label="Open the canvas beside the page" title="Canvas" onClick={props.onToggleAside}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M14 4v16" /></svg></button> : null}
         </div>
@@ -244,6 +257,36 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
       ) : null}
       {props.aside && !sideMin ? <aside className="book-aside">{props.aside}</aside> : null}
       {sideMin ? <nav className="aside-dock" role="tablist" aria-label="Beside the page" onClickCapture={() => setShrunk("none")}>{props.asideDock}</nav> : null}
+    </div>
+  )
+}
+
+const WIDTH_LABELS: Record<Reading["width"], string> = { narrow: "Narrow", wide: "Wide", full: "Full" }
+const SPACING_LABELS: Record<Reading["spacing"], string> = { compact: "Compact", comfortable: "Regular", airy: "Airy" }
+
+function ReadingPopover(props: { reading: Reading; onChange: (next: Reading) => void; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") props.onClose() }
+    const onPointer = (event: PointerEvent) => { if (event.target instanceof Node && !box.current?.parentElement?.contains(event.target)) props.onClose() }
+    document.addEventListener("keydown", onKey)
+    document.addEventListener("pointerdown", onPointer)
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onPointer) }
+  }, [])
+  const set = (patch: Partial<Reading>) => props.onChange({ ...props.reading, ...patch })
+  return (
+    <div ref={box} className="popover sheet reading-pop">
+      <div className="reading-size" role="group" aria-label="Text size">
+        <button type="button" aria-label="Smaller" disabled={props.reading.size <= 14} onClick={() => set({ size: props.reading.size - 1 })}><span className="aa small">A</span></button>
+        <span className="reading-value">{props.reading.size}</span>
+        <button type="button" aria-label="Larger" disabled={props.reading.size >= 28} onClick={() => set({ size: props.reading.size + 1 })}><span className="aa">A</span></button>
+      </div>
+      <div className="seg on-paper" role="group" aria-label="Line width">
+        {WIDTHS.map((width) => <button key={width} type="button" aria-pressed={props.reading.width === width} onClick={() => set({ width })}>{WIDTH_LABELS[width]}</button>)}
+      </div>
+      <div className="seg on-paper" role="group" aria-label="Spacing">
+        {SPACINGS.map((spacing) => <button key={spacing} type="button" aria-pressed={props.reading.spacing === spacing} onClick={() => set({ spacing })}>{SPACING_LABELS[spacing]}</button>)}
+      </div>
     </div>
   )
 }

@@ -949,3 +949,15 @@ button.crumb:hover { color: var(--ink); background: color-mix(in srgb, var(--ink
 .aside-dock button { width: 40px; height: 40px; padding: 0; border-radius: 12px; border: 0; display: grid; place-items: center; background: transparent; color: var(--chalk-dim); }
 .aside-dock button:hover { background: var(--chalk-wash); color: var(--chalk); }
 .aside-dock .app-glyph { background: var(--chalk-wash); color: var(--chalk); }
+.crumbs .tool { position: relative; }
+.reading-button { font: 650 15px var(--font-read); color: var(--muted); }
+.crumbs .icon-only { color: var(--muted); }
+.reading-pop { right: 0; left: auto; top: calc(100% + 8px); display: grid; gap: 10px; min-width: 280px; }
+.reading-size { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.reading-size button { width: 44px; height: 36px; padding: 0; border-radius: 12px; display: grid; place-items: center; }
+.reading-size button:disabled { opacity: 0.35; }
+.reading-size .aa { font: 600 20px var(--font-read); }
+.reading-size .aa.small { font-size: 14px; }
+.reading-value { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.reading-pop .seg { display: flex; }
+.reading-pop .seg button { flex: 1; }

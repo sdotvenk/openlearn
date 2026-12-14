@@ -151,3 +151,32 @@ kbd { font-size: 11px; color: var(--muted); border: 1px solid var(--rule); borde
   .context { margin-left: 0; }
 }
 .studio.focus > header { display: none; }
+.chapters .gallery-link { margin-top: auto; color: var(--muted); }
+.origin-chip { border: 1px solid var(--rule); color: var(--muted); border-radius: 999px; padding: 1px 9px; font-size: 12px; }
+.origin-chip.self { border-color: var(--series-3); color: var(--series-3); }
+.pad { padding: 24px; }
+.chip { border: 1px solid var(--rule); border-radius: 999px; padding: 0 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.map { height: 100%; overflow: auto; padding: 16px 24px 48px; box-sizing: border-box; }
+.map-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; max-width: 60rem; }
+.map-head h2 { margin: 0 0 4px; font-size: 18px; }
+.map-head p { margin: 2px 0; }
+.map-save { display: flex; gap: 8px; align-items: center; }
+.map-units { display: grid; gap: 16px; max-width: 60rem; margin-top: 16px; }
+.map-unit { border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; }
+.map-unit h3 { margin: 0 0 8px; }
+.map-unit h3 input { font: inherit; font-size: 15px; font-weight: 600; border-color: transparent; width: 100%; box-sizing: border-box; }
+.map-unit h3 input:hover, .map-unit h3 input:focus, .map-title:hover, .map-title:focus { border-color: var(--rule); }
+.map-unit ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.map-concept { padding: 6px 8px; border-radius: 8px; border-left: 3px solid var(--rule); }
+.map-concept.status-learning { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.map-concept.status-done { border-left-color: var(--series-3); }
+.map-concept.status-skip { opacity: 0.55; }
+.map-concept.blocked .map-title { color: var(--muted); }
+.map-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.map-title { flex: 1; min-width: 12rem; border-color: transparent !important; font-weight: 500; }
+.map-move { display: inline-flex; gap: 2px; margin-left: auto; }
+.map-move button { padding: 2px 7px; }
+.map-summary { margin: 4px 0 0; }
+.map-meta { margin: 2px 0 0; display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 12px; }
+.map-add { margin-top: 8px; }
+.map-add input { width: 100%; box-sizing: border-box; }

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { COURSE_MANIFEST_FILENAME, courseManifestSchema, readCourseManifest } from "./course.js";
 import { addCards, deckSchema } from "./flashcards.js";
 import { indexMaterials } from "./materials.js";
+import { learningMapSchema, shareableMap } from "./learning-map.js";
 import { mediaSchema } from "@openwork/learn-mcp";
 
 export const PACK_FORMAT = "openlearn-pack";
@@ -17,7 +18,8 @@ export const PACK_LIMITS: Required<ZipLimits> = {
 };
 
 const ALWAYS = ["textbook", "guides", ".opencode/skills", ".openlearn/flashcards", ".openlearn/media"];
-const ALWAYS_FILES = [".openlearn/instructor-profile.md"];
+const MAP_PACK_PATH = ".openlearn/map.json";
+const ALWAYS_FILES = [".openlearn/instructor-profile.md", ".openlearn/subject-profile.md", ".openlearn/book-design.md", MAP_PACK_PATH];
 const OPTIONAL = { materials: "materials", notes: "notes" } as const;
 const SKIP_NAMES = new Set([".DS_Store", "Thumbs.db"]);
 
@@ -63,10 +65,12 @@ export async function exportCoursePack(root: string, rawOptions: PackOptions = {
   const files = [];
   for (const path of paths.sort()) {
     const data = await readFile(join(root, path));
-    const text = path.startsWith(".openlearn/flashcards/") && path.endsWith(".json") ? resetSchedules(data.toString("utf8")) : null;
+    const text = path.startsWith(".openlearn/flashcards/") && path.endsWith(".json")
+      ? resetSchedules(data.toString("utf8"))
+      : path === MAP_PACK_PATH ? `${JSON.stringify(shareableMap(learningMapSchema.parse(JSON.parse(data.toString("utf8")))), null, 2)}\n` : null;
     files.push({ name: path, data: text === null ? new Uint8Array(data) : new TextEncoder().encode(text) });
   }
-  const course = { version: 1, title: manifest.title, ...(manifest.code ? { code: manifest.code } : {}), ...(manifest.term ? { term: manifest.term } : {}), ...(manifest.instructor ? { instructor: manifest.instructor } : {}), kind: manifest.kind, learningMode: "tutor", components: manifest.components };
+  const course = { version: 1, title: manifest.title, ...(manifest.code ? { code: manifest.code } : {}), ...(manifest.term ? { term: manifest.term } : {}), ...(manifest.instructor ? { instructor: manifest.instructor } : {}), kind: manifest.kind, origin: manifest.origin, learningMode: "tutor", components: manifest.components };
   const pack = { format: PACK_FORMAT, version: 1, title: manifest.title, ...(manifest.code ? { code: manifest.code } : {}), createdAt: now.toISOString(), includes: options };
   const bytes = await buildZip([
     { name: PACK_MANIFEST, data: new TextEncoder().encode(`${JSON.stringify(pack, null, 2)}\n`) },
@@ -112,6 +116,7 @@ export async function importCoursePack(root: string, bytes: Uint8Array): Promise
       if (await readCourseManifest(root).catch(() => null)) continue;
       courseManifestSchema.parse(JSON.parse(new TextDecoder().decode(data)));
     }
+    if (entry.name === MAP_PACK_PATH) learningMapSchema.parse(JSON.parse(new TextDecoder().decode(data)));
     if (entry.name.startsWith(".openlearn/flashcards/") && entry.name.endsWith(".json")) {
       const deck = deckSchema.parse(JSON.parse(new TextDecoder().decode(data)));
       report.cards += (await addCards(root, deck.title, deck.cards.map(({ front, back, cite, concept }) => ({ front, back, cite, concept })))).added;

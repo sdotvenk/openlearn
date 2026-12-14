@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { z } from "zod"
 import { bookRuntimeSource } from "../dist/book-runtime.js"
-import { api, apiParsed, htmlResultSchema, type Chapter } from "./api.js"
+import { api, apiAssetDataUrl, apiParsed, htmlResultSchema, type Chapter } from "./api.js"
+import { speakForBook, stopBookSpeech } from "./book-speech.js"
+import { BLOCK_GALLERY_FILE, blockGalleryHtml } from "./gallery.js"
+
+const speakRequestSchema = z.object({ text: z.string().max(4000), lang: z.string().max(40).optional(), rate: z.number().min(0.5).max(1.5).optional(), voice: z.number().int().min(0).max(20).optional() })
 
 type Selection = { text: string; olId: string; rect: { x: number; y: number; width: number; height: number; bottom: number } }
 type Pending = { requestId: string; olId: string; action: string; html?: string }
@@ -22,7 +27,7 @@ export function chapterDocument(html: string): string {
   return /<\/body>/i.test(withHead) ? withHead.replace(/<\/body>/i, () => `${runtime}</body>`) : `${withHead}${runtime}`
 }
 
-export function BookView(props: { chapters: Chapter[]; initial?: string; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void }) {
+export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void }) {
   const [file, setFile] = useState(props.initial ?? props.chapters[0]?.file ?? "")
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -31,9 +36,17 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; onChang
   const frame = useRef<HTMLIFrameElement>(null)
   const pending = useRef(new Map<string, Pending>())
 
+  const sound = useRef(props.sound)
+  sound.current = props.sound
+  useEffect(() => () => stopBookSpeech(), [])
+
   const load = (target: string) => {
     if (!target) return
     setError(null)
+    if (target === BLOCK_GALLERY_FILE) {
+      setHtml(blockGalleryHtml)
+      return
+    }
     apiParsed(htmlResultSchema, `/book/${encodeURIComponent(target)}`).then((result) => setHtml(result.html), (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
   }
   useEffect(() => load(file), [file])
@@ -53,6 +66,21 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; onChang
         }
       }
       if (data.type === "clear") setSelection(null)
+      if ("requestId" in data && (data.type === "asset" || data.type === "speak" || data.type === "cards-add")) {
+        const requestId = String(data.requestId)
+        const reply = (task: Promise<unknown>) => task.then(
+          (value) => toFrame({ type: "reply", requestId, ok: true, value }),
+          (cause: unknown) => toFrame({ type: "reply", requestId, ok: false, error: cause instanceof Error ? cause.message : String(cause) }),
+        )
+        if (data.type === "asset" && "path" in data) void reply(apiAssetDataUrl(String(data.path)))
+        if (data.type === "speak") {
+          const speech = speakRequestSchema.safeParse(data)
+          if (speech.success) void reply(speakForBook(speech.data.text, { ...speech.data, sound: sound.current }))
+          else toFrame({ type: "reply", requestId, ok: false, error: "That speech request was not understood." })
+        }
+        if (data.type === "cards-add" && "deck" in data && "cards" in data) void reply(api("/flashcards/add", { body: { deck: data.deck, cards: data.cards } }))
+      }
+      if (data.type === "speak-stop") stopBookSpeech()
       if (data.type === "keep" && "requestId" in data) {
         const item = pending.current.get(String(data.requestId))
         if (!item?.html) return
@@ -96,8 +124,14 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; onChang
     )
   }
 
-  if (!props.chapters.length) {
-    return <div className="empty"><h2>No chapters yet</h2><p>Ask the professor to start the textbook from your notes and slides. Chapters appear here as they are written.</p></div>
+  if (!props.chapters.length && file !== BLOCK_GALLERY_FILE) {
+    return (
+      <div className="empty">
+        <h2>No chapters yet</h2>
+        <p>Ask the tutor to start the book from your material. You decide together what a chapter looks like: browse the building blocks to see what is possible.</p>
+        <button type="button" onClick={() => setFile(BLOCK_GALLERY_FILE)}>Browse book blocks</button>
+      </div>
+    )
   }
   const frameBox = frame.current?.getBoundingClientRect()
   return (
@@ -106,11 +140,12 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; onChang
         {props.chapters.map((chapter) => (
           <button key={chapter.file} type="button" className={chapter.file === file ? "active" : ""} onClick={() => setFile(chapter.file)}>{chapter.title}</button>
         ))}
+        <button type="button" className={file === BLOCK_GALLERY_FILE ? "active gallery-link" : "gallery-link"} onClick={() => setFile(BLOCK_GALLERY_FILE)}>Book blocks</button>
       </nav>
       <div className="page">
         {error ? <p className="status">{error}</p> : null}
         {srcDoc ? <iframe ref={frame} title="Chapter" sandbox="allow-scripts" srcDoc={srcDoc} /> : <p className="status">Loading…</p>}
-        {selection && frameBox ? (
+        {selection && frameBox && file !== BLOCK_GALLERY_FILE ? (
           <div className="selection-menu" role="toolbar" aria-label="Transform the selection" style={{ left: Math.max(8, Math.min(selection.rect.x, frameBox.width - 420)), top: selection.rect.bottom + 8 }}>
             {ACTIONS.map((action) => <button key={action.id} type="button" onClick={() => run(action.id, action.label)}>{action.label}</button>)}
             <button type="button" onClick={() => { props.onPinToCanvas(selection.text, file); setSelection(null) }}>Open on canvas</button>

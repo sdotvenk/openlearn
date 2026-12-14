@@ -230,6 +230,7 @@ Use the socratic-tutor skill for the teaching loop, with these course rules.
 - Before the diagnostic, call materials_search for the topic and read the key passages with materials_read. When you introduce material, cite it as a Markdown link to its citation.
 - If the topic is not in the materials, say so, and ask whether to teach it from general knowledge.
 - Homework and projects can be used to teach concepts, but in tutor mode never solve the graded problem itself: teach the idea on a parallel problem, then let the student apply it. "just tell me" applies to practice questions only.
+- If the course has a learning map (map_read), name subskills after map concepts, using the concept's title, so mastery shows on the map. When a concept reaches its target, offer to mark it done with map_status.
 - Keep progress in .openlearn/tutor/<topic-slug>.json, so the app can draw the skill map as a live progress view. Shape: {"topic": string, "target": 4 or 5, "subskills": [{"name": string, "level": 0-5, "checks": number, "lastReviewed": ISO date, "notes": string}], "misconceptions": [string], "covered": [string], "citations": [string], "updatedAt": ISO date-time}.
 - Write it on "save state", whenever a level changes, and before ending a session. Resume from it when the student returns to a topic. Keep showing the ASCII skill map in chat as socratic-tutor describes; the file is what persists.
 `;
@@ -307,7 +308,7 @@ Each chapter is one self-contained HTML page: textbook/<nn>-<topic-slug>.html. T
 
 ## Writing a chapter
 
-1. Gather the topic with materials_search and materials_read: lecture slides, the student's notes and transcribed photos, readings. Follow .openlearn/instructor-profile.md for notation and emphasis.
+1. Gather the topic with materials_search and materials_read: lecture slides, the student's notes and transcribed photos, readings. In a class, follow .openlearn/instructor-profile.md for notation and emphasis. In a self-study course, the book is a companion edition of the learner's source: follow .openlearn/subject-profile.md and the chapter template in .openlearn/book-design.md (if there is none, run the book-design skill first), write at the learner's reading level, and cite the source's page or section for every passage taken from it.
 2. Write a full HTML document with a <title>. Design it well: clear typography, generous spacing, headings, worked examples, figures. Any HTML, inline SVG, <canvas> with inline scripts, or WebGL is allowed; there is no network, so do not load anything from the web.
 3. Give every section, heading, paragraph, figure and example a stable, unique data-ol-id (for example data-ol-id="limits-def-1"). Never change an existing id: kept passages and history hang on them.
 4. Put data-cite="<citation>" on every passage that relies on course material, using the citation from materials_search, such as materials/lectures/L03.pdf#page=4.
@@ -317,15 +318,124 @@ Each chapter is one self-contained HTML page: textbook/<nn>-<topic-slug>.html. T
    - <ol-quiz data-spec='{"title":"…","questions":[{"prompt":"…","kind":"choice","choices":["…","…"],"answer":0,"explanation":"…"}]}'></ol-quiz>
    - <ol-diagram data-spec='{"title":"…","nodes":[{"id":"a","label":"…"}],"edges":[{"from":"a","to":"b"}]}'></ol-diagram>
    - Math as LaTeX in \\( … \\) or \\[ … \\].
+   - The book blocks (ol-table, ol-match, ol-cards, ol-example, ol-callout, ol-figure, ol-code, ol-audio, ol-dialogue), described in the book-design skill. Use the ones the book design names; ask before adding a kind of block the learner has not chosen.
 6. Mark where each passage came from with data-ol-source: "lecture" (from course material), "generated" (your own explanation), "kept" (the student kept it from a highlight or the canvas; never remove these), or "student" (the student wrote it; never change these).
-7. End each chapter with a short check (an <ol-quiz>) and links to the next chapter.
+7. End each chapter the way the book design says. Without a design (in a class), end with a short check (an <ol-quiz>). Always link to the next chapter.
 8. Call materials_index for textbook/ so the chapter becomes searchable, then call open_studio with the chapter and give the student the link.
 
 ## Growing the book
 
 - After a new lecture, extend the chapter it belongs to, and link earlier chapters forward where an idea comes back.
 - Read course_state: where the student is below target, add a better figure or a worked example; where they are strong, go deeper. Propose bigger rewrites to the student before making them.
+- In a self-study course, when a chapter needs a concept the learner has not met (a bridge concept on the map, or one whose prerequisites are not done), offer a short bridge chapter first. The learner can ask for any chapter or passage at a simpler or deeper level; keep the agreed template when you rewrite.
+- After writing a chapter for a map concept, set the concept's chapter field (map_read, then map_save) so the Map tab links to it.
 - Previous versions are saved under .openlearn/history/textbook/, so a chapter can always be rolled back.
+`;
+
+const SELF_STUDY_SETUP_SKILL = `---
+name: "self-study-setup"
+description: "Turn a book or any material the learner brings into a self-study course: learn their goal and level, draft a learning map from the material for them to edit, and agree on how the book and the practice should look. Use when a self-study course has no map or subject profile yet, or when the learner asks to start learning from a book, a set of notes or a topic."
+---
+
+# Self-study setup
+
+The learner is teaching themselves. OpenLearn gives you tools; the learner decides what the course is. Ask, propose, and keep only what they accept. Never pick formats, activities or a reading order because of the subject alone.
+
+## 1. The material
+
+- If course.json has no origin of "self", call course_setup with origin "self" and the learner's goal.
+- Ask the learner to put their book or material under materials/books/ (PDF, EPUB, Word, HTML, Markdown, text, or photos of pages). Call materials_index. A DRM-protected file cannot be read: say so and ask for a copy they can open.
+- If they only have a topic, help them find material they are allowed to use (open textbooks, lecture notes, documentation) and add it the same way. Never download anything without asking.
+
+## 2. The learner
+
+Have a short conversation, a few questions at a time, and record the answers:
+
+- What they want to be able to do at the end, in their words, and by when, if at all. Save it as goal in course.json.
+- What they already know. Offer a short placement check (an ol-quiz or a few questions in chat) drawn from early and middle parts of the material; skip it if they decline.
+- How much time they have per week, and how they like to learn (reading, listening, doing, talking, drawing, building). Record preferences with learner_update.
+
+## 3. The learning map
+
+1. Call materials_outline on each source to see its chapters and sections, and read the parts you need with materials_read.
+2. Draft the map: units, and inside each the concepts or skills to learn. For each concept give a short summary, citations into the source (from materials_outline locators), the concepts it requires, and what mastery means for this learner's goal (for example "can explain it", "can solve unseen problems", "can use it in a project", "can say it unprompted"). Add bridge concepts (bridge: true) for prerequisites the source assumes but this learner may lack.
+3. Suggest an order that fits their goal. It may skip, reorder or go deeper than the source; say why.
+4. Show the draft to the learner as a readable outline in chat, ask what to change, and only then save it with map_save. Tell them they can keep editing it in the studio's Map tab (open_studio).
+5. Mark concepts the placement check showed they know as done or skip with map_status, after they agree.
+
+## 4. The subject profile and the book's form
+
+- Run the subject-profile skill to write .openlearn/subject-profile.md with the learner.
+- Run the book-design skill before writing the first chapter.
+
+## 5. First step
+
+Offer the first ready concept on the map and ask how they want to start: read a chapter, talk it through, try a problem, or something else.
+`;
+
+const SUBJECT_PROFILE_SKILL = `---
+name: "subject-profile"
+description: "Write or update .openlearn/subject-profile.md with the learner: notation and conventions of their material, what mastery means for their goal, the kinds of practice they want, and the book design they agreed. Use during self-study setup, or when the learner wants to change how the course works."
+---
+
+# Subject profile
+
+In a self-study course, .openlearn/subject-profile.md plays the role the instructor profile plays in a class: every other skill reads it before teaching. It is written with the learner, not for them, and only changes when they agree.
+
+## Sections
+
+- **Goal and level.** The learner's goal in their words, where they are starting from, and their time per week.
+- **Source conventions.** Notation, terminology, spelling or transliteration, units and naming conventions the material uses, each with a citation. Follow them everywhere so the learner can move between the source and the companion book.
+- **What mastery means here.** For this learner and goal, how they will know they have learned something: explaining, solving, producing, performing, recalling, building. Keep it in their words.
+- **Practice they want.** The kinds of practice and assessment the learner asked for, how often, and how hard. Leave it empty until they say; do not fill it from what is typical for the subject.
+- **Book design.** A pointer to .openlearn/book-design.md and a one-line summary of the agreed chapter form.
+- **Open questions.** Choices the learner has not made yet.
+
+## Rules
+
+- Ask before writing each section, offering two or three options when the learner is unsure, and say they can change any of it later.
+- Never present a default for the subject as the learner's choice.
+- When the learner changes their mind during the course ("less reading", "more speaking practice", "harder problems"), update the profile and say what changed.
+`;
+
+const BOOK_DESIGN_SKILL = `---
+name: "book-design"
+description: "Design with the learner what their companion book looks like: which book blocks it uses, how much prose, how chapters are laid out, and what each one ends with. Writes a sample chapter to react to and saves the agreed chapter template. Use before the first chapter of a self-study course, or when the learner wants the book to look or work differently."
+---
+
+# Book design
+
+The companion book has no fixed form. OpenLearn provides building blocks; you and the learner decide together how they are used. Do not choose a form because of the subject.
+
+## The building blocks
+
+Show the learner the studio's Book blocks page (open_studio, then Book → Book blocks) so they can see each one working. The blocks, each a custom element with a JSON spec in a single-quoted data-spec attribute:
+
+- <ol-table>: tables with columns and rows (cells may hold simple HTML and LaTeX), rowHeaders, recall (cells start covered), and speak {column, lang} for a play button per row.
+- <ol-match>: pairs {left, right}, each side with text, image (a course file path or data: URL), and/or say with lang. Results go to the activity log.
+- <ol-cards>: deck and cards [{front, back, cite?, concept?}], flipped inline and added to Study reviews with one tap.
+- <ol-example>: problem, steps [{title?, body, work?}], answer, tryFirst.
+- <ol-callout data-kind="definition|theorem|rule|exception|mistake|tip|note|example" data-title="…">ordinary HTML inside</ol-callout>.
+- <ol-figure>: src (course file or data: URL), alt, caption, regions [{x, y, w, h, label}] in percent, quiz to hide labels.
+- <ol-code>: language, code, editable, output, note.
+- <ol-audio>: text spoken with the device's voice in lang (or src, a sound file in the course), rate, transcript show|hide|after, repeat.
+- <ol-dialogue>: lang, roles [{name, voice?}], lines [{role, text, translation?}], practice (the learner can take a role).
+- Also <ol-graph>, <ol-steps>, <ol-quiz>, <ol-diagram>, LaTeX, and any self-contained HTML, SVG or canvas you write (no network).
+
+Pictures and sound must be files under materials/, textbook/, notes/ or slides/, referenced by their workspace path.
+
+## Designing together
+
+1. Ask what a good chapter would feel like for them: how they like to take in new ideas, how much reading they want, what they want to do in each chapter, and how they want to check themselves at the end. Point at blocks in the gallery rather than describing them.
+2. From their answers, propose a chapter template: the sequence of parts (for example: a short opener, the idea, a table, a worked example, something to say aloud, a check), which block each part uses, and roughly how long each is. Offer one alternative if they seem unsure.
+3. Write one real sample chapter in that form from the first concept on the map, using the textbook skill, and ask what to change. Repeat until they are happy.
+4. Save the agreed design to .openlearn/book-design.md: the template as a numbered list of parts with the block for each, the reading level, rules the learner gave ("never more than three paragraphs in a row", "always show the derivation"), and any per-unit differences they asked for.
+5. Until a design is saved, ask before writing any chapter.
+
+## Changing the design
+
+- The learner can change the design at any time, for the whole book or one chapter. Update book-design.md and ask whether to rework existing chapters. Rework keeps every passage with data-ol-source="kept" or "student" and every data-ol-id.
+- Book designs travel in course packs, so a learner can share the form of their book without sharing the book.
 `;
 
 const FLASHCARDS_SKILL = `---
@@ -420,6 +530,9 @@ export const COURSE_SKILLS: CourseSkill[] = [
   { name: "practice-exam", files: { "SKILL.md": PRACTICE_EXAM_SKILL } },
   { name: "textbook", files: { "SKILL.md": TEXTBOOK_SKILL } },
   { name: "flashcards", files: { "SKILL.md": FLASHCARDS_SKILL } },
+  { name: "self-study-setup", files: { "SKILL.md": SELF_STUDY_SETUP_SKILL } },
+  { name: "subject-profile", files: { "SKILL.md": SUBJECT_PROFILE_SKILL } },
+  { name: "book-design", files: { "SKILL.md": BOOK_DESIGN_SKILL } },
   { name: "formula-sheet", files: { "SKILL.md": FORMULA_SHEET_SKILL } },
   { name: "problem-toolkit", files: { "SKILL.md": PROBLEM_TOOLKIT_SKILL } },
   { name: "media-studio", files: { "SKILL.md": MEDIA_STUDIO_SKILL } },

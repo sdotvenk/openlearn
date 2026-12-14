@@ -14,6 +14,7 @@ export const COURSE_FOLDERS = [
   "materials/lectures",
   "materials/readings",
   "materials/textbook",
+  "materials/books",
   "materials/assignments",
   "materials/my-notes",
   "materials/exams",
@@ -29,6 +30,7 @@ export const COURSE_FOLDERS = [
 
 export const courseKindSchema = z.enum(["textbook-and-problem-sets", "coding", "writing", "lecture-and-exams", "mixed"]);
 export const learningModeSchema = z.enum(["tutor", "assistant"]);
+export const courseOriginSchema = z.enum(["class", "self"]).describe("class: someone else runs it (syllabus, instructor, deadlines). self: the learner runs it from a book or other material, with their own goal and pace.");
 
 export const courseManifestSchema = z.object({
   version: z.literal(1),
@@ -37,6 +39,8 @@ export const courseManifestSchema = z.object({
   term: z.string().optional(),
   instructor: z.string().optional(),
   kind: courseKindSchema.default("mixed"),
+  origin: courseOriginSchema.default("class"),
+  goal: z.string().max(600).optional(),
   learningMode: learningModeSchema.default("tutor"),
   components: z.array(z.string()).default([]),
 });
@@ -62,6 +66,7 @@ export type TutorProgress = z.infer<typeof tutorProgressSchema>;
 export type CourseManifest = z.infer<typeof courseManifestSchema>;
 export type CourseKind = z.infer<typeof courseKindSchema>;
 export type LearningMode = z.infer<typeof learningModeSchema>;
+export type CourseOrigin = z.infer<typeof courseOriginSchema>;
 
 export type CourseSetupOptions = {
   title?: string;
@@ -69,6 +74,8 @@ export type CourseSetupOptions = {
   term?: string;
   instructor?: string;
   kind?: CourseKind;
+  origin?: CourseOrigin;
+  goal?: string;
 };
 
 export type CourseSetupResult = {
@@ -100,6 +107,8 @@ export function starterCourseManifest(workspaceRoot: string, options: CourseSetu
     ...(options.term ? { term: options.term } : {}),
     ...(options.instructor ? { instructor: options.instructor } : {}),
     kind: options.kind ?? "mixed",
+    origin: options.origin ?? "class",
+    ...(options.goal?.trim() ? { goal: options.goal.trim() } : {}),
     learningMode: "tutor",
     components: [],
   });

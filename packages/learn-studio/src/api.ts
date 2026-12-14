@@ -12,7 +12,7 @@ export type Shape = z.infer<typeof shapeSchema>
 export type Handoff = z.infer<typeof handoffSchema>
 
 export const studioStateSchema = z.object({
-  course: z.object({ title: z.string(), code: z.string().optional() }).passthrough().nullable(),
+  course: z.object({ title: z.string(), code: z.string().optional(), origin: z.enum(["class", "self"]).optional() }).passthrough().nullable(),
   state: z.object({ learner: learnerSchema, handoffs: z.array(handoffSchema), upcoming: z.array(z.object({ title: z.string(), date: z.string(), kind: z.string() }).passthrough()) }).passthrough(),
   chapters: z.array(z.object({ file: z.string(), title: z.string() })),
   scenes: z.array(z.object({ id: z.string(), title: z.string(), revision: z.number() }).passthrough()),
@@ -71,3 +71,18 @@ export async function apiParsed<T>(schema: z.ZodType<T>, path: string, init: Api
 }
 
 export const htmlResultSchema = z.object({ html: z.string() })
+
+export async function apiAssetDataUrl(path: string): Promise<string> {
+  const response = await fetch(`${base}/api/asset?${new URLSearchParams({ path }).toString()}`, { headers: { authorization: `Bearer ${token}` } })
+  if (!response.ok) {
+    const data: unknown = await response.json().catch(() => null)
+    throw new Error(data && typeof data === "object" && "message" in data && typeof data.message === "string" ? data.message : `Could not load ${path} (${response.status})`)
+  }
+  const blob = await response.blob()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => (typeof reader.result === "string" ? resolve(reader.result) : reject(new Error(`Could not read ${path}.`)))
+    reader.onerror = () => reject(new Error(`Could not read ${path}.`))
+    reader.readAsDataURL(blob)
+  })
+}

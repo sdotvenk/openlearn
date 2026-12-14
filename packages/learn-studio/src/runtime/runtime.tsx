@@ -1,45 +1,19 @@
-import katex from "katex"
 import katexCss from "katex/dist/katex.min.css?inline"
 import { createRoot } from "react-dom/client"
 import { viewSpecSchema } from "@openwork/learn-mcp/spec"
 import { SpecView } from "@openwork/learn-mcp/view"
 import viewCss from "@openwork/learn-mcp/view/theme.css?inline"
 import runtimeCss from "./runtime.css?inline"
+import { renderMath } from "./math.js"
+import { mountBlocks } from "./blocks.js"
+import { post } from "./bridge.js"
 
 const ELEMENT_KINDS: Record<string, string> = { "ol-graph": "graph", "ol-steps": "steps", "ol-quiz": "quiz", "ol-diagram": "diagram", "ol-progress": "progress" }
-const SOURCE = "openlearn-book"
-
-function post(message: Record<string, unknown>) {
-  window.parent.postMessage({ source: SOURCE, ...message }, "*")
-}
 
 function installStyles() {
   const style = document.createElement("style")
   style.textContent = `${katexCss}\n${viewCss}\n${runtimeCss}`
   document.head.prepend(style)
-}
-
-function renderMath(root: ParentNode) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  const targets: Text[] = []
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node instanceof Text && /\\\(|\\\[/.test(node.data) && !node.parentElement?.closest("script,style,textarea,code,pre,.katex")) targets.push(node)
-  }
-  for (const node of targets) {
-    const parts = node.data.split(/(\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/)
-    const fragment = document.createDocumentFragment()
-    for (const part of parts) {
-      const display = part.startsWith("\\[")
-      if (part.startsWith("\\(") || display) {
-        const holder = document.createElement(display ? "div" : "span")
-        katex.render(part.slice(2, -2), holder, { displayMode: display, throwOnError: false })
-        fragment.append(holder)
-      } else if (part) {
-        fragment.append(part)
-      }
-    }
-    node.replaceWith(fragment)
-  }
 }
 
 function sendQuizResults(text: string) {
@@ -69,6 +43,7 @@ function mountElements(root: ParentNode) {
 }
 
 function enhance(root: ParentNode) {
+  mountBlocks(root)
   renderMath(root)
   mountElements(root)
 }

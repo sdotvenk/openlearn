@@ -12,7 +12,9 @@ import { PACK_LIMITS, exportCoursePack, importCoursePack } from "./course-pack.j
 import { externalFetch } from "../server-fetch.js";
 import { addFolder, pollOneNote, removeFolder, removeOneNote, setCanvas, sourcesStatus, startOneNote, syncSources } from "./sources/index.js";
 import { assertMediaId, listMedia, readMedia } from "./media-store.js";
-import { assertDeckId, dueCards, gradeSchema, listDecks, readDeck, reviewCard } from "./flashcards.js";
+import { addCards, assertDeckId, cardInputSchema, dueCards, gradeSchema, listDecks, readDeck, reviewCard } from "./flashcards.js";
+import { conceptStatusSchema, mapView, saveLearningMap, setConceptStatus } from "./learning-map.js";
+import { readStudioAsset } from "./assets.js";
 import { activityInputSchema, applyLearnerChange, completeHandoff, readCourseState, readLearnerModel, recordDeviceReport, updateLearnerModel } from "./course-state.js";
 import { learnMcpToken } from "./learn-mcp-host.js";
 import { runTransform, transformRequestSchema } from "./transform.js";
@@ -40,6 +42,8 @@ const sessionSchema = z.object({
   localHour: z.number().int().min(0).max(23).optional(),
 });
 const forgetSchema = z.object({ statement: z.string().min(1).max(300) });
+const mapStatusSchema = z.object({ changes: z.array(z.object({ id: z.string().min(1).max(80), status: conceptStatusSchema })).min(1).max(200) });
+const cardsAddSchema = z.object({ deck: z.string().trim().min(1).max(160), cards: z.array(cardInputSchema).min(1).max(100) });
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -182,6 +186,32 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     const media = await guard(() => readMedia(workspace.path, assertMediaId(ctx.params.id ?? "")));
     if (!media) throw new ApiError(404, "no_media", "That lesson does not exist.");
     return json(media);
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/map", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(async () => (await mapView(workspace.path)) ?? { map: null, concepts: [], next: [] }));
+  });
+  addRoute(routes, "PUT", "/openlearn/studio/:ws/api/map", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const value = await body(ctx);
+    await guard(() => saveLearningMap(workspace.path, value));
+    return json(await mapView(workspace.path));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/map/status", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(mapStatusSchema, await body(ctx));
+    await guard(() => setConceptStatus(workspace.path, input.changes));
+    return json(await mapView(workspace.path));
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/asset", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const asset = await guard(() => readStudioAsset(workspace.path, new URL(ctx.request.url).searchParams.get("path") ?? ""));
+    return new Response(new Uint8Array(asset.bytes), { headers: { "content-type": asset.type, "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/flashcards/add", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(cardsAddSchema, await body(ctx));
+    return json(await guard(() => addCards(workspace.path, input.deck, input.cards)), 201);
   });
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/study", "none", async (ctx) => {
     const workspace = await course(ctx);

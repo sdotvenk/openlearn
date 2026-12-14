@@ -1,6 +1,6 @@
 # Self-learning: turn any book or material into a course
 
-Status: design proposal, not built yet.
+Status: S1 is being built in two parts. Part 1 (the book side: self-study start, EPUB and HTML reading, the learning map, book blocks and the setup, book-design and subject-profile skills) is in this branch. Part 2 (the activity format and checkers) comes next.
 
 ## Goal
 

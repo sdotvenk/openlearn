@@ -2,8 +2,9 @@ import { realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import { z } from "zod";
 import { appendAgentInstructions, createInstructionSection } from "./agent-instruction-compose.js";
-import { COURSE_MANIFEST_FILENAME, INDEXED_FOLDERS, courseKindSchema, readCourseManifest, setUpCourseWorkspace, type CourseManifest } from "../openlearn/course.js";
-import { indexMaterials, loadIndex, readUnit, saveTranscript, searchIndex } from "../openlearn/materials.js";
+import { COURSE_MANIFEST_FILENAME, INDEXED_FOLDERS, courseKindSchema, courseOriginSchema, readCourseManifest, setUpCourseWorkspace, type CourseManifest } from "../openlearn/course.js";
+import { indexMaterials, loadIndex, outlineOf, readUnit, saveTranscript, searchIndex } from "../openlearn/materials.js";
+import { conceptStatusSchema, learningMapObjectSchema, mapSummary, mapView, saveLearningMap, setConceptStatus } from "../openlearn/learning-map.js";
 import { recordActivity } from "../openlearn/preferences.js";
 import { addCards, cardInputSchema, flashcardSummary, listDecks } from "../openlearn/flashcards.js";
 import {
@@ -54,8 +55,18 @@ function bounded(text: string): string {
   return `${text.slice(0, MAX_TOOL_TEXT_CHARS)}\n… output truncated at ${MAX_TOOL_TEXT_CHARS} characters; read one page, slide or section at a time.`;
 }
 
+const SELF_STUDY_RULES = `- This is a self-study course: the learner runs it, from a book or other material they brought (usually under materials/books/), toward their own goal and at their own pace. There is no instructor; where the class skills mention the instructor profile, use .openlearn/subject-profile.md and the source's own notation instead.
+- The learning map (.openlearn/map.json, read it with map_read) is the course's spine: units and concepts with prerequisites and citations into the source. If there is no map yet, or no subject profile, follow the self-study-setup skill before teaching.
+- Never choose a format for the learner because of the subject. How the companion book looks (which book blocks, how much prose, what each chapter contains) is agreed with the learner through the book-design skill and saved in .openlearn/book-design.md; until a design is accepted, ask before writing a chapter. The same goes for activities and assessments: ask what the learner wants to prove and how, then draft, and keep only what they accept.
+- Write for the learner's level as recorded in .openlearn/learner.json and the subject profile, and teach a missing prerequisite (a bridge concept on the map) before the concept that needs it.`;
+
 export function courseInstructions(manifest: CourseManifest): string {
   const name = [manifest.code, manifest.title].filter(Boolean).join(" ");
+  if (manifest.origin === "self") return `${classInstructions(manifest, name).replace(/^## OpenLearn course: .*$/m, `## OpenLearn self-study course: ${name}${manifest.goal ? `\n- The learner's goal: ${manifest.goal}` : ""}`)}\n${SELF_STUDY_RULES}`;
+  return classInstructions(manifest, name);
+}
+
+function classInstructions(manifest: CourseManifest, name: string): string {
   const mode = manifest.learningMode === "tutor"
     ? `Learning mode is "tutor" (the default): for graded work (homework, problem sets, projects, take-home exams) explain concepts, ask guiding questions, give hints and check the student's work, but never write the answers, solutions, code or prose they would submit. Notes, study guides, practice questions and the textbook are always fine. The student can change learningMode to "assistant" in ${COURSE_MANIFEST_FILENAME} if their course allows it.`
     : `Learning mode is "assistant": you may do graded work when asked, but still explain the key idea and cite the course material.`;
@@ -82,6 +93,20 @@ const setupArgsSchema = z.object({
   term: z.string().optional().describe("Term, for example Fall 2026."),
   instructor: z.string().optional().describe("The instructor's name, as the student gives it."),
   kind: courseKindSchema.optional().describe("What the course is mostly made of. Defaults to mixed."),
+  origin: courseOriginSchema.optional().describe("class for a course someone else runs (the default); self when the learner is teaching themselves from a book or other material."),
+  goal: z.string().max(600).optional().describe("For self-study: what the learner wants to be able to do at the end, in their words."),
+});
+
+const outlineArgsSchema = z.object({
+  path: z.string().min(1).describe("Workspace-relative path of an indexed material, such as materials/books/intro.epub."),
+});
+
+const mapSaveArgsSchema = z.object({
+  map: learningMapObjectSchema.describe("The whole learning map. Replaces the current one, so read it first with map_read and keep the learner's edits and statuses."),
+});
+
+const mapStatusArgsSchema = z.object({
+  changes: z.array(z.object({ id: z.string().min(1), status: conceptStatusSchema })).min(1).max(200),
 });
 
 const indexArgsSchema = z.object({
@@ -103,7 +128,7 @@ const PHOTO_STEPS = "For each photo in needsTranscription: open the file named i
 
 const readArgsSchema = z.object({
   path: z.string().min(1).describe("Workspace-relative path of an indexed material, as returned by materials_search."),
-  locator: z.string().optional().describe("One unit to read: page=N for PDFs, slide=N for slides, section=N for documents and Markdown, part=N for text. Omit to read the whole file."),
+  locator: z.string().optional().describe("One unit to read: page=N for PDFs, slide=N for slides, section=N for documents, HTML and Markdown, chapter=N (a whole chapter) or chapter=N&section=M for EPUBs, part=N for text. Omit to read the whole file."),
 });
 
 const stateArgsSchema = z.object({});
@@ -129,12 +154,14 @@ export const OpenLearnMaterials = async (factoryInput?: unknown) => {
             ok: true,
             course: manifest,
             created,
-            next: "Ask the student to add lecture slides, readings, assignments and exams under materials/, then call materials_index. Skills load on the next message.",
+            next: manifest.origin === "self"
+              ? "Ask the learner to put their book or material under materials/books/ (PDF, EPUB, Word, Markdown, HTML or photos), then call materials_index and follow the self-study-setup skill. Skills load on the next message."
+              : "Ask the student to add lecture slides, readings, assignments and exams under materials/, then call materials_index. Skills load on the next message.",
           }, null, 2);
         },
       },
       materials_index: {
-        description: "Index the course materials (PDF, PowerPoint .pptx, Word .docx, Markdown, text, and photos such as handwritten notes or whiteboards under materials/) so they can be searched and cited. Only new or changed files are re-read. Photos are listed in needsTranscription until you transcribe them with materials_transcribe. Call after the student adds or changes materials.",
+        description: "Index the course materials (PDF, EPUB, PowerPoint .pptx, Word .docx, HTML, Markdown, text, and photos such as handwritten notes or whiteboards under materials/) so they can be searched and cited. Only new or changed files are re-read. Photos are listed in needsTranscription until you transcribe them with materials_transcribe. Call after the student adds or changes materials.",
         args: indexArgsSchema.shape,
         async execute(rawArgs: unknown, context?: unknown) {
           const args = indexArgsSchema.parse(rawArgs);
@@ -187,7 +214,7 @@ export const OpenLearnMaterials = async (factoryInput?: unknown) => {
         args: stateArgsSchema.shape,
         async execute(_rawArgs: unknown, context?: unknown) {
           const root = await workspaceRoot(factoryContext, context);
-          return bounded([courseStateSummary(await readCourseState(root)), flashcardSummary(await listDecks(root))].filter(Boolean).join("\n"));
+          return bounded([courseStateSummary(await readCourseState(root)), mapSummary(await mapView(root).catch(() => null)), flashcardSummary(await listDecks(root))].filter(Boolean).join("\n"));
         },
       },
       flashcards_add: {
@@ -234,6 +261,42 @@ export const OpenLearnMaterials = async (factoryInput?: unknown) => {
           const root = await workspaceRoot(factoryContext, context);
           const done = await completeHandoff(root, handoffDoneArgsSchema.parse(rawArgs).id);
           return JSON.stringify(done ? { ok: true, handoff: done } : { ok: false, note: "No saved item has that id." }, null, 2);
+        },
+      },
+      materials_outline: {
+        description: "List the chapters, sections, pages or slides of one indexed material, in order, with their locators and sizes but without the text: the table of contents to plan a learning map or a reading order from.",
+        args: outlineArgsSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const args = outlineArgsSchema.parse(rawArgs);
+          const root = await workspaceRoot(factoryContext, context);
+          return bounded(JSON.stringify(outlineOf(await loadIndex(root), workspaceRelative(root, args.path)), null, 2));
+        },
+      },
+      map_read: {
+        description: "Read the course's learning map (.openlearn/map.json): units, concepts with prerequisites, citations into the source, what mastery means for each, the learner's status, tutor levels where known, and which concepts are ready next.",
+        args: stateArgsSchema.shape,
+        async execute(_rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          const view = await mapView(root);
+          return bounded(view ? JSON.stringify(view, null, 2) : JSON.stringify({ ok: false, note: "No learning map yet. Draft one with the learner (self-study-setup skill) and save it with map_save." }, null, 2));
+        },
+      },
+      map_save: {
+        description: "Save the whole learning map after the learner has seen and agreed to it. Checks that ids are unique, that every prerequisite exists and that prerequisites do not loop. The learner can also edit the map in the studio's Map tab.",
+        args: mapSaveArgsSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          const map = await saveLearningMap(root, mapSaveArgsSchema.parse(rawArgs).map);
+          return JSON.stringify({ ok: true, units: map.units.length, concepts: map.units.reduce((sum, unit) => sum + unit.concepts.length, 0), updatedAt: map.updatedAt }, null, 2);
+        },
+      },
+      map_status: {
+        description: "Set concepts on the learning map to todo, learning, done or skip, for example after the learner shows mastery or asks to skip something they know.",
+        args: mapStatusArgsSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          const map = await setConceptStatus(root, mapStatusArgsSchema.parse(rawArgs).changes);
+          return JSON.stringify({ ok: true, updatedAt: map.updatedAt }, null, 2);
         },
       },
       materials_read: {

@@ -13,7 +13,7 @@ export const chatTurnSchema = z.object({
     selection: z.string().max(4000).optional(),
     apps: z.array(z.string().max(48)).max(12).default([]),
     scene: z.string().max(64).optional(),
-    code: z.object({ path: z.string().max(300), from: z.number().int().min(1), to: z.number().int().min(1), text: z.string().max(8000) }).optional(),
+    code: z.object({ path: z.string().max(300), from: z.number().int().min(1), to: z.number().int().min(1), text: z.string().max(8000), cell: z.number().int().min(1).max(10_000).optional() }).optional(),
   }).default({ apps: [] }),
   localHour: z.number().int().min(0).max(23).optional(),
 });
@@ -36,7 +36,7 @@ export function chatPrompt(turn: ChatTurn, first: boolean): string {
     turn.context.selection ? `Selected: """${turn.context.selection}"""` : "",
     turn.context.apps.length ? `Apps in view: ${turn.context.apps.join(", ")}` : "",
     turn.context.scene ? `Canvas in view: ${turn.context.scene}` : "",
-    turn.context.code ? `Code in view: ${turn.context.code.path}, lines ${turn.context.code.from} to ${turn.context.code.to}:\n\`\`\`\n${turn.context.code.text}\n\`\`\`` : "",
+    turn.context.code ? `Code in view: ${turn.context.code.path}, ${turn.context.code.cell === undefined ? `lines ${turn.context.code.from} to ${turn.context.code.to}` : `notebook cell ${turn.context.code.cell}`}:\n\`\`\`\n${turn.context.code.text}\n\`\`\`` : "",
   ].filter(Boolean).join("\n");
   const said = `The student wrote: """${turn.text}"""`;
   return [first ? CHAT_RULES : "", where, said].filter(Boolean).join("\n\n");

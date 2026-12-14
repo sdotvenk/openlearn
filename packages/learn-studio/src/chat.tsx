@@ -6,8 +6,15 @@ import { appSummarySchema, deleteApp, HostedApp, keepApp, type AppSummary } from
 
 const replySchema = z.object({ reply: z.string(), threadId: z.string(), apps: z.array(appSummarySchema) })
 
-export type ChatContext = { chapter?: string; olId?: string; selection?: string; apps: string[]; scene?: string; code?: { path: string; from: number; to: number; text: string } }
-export type ChatMessage = { id: string; from: "student" | "tutor"; text: string; code?: { path: string; from: number; to: number; text: string }; apps?: AppSummary[]; pending?: boolean; error?: boolean }
+export type CodeContext = { path: string; from: number; to: number; text: string; cell?: number }
+export type ChatContext = { chapter?: string; olId?: string; selection?: string; apps: string[]; scene?: string; code?: CodeContext }
+export type ChatMessage = { id: string; from: "student" | "tutor"; text: string; code?: CodeContext; apps?: AppSummary[]; pending?: boolean; error?: boolean }
+
+export function codeLabel(code: CodeContext): string {
+  const name = code.path.split("/").pop() ?? code.path
+  if (code.cell !== undefined) return `${name} · cell ${code.cell}`
+  return `${name}:${code.from === code.to ? code.from : `${code.from}–${code.to}`}`
+}
 export type ChatRequest = { text: string; context: ChatContext; nonce: number }
 
 function excerpt(text: string, length = 70): string {
@@ -36,6 +43,11 @@ export function Markdown(props: { text: string }) {
       while (index < lines.length && !(lines[index] ?? "").startsWith("```")) { body.push(lines[index] ?? ""); index += 1 }
       index += 1
       blocks.push(<pre key={blocks.length} className="chat-code">{body.join("\n")}</pre>)
+    } else if (/^#{1,6}\s/.test(line)) {
+      const level = Math.min(4, (line.match(/^#+/)?.[0].length ?? 1) + 1)
+      const text = inline(line.replace(/^#+\s+/, ""), `${blocks.length}-`)
+      blocks.push(level === 2 ? <h2 key={blocks.length}>{text}</h2> : level === 3 ? <h3 key={blocks.length}>{text}</h3> : <h4 key={blocks.length}>{text}</h4>)
+      index += 1
     } else if (/^\s*([-*]|\d+\.)\s/.test(line)) {
       const items: string[] = []
       const ordered = /^\s*\d+\./.test(line)
@@ -44,7 +56,7 @@ export function Markdown(props: { text: string }) {
       blocks.push(ordered ? <ol key={blocks.length}>{children}</ol> : <ul key={blocks.length}>{children}</ul>)
     } else if (line.trim()) {
       const body: string[] = []
-      while (index < lines.length && (lines[index] ?? "").trim() && !(lines[index] ?? "").startsWith("```") && !/^\s*([-*]|\d+\.)\s/.test(lines[index] ?? "")) { body.push(lines[index] ?? ""); index += 1 }
+      while (index < lines.length && (lines[index] ?? "").trim() && !(lines[index] ?? "").startsWith("```") && !/^#{1,6}\s/.test(lines[index] ?? "") && !/^\s*([-*]|\d+\.)\s/.test(lines[index] ?? "")) { body.push(lines[index] ?? ""); index += 1 }
       blocks.push(<p key={blocks.length}>{inline(body.join(" "), `${blocks.length}-`)}</p>)
     } else index += 1
   }
@@ -115,7 +127,7 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
   const full = props.mode === "full"
   const empty = !props.chat.messages.length
   const hasContext = Boolean((props.context.chapter && props.chapterTitle) || props.context.selection || props.context.code || props.context.apps.length)
-  const placeholder = props.context.code ? "Ask about these lines" : props.context.selection ? "Ask about this passage" : "Ask anything"
+  const placeholder = props.context.code ? (props.context.code.cell === undefined ? "Ask about these lines" : "Ask about this cell") : props.context.selection ? "Ask about this passage" : "Ask anything"
   useLayoutEffect(() => {
     const box = input.current
     if (!box) return
@@ -139,7 +151,7 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
           {props.chat.messages.map((message) => (
             <div key={message.id} className={`chat-turn ${message.from}${message.error ? " error" : ""}`}>
               {message.pending ? <span className="typing" aria-label="Working"><span /><span /><span /></span> : message.from === "tutor" && !message.error ? <div className="md"><Markdown text={message.text} /></div> : <p>{message.text}</p>}
-              {message.code ? <pre className="chat-code quoted"><span className="chat-code-at">{message.code.path.split("/").pop()}:{message.code.from}{message.code.to !== message.code.from ? `–${message.code.to}` : ""}</span>{message.code.text}</pre> : null}
+              {message.code ? <pre className="chat-code quoted"><span className="chat-code-at">{codeLabel(message.code)}</span>{message.code.text}</pre> : null}
               {message.apps?.length && full ? message.apps.map((app) => <InlineApp key={app.id} app={app} current={props.apps.find((entry) => entry.id === app.id)} onOpen={() => props.onOpenApp(app.id)} onChanged={props.onAppsChanged} />) : null}
               {message.apps?.length && !full ? (
                 <div className="chat-apps">
@@ -157,7 +169,7 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
               <div className="chat-context">
                 {props.context.chapter && props.chapterTitle ? <span className="ctx">{props.chapterTitle}</span> : null}
                 {props.context.selection ? <span className="ctx">“{excerpt(props.context.selection, 40)}”<button type="button" aria-label="Remove" onClick={props.onClearSelection}>×</button></span> : null}
-                {props.context.code ? <span className="ctx code">{props.context.code.path.split("/").pop()}:{props.context.code.from === props.context.code.to ? props.context.code.from : `${props.context.code.from}–${props.context.code.to}`}{props.onClearCode ? <button type="button" aria-label="Remove" onClick={props.onClearCode}>×</button> : null}</span> : null}
+                {props.context.code ? <span className="ctx code">{codeLabel(props.context.code)}{props.onClearCode ? <button type="button" aria-label="Remove" onClick={props.onClearCode}>×</button> : null}</span> : null}
                 {props.context.apps.map((id) => <span key={id} className="ctx app">{props.appTitles[id] ?? id}<button type="button" aria-label="Remove" onClick={() => props.onDropApp(id)}>×</button></span>)}
               </div>
             ) : null}

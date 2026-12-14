@@ -170,7 +170,9 @@ function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: Wo
     description: `Build an interactive app from this course's material: a simulator, a drill, a sorter, an explorable diagram, a lab notebook. It appears as an icon in the studio's switcher and can open beside the book page. Write one self-contained HTML page with inline scripts and styles and no network. Use the studio's theme variables (--paper, --card, --ink, --muted, --rule, --board, --chalk, --hl, --tile-a, --tile-b, --font-ui, --font-read) so it matches the room. The page talks to the studio only through window.openlearn:
 - openlearn.context -> { chapter, selection, concept } and openlearn.onContext(fn) when the student reads or selects something else
 - await openlearn.load() -> the value this app saved last time, or null; await openlearn.save(value) keeps a JSON value (results, answers, progress) that you can read back with app_state
-- openlearn.openChapter(file) opens a chapter in the book.
+- openlearn.openChapter(file) opens a chapter in the book
+- await openlearn.runPython(code) runs Python in the browser (Pyodide; numpy, pandas, matplotlib and other pure-Python or Pyodide packages load from their imports) and returns { stdout, stderr, result, error, images }, where images are base64 PNGs of any matplotlib figures. Use it for notebook-style cells and exercises; it needs no permission. Each app has its own interpreter, and variables persist between calls.
+- await openlearn.exec(command, { stdin, timeoutSeconds }) runs a program on the student's computer, such as ["python3", "train.py"] or ["g++", "main.cpp"], in work/<app id>/, and returns { exitCode, stdout, stderr, timedOut }. The student approves each distinct command once, so prefer runPython and use exec only for what needs their own toolchain, kernel, GPU or files.
 Saving with an existing id replaces that app. Cite the materials it draws on inside the page.`,
     inputSchema: { app: appInputSchema },
   }, async (args) => {

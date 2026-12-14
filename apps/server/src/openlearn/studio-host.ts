@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { learnStudioHtml } from "@openwork/learn-studio/html";
+import { join } from "node:path";
 import { z } from "zod";
 import { ApiError } from "../errors.js";
 import { addRoute, type RequestContext, type Route } from "../routes/registry.js";
@@ -15,7 +16,11 @@ import { assertMediaId, listMedia, readMedia } from "./media-store.js";
 import { assertAppId, deleteApp, keepApp, listApps, readApp, readAppState, writeAppState } from "./app-store.js";
 import { chatTurnSchema, runChatTurn } from "./chat.js";
 import { courseModels, setCourseModel } from "./course-models.js";
-import { codeImage, codePdf, codePdfPage, listCode, readCode, writeCode } from "./code-store.js";
+import { codeImage, codeNotebook, codePdf, codePdfPage, listCode, readCode, writeCode } from "./code-store.js";
+import { openInEditor, readEditor, writeEditor } from "./code-editor.js";
+import { appExec } from "./app-exec.js";
+import { PYTHON_WORKER, pyodideFile, pyodideFileType } from "./python-runtime.js";
+import { runtimeStorageDir } from "../runtime-db.js";
 import { bookOutline, listMaterials, materialFile, materialPage, materialUnit, searchCourse } from "./library.js";
 import { addCards, assertDeckId, cardInputSchema, dueCards, gradeSchema, listDecks, readDeck, reviewCard } from "./flashcards.js";
 import { conceptStatusSchema, mapView, saveLearningMap, setConceptStatus } from "./learning-map.js";
@@ -97,10 +102,18 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
       headers: {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
-        "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; frame-src 'self' blob: data:; child-src blob: data:; connect-src 'self'",
+        "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; frame-src 'self' blob: data:; child-src blob: data:; worker-src 'self'; connect-src 'self'",
         "referrer-policy": "no-referrer",
       },
     });
+  });
+  addRoute(routes, "GET", "/openlearn/runtime/python-worker.js", "none", async () => new Response(PYTHON_WORKER, {
+    headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'" },
+  }));
+  addRoute(routes, "GET", "/openlearn/runtime/pyodide/:file", "none", async (ctx) => {
+    const name = ctx.params.file ?? "";
+    const bytes = await guard(() => pyodideFile(join(runtimeStorageDir(config), "openlearn-runtime"), name, externalFetch));
+    return new Response(new Uint8Array(bytes), { headers: { "content-type": pyodideFileType(name), "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" } });
   });
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/state", "none", async (ctx) => {
     const workspace = await course(ctx);
@@ -263,6 +276,31 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     if (!Number.isInteger(page) || page < 1 || page > 5000) throw new ApiError(400, "invalid_page", "Give a page number.");
     const png = await guard(() => codePdfPage(workspace.path, params.get("path") ?? "", page));
     return new Response(new Uint8Array(png), { headers: { "content-type": "image/png", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/apps/:id/exec", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = await body(ctx);
+    const result = await guard(() => appExec(workspace.path, ctx.params.id ?? "", input));
+    return json(result, "needsApproval" in result ? 409 : 200);
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/code/notebook", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => codeNotebook(workspace.path, new URL(ctx.request.url).searchParams.get("path") ?? "")));
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/code/editor", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => readEditor(workspace.path)));
+  });
+  addRoute(routes, "PUT", "/openlearn/studio/:ws/api/code/editor", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = await body(ctx);
+    return json(await guard(() => writeEditor(workspace.path, input)));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/code/open", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = await body(ctx);
+    const result = await guard(() => openInEditor(workspace.path, input));
+    return json(result, "needsApproval" in result ? 409 : 200);
   });
   addRoute(routes, "PUT", "/openlearn/studio/:ws/api/code/file", "none", async (ctx) => {
     const workspace = await course(ctx);

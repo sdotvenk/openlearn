@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { z } from "zod"
-import { api, apiParsed } from "./api.js"
+import { api, apiParsed, StudioApiError } from "./api.js"
+import { createPython } from "./python.js"
 import { FONT_FACES } from "./theme.js"
 
 const originSchema = z.discriminatedUnion("kind", [
@@ -15,7 +16,12 @@ const messageSchema = z.discriminatedUnion("type", [
   z.object({ source: z.literal("openlearn-app"), type: z.literal("save"), requestId: z.string(), value: z.unknown() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("load"), requestId: z.string() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("open-chapter"), file: z.string().max(130) }),
+  z.object({ source: z.literal("openlearn-app"), type: z.literal("run-python"), requestId: z.string(), code: z.string().max(200_000), timeoutSeconds: z.number().int().min(1).max(600).optional() }),
+  z.object({ source: z.literal("openlearn-app"), type: z.literal("exec"), requestId: z.string(), command: z.array(z.string().min(1).max(2_000)).min(1).max(40), stdin: z.string().max(200_000).optional(), timeoutSeconds: z.number().int().min(1).max(300).optional() }),
 ])
+const execApprovalSchema = z.object({ needsApproval: z.literal(true), command: z.array(z.string()), folder: z.string(), app: z.string() })
+type ExecRequest = { command: string[]; stdin?: string; timeoutSeconds?: number }
+type PendingExec = { approval: z.infer<typeof execApprovalSchema>; request: ExecRequest; resolve: (value: unknown) => void; reject: (error: Error) => void }
 
 export type AppSummary = z.infer<typeof summarySchema>
 export type AppContext = { chapter?: string; selection?: string; concept?: string }
@@ -47,6 +53,8 @@ const BRIDGE = `(() => {
     load: () => ask("load"),
     save: (value) => ask("save", { value }),
     openChapter: (file) => parent.postMessage({ source: "openlearn-app", type: "open-chapter", file }, "*"),
+    runPython: (code, options) => ask("run-python", { code, timeoutSeconds: options && options.timeoutSeconds }),
+    exec: (command, options) => ask("exec", { command, stdin: options && options.stdin, timeoutSeconds: options && options.timeoutSeconds }),
   };
 })();`
 
@@ -80,6 +88,9 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
   const [error, setError] = useState<string | null>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const stateRef = useRef<unknown>(null)
+  const python = useMemo(() => createPython(), [props.id])
+  const [pending, setPending] = useState<PendingExec | null>(null)
+  useEffect(() => () => python.stop(), [python])
 
   useEffect(() => {
     setDetail(null)
@@ -94,7 +105,24 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
   const sendContext = () => frame.current?.contentWindow?.postMessage({ source: "openlearn-studio", type: "context", context: props.context }, "*")
   useEffect(sendContext, [JSON.stringify(props.context)])
 
+  const exec = (request: ExecRequest, approve: boolean): Promise<unknown> => api(`/apps/${encodeURIComponent(props.id)}/exec`, { body: { ...request, approve } }).catch((cause: unknown) => {
+    if (cause instanceof StudioApiError) {
+      const approval = execApprovalSchema.safeParse(cause.data)
+      if (approval.success) return new Promise((resolve, reject) => setPending({ approval: approval.data, request, resolve, reject }))
+    }
+    throw cause
+  })
+  const execRef = useRef(exec)
+  execRef.current = exec
+  const answer = (allow: boolean) => {
+    if (!pending) return
+    setPending(null)
+    if (allow) execRef.current(pending.request, true).then(pending.resolve, (cause: unknown) => pending.reject(cause instanceof Error ? cause : new Error(String(cause))))
+    else pending.reject(new Error("The command was not allowed."))
+  }
+
   useEffect(() => {
+    const exec = (request: ExecRequest, approve: boolean) => execRef.current(request, approve)
     const reply = (requestId: string, task: Promise<unknown>) => task.then(
       (value) => frame.current?.contentWindow?.postMessage({ source: "openlearn-studio", type: "reply", requestId, ok: true, value }, "*"),
       (cause: unknown) => frame.current?.contentWindow?.postMessage({ source: "openlearn-studio", type: "reply", requestId, ok: false, error: cause instanceof Error ? cause.message : String(cause) }, "*"),
@@ -107,12 +135,31 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
       if (data.type === "load") void reply(data.requestId, Promise.resolve(stateRef.current))
       if (data.type === "save") void reply(data.requestId, api(`/apps/${encodeURIComponent(props.id)}/state`, { body: { value: data.value } }).then(() => { stateRef.current = data.value; return true }))
       if (data.type === "open-chapter") props.onOpenChapter(data.file)
+      if (data.type === "run-python") void reply(data.requestId, python.run(data.code, data.timeoutSeconds))
+      if (data.type === "exec") void reply(data.requestId, exec({ command: data.command, stdin: data.stdin, timeoutSeconds: data.timeoutSeconds }, false))
     }
     window.addEventListener("message", onMessage)
     return () => window.removeEventListener("message", onMessage)
-  }, [props.id])
+  }, [props.id, python])
 
   if (error) return <p className="status pad">{error}</p>
   if (!srcDoc) return <p className="status pad">Loading…</p>
-  return <iframe ref={frame} className="app-frame" title={detail?.app.title ?? "App"} sandbox="allow-scripts" srcDoc={srcDoc} onLoad={sendContext} />
+  return (
+    <div className="app-host">
+      <iframe ref={frame} className="app-frame" title={detail?.app.title ?? "App"} sandbox="allow-scripts" srcDoc={srcDoc} onLoad={sendContext} />
+      {pending ? (
+        <div className="app-ask" role="alertdialog" aria-label="Allow this command?">
+          <div className="app-ask-card">
+            <p className="mini-head">{pending.approval.app} wants to run</p>
+            <pre className="output">{pending.approval.command.join(" ")}</pre>
+            <p className="dim">in {pending.approval.folder} on this computer</p>
+            <div className="app-ask-row">
+              <button type="button" onClick={() => answer(false)}>Don't allow</button>
+              <button type="button" className="primary" onClick={() => answer(true)}>Allow</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
 }

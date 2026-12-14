@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { lstat, mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { listActivities } from "./activities.js";
@@ -12,11 +13,12 @@ const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"]);
 const OTHER = new Set([".zip", ".gz", ".tar", ".docx", ".pptx", ".xlsx", ".mp3", ".mp4", ".wav", ".mov"]);
 const MAX_ASSET_BYTES = 32 * 1024 * 1024;
 
-export type CodeKind = "text" | "pdf" | "image" | "other";
+export type CodeKind = "text" | "pdf" | "image" | "notebook" | "other";
 
 export function codeKind(path: string): CodeKind {
   const extension = extname(path).toLowerCase();
   if (extension === ".pdf") return "pdf";
+  if (extension === ".ipynb") return "notebook";
   if (IMAGES.has(extension)) return "image";
   if (OTHER.has(extension)) return "other";
   return "text";
@@ -30,7 +32,7 @@ function plainPath(path: string, kind: CodeKind = "text"): string {
   const trimmed = path.trim().replace(/^\.\//, "");
   if (!trimmed || trimmed.includes("\0") || trimmed.includes("\\") || isAbsolute(trimmed) || trimmed.split("/").some((part) => part === ".." || part === "")) throw new Error("Give a plain path inside work/, such as work/hw3/solution.py.");
   if (!trimmed.startsWith(`${CODE_DIR}/`)) throw new Error("Code files live under work/.");
-  if (HIDDEN.has(extname(trimmed).toLowerCase()) || codeKind(trimmed) !== kind) throw new Error(kind === "text" ? "That file is not text." : `That file is not ${kind === "pdf" ? "a PDF" : "an image"}.`);
+  if (HIDDEN.has(extname(trimmed).toLowerCase()) || codeKind(trimmed) !== kind) throw new Error(kind === "text" ? "That file is not text." : `That file is not ${kind === "pdf" ? "a PDF" : kind === "notebook" ? "a notebook" : "an image"}.`);
   return trimmed;
 }
 
@@ -117,4 +119,73 @@ export async function codePdf(root: string, path: string): Promise<{ path: strin
 export async function codePdfPage(root: string, path: string, page: number): Promise<Uint8Array> {
   const file = await readBytes(root, path, "pdf");
   return pdfPagePng(file.bytes, file.path, page);
+}
+
+const MAX_OUTPUT_TEXT = 20_000;
+const MAX_NOTEBOOK_IMAGE = 4 * 1024 * 1024;
+const NOTEBOOK_IMAGES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+const multiline = z.union([z.string(), z.array(z.string())]).transform((value) => (Array.isArray(value) ? value.join("") : value));
+const outputSchema = z.object({
+  output_type: z.string(),
+  text: multiline.optional(),
+  name: z.string().optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
+  ename: z.string().optional(),
+  evalue: z.string().optional(),
+  traceback: z.array(z.string()).optional(),
+}).passthrough();
+const cellSchema = z.object({ cell_type: z.string(), source: multiline.default(""), execution_count: z.number().nullable().optional(), outputs: z.array(outputSchema).default([]) }).passthrough();
+const notebookSchema = z.object({
+  cells: z.array(cellSchema),
+  metadata: z.object({
+    kernelspec: z.object({ display_name: z.string().optional(), name: z.string().optional(), language: z.string().optional() }).passthrough().optional(),
+    language_info: z.object({ name: z.string().optional() }).passthrough().optional(),
+  }).passthrough().default({}),
+}).passthrough();
+
+export type NotebookOutput = { type: "text"; text: string; stream?: string } | { type: "error"; text: string } | { type: "image"; mime: string; data: string };
+export type NotebookCell = { kind: "code" | "markdown" | "raw"; source: string; count?: number; outputs: NotebookOutput[] };
+export type Notebook = { path: string; language: string; kernel?: string; cells: NotebookCell[] };
+
+function clip(text: string): string {
+  const plain = text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, "");
+  return plain.length > MAX_OUTPUT_TEXT ? `${plain.slice(0, MAX_OUTPUT_TEXT)}\n…` : plain;
+}
+
+function dataText(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value) && value.every((entry) => typeof entry === "string")) return value.join("");
+  return undefined;
+}
+
+function notebookOutput(output: z.infer<typeof outputSchema>): NotebookOutput | null {
+  if (output.output_type === "stream") return { type: "text", text: clip(output.text ?? ""), stream: output.name };
+  if (output.output_type === "error") return { type: "error", text: clip([...(output.traceback ?? [`${output.ename ?? "Error"}: ${output.evalue ?? ""}`])].join("\n")) };
+  const data = output.data ?? {};
+  for (const mime of NOTEBOOK_IMAGES) {
+    const image = dataText(data[mime])?.replace(/\s+/g, "");
+    if (image && image.length <= MAX_NOTEBOOK_IMAGE && /^[A-Za-z0-9+/=]+$/.test(image)) return { type: "image", mime, data: image };
+  }
+  const text = dataText(data["text/plain"]);
+  return text ? { type: "text", text: clip(text) } : null;
+}
+
+export async function codeNotebook(root: string, path: string): Promise<Notebook> {
+  const file = await readBytes(root, path, "notebook");
+  let raw: unknown = null;
+  try { raw = JSON.parse(new TextDecoder().decode(file.bytes)); } catch { raw = null; }
+  const parsed = notebookSchema.safeParse(raw);
+  if (!parsed.success) throw new Error(`${file.path} is not a Jupyter notebook.`);
+  const meta = parsed.data.metadata;
+  return {
+    path: file.path,
+    language: meta.language_info?.name ?? meta.kernelspec?.language ?? "python",
+    ...(meta.kernelspec?.display_name ?? meta.kernelspec?.name ? { kernel: meta.kernelspec?.display_name ?? meta.kernelspec?.name } : {}),
+    cells: parsed.data.cells.map((cell) => ({
+      kind: cell.cell_type === "markdown" ? "markdown" : cell.cell_type === "code" ? "code" : "raw",
+      source: cell.source,
+      ...(typeof cell.execution_count === "number" ? { count: cell.execution_count } : {}),
+      outputs: cell.cell_type === "code" ? cell.outputs.flatMap((output) => notebookOutput(output) ?? []) : [],
+    })),
+  };
 }

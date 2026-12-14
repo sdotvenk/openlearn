@@ -99,7 +99,7 @@ const CANVAS_PROGRAM_GUIDE = `Write a short JavaScript program (top-level await 
 - await tools.canvas.await({ kind: "answer" | "strokes" | "selection" | "any", target?, prompt?, timeoutSeconds? }) -> the student's event or null
 - await tools.canvas.say({ text, speak? })
 - await tools.check.numeric({ answer, expected, tolerance? }) and tools.check.equivalent({ answer, expected, variables? }) -> { right }
-Objects all have id, x, y (and optional w, h, group, layer) plus by type: text {text, size?, emphasis?}; math {latex}; shape {shape: "rect"|"ellipse", label?, tone?}; arrow {x2, y2, label?}; ink {points}; view {spec: a show_graph/show_diagram/show_steps/show_quiz/show_progress spec with its kind}; web {html: a sandboxed page with no network}; input {prompt, answer: "text"|"number"|"choice"|"ink", choices?}; excerpt {path, citation, text}.
+Objects all have id, x, y (and optional w, h, group, layer) plus by type: text {text, size?, emphasis?}; math {latex}; shape {shape: "rect"|"ellipse", label?, tone?}; arrow {x2, y2, label?}; ink {points}; view {spec: a show_graph/show_diagram/show_steps/show_quiz/show_progress spec with its kind}; web {html: a sandboxed page with no network}; input {prompt, answer: "text"|"number"|"choice"|"ink", choices?}; excerpt {path, citation, text}; app {appId: a course app from app_save, running live}.
 The program has no files, network or processes. Pose a problem, await the student, check, respond and loop in one program instead of many calls. Never give away graded answers in tutor mode.`;
 
 function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: WorkspaceInfo): void {

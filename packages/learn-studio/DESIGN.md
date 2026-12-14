@@ -1,0 +1,11 @@
+# Studio design rules
+
+These rules apply to the learn studio and follow the repository's `DESIGN.md`. Where the two conflict, the studio concept wins, and the PR says so.
+
+- **No explanatory subtext.** Never add text that explains a button, a gesture or an interaction. Show only information that is relevant: state, values, dates, sources.
+- **Fewer controls.** Prefer one icon that opens a popover over a row of buttons. Labels live in tooltips and accessible names, and the active item may show its label.
+- **Aligned.** Buttons in a row share a height and a baseline. Icon buttons are square or round, and every control in a group uses the same radius.
+- **Controls apart, content continuous.** Chrome (the switcher, tool icons, sheet headers) sits on the board and is clearly separated from content. The page, the canvas and apps are continuous surfaces with no inner boxes.
+- **Fits the screen.** Content scales to its container: the canvas fits its width, panels resize, and nothing is clipped at any width down to a phone.
+- **Continuity.** You can always get back where you were in one step. The book collapses to a strip beside the canvas and comes back with one click, and pop-ups keep the page underneath.
+- **The sandbox is the product.** Anything the tutor makes (apps, documents, practice, lessons) appears where it belongs: apps made while reading are anchored to that passage, and the rest go on the canvas. Drafts pop up to keep or dismiss, and kept items can be changed or deleted later.

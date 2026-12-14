@@ -1,3 +1,4 @@
+import { HostedApp } from "./apps.js"
 import katex from "katex"
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { sceneSchema, type CanvasObject, type Scene } from "@openwork/learn-mcp/canvas"
@@ -50,11 +51,12 @@ export function ObjectBody({ object, scene }: { object: CanvasObject; scene: str
     case "web": return <iframe className="web-object" title={object.id} sandbox="allow-scripts" srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">${object.html}`} />
     case "input": return <InputObject object={object} scene={scene} />
     case "excerpt": return <blockquote className="excerpt"><p>{object.text}</p><cite>{object.citation}</cite></blockquote>
+    case "app": return <div className="app-object"><HostedApp id={object.appId} /></div>
     default: return null
   }
 }
 
-export const DEFAULT_SIZE: Partial<Record<CanvasObject["type"], { w: number; h?: number }>> = { view: { w: 520 }, web: { w: 480, h: 320 }, input: { w: 360 }, excerpt: { w: 420 }, shape: { w: 160, h: 80 }, text: { w: 420 } }
+export const DEFAULT_SIZE: Partial<Record<CanvasObject["type"], { w: number; h?: number }>> = { view: { w: 520 }, web: { w: 480, h: 320 }, input: { w: 360 }, excerpt: { w: 420 }, app: { w: 560, h: 420 }, shape: { w: 160, h: 80 }, text: { w: 420 } }
 
 export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound: boolean; penDefault: boolean }) {
   const [scene, setScene] = useState<Scene | null>(null)
@@ -66,6 +68,9 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
   const [stroke, setStroke] = useState<[number, number][] | null>(null)
   const played = useRef({ timeline: "", caption: "" })
   const stage = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState(true)
+  const [width, setWidth] = useState(0)
 
   useEffect(() => {
     let stopped = false
@@ -119,9 +124,18 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
     if (scene?.awaiting?.kind === "strokes") setPen(true)
   }, [scene?.awaiting?.id])
 
+  useEffect(() => {
+    const element = scroller.current
+    if (!element) return
+    const observer = new ResizeObserver(() => setWidth(element.clientWidth))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [scene === null])
+  const contentRight = Math.max(640, ...(scene?.objects ?? []).map((object) => object.x + (object.w ?? DEFAULT_SIZE[object.type]?.w ?? 300) + 40))
+  const scale = fit && width ? Math.max(0.6, Math.min(1.25, width / contentRight)) : 1
   const point = (event: ReactPointerEvent): [number, number] => {
     const box = stage.current?.getBoundingClientRect()
-    return [Math.round(event.clientX - (box?.left ?? 0)), Math.round(event.clientY - (box?.top ?? 0))]
+    return [Math.round((event.clientX - (box?.left ?? 0)) / scale), Math.round((event.clientY - (box?.top ?? 0)) / scale)]
   }
   const finishStroke = () => {
     if (!stroke || stroke.length < 2) {
@@ -161,10 +175,11 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
       <div className="canvas-tools">
         <strong>{scene.title}</strong>
         <button type="button" className={pen ? "active" : ""} aria-pressed={pen} onClick={() => setPen(!pen)}>Pen</button>
+        <button type="button" className="zoom" aria-pressed={fit} onClick={() => setFit(!fit)}>{fit ? `${Math.round(scale * 100)}%` : "Fit"}</button>
         {selected.length ? (
           <>
             <span>{selected.length} selected</span>
-            <input aria-label="Ask about the selection" placeholder="Ask about these, or: turn this into a quiz" value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") askAboutSelection() }} />
+            <input aria-label="Ask about the selection" placeholder="Ask…" value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") askAboutSelection() }} />
             <button type="button" onClick={askAboutSelection}>Ask</button>
             {props.chapters.length ? (
               <select aria-label="Keep in book" value="" onChange={(event) => { if (event.target.value) keepInBook(event.target.value) }}>
@@ -177,8 +192,9 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
         ) : null}
       </div>
       {scene.awaiting ? <div className="awaiting" role="status">{scene.awaiting.prompt ?? (scene.awaiting.kind === "strokes" ? "Your turn: write on the board." : "Your turn.")}</div> : null}
-      <div className="stage-scroll">
-        <div ref={stage} className={pen ? "stage pen" : "stage"} style={STAGE}
+      <div className="stage-scroll" ref={scroller}>
+        <div className="stage-size" style={{ width: STAGE.width * scale, height: STAGE.height * scale }}>
+        <div ref={stage} className={pen ? "stage pen" : "stage"} style={{ ...STAGE, transform: `scale(${scale})`, transformOrigin: "0 0" }}
           onPointerDown={(event) => { if (pen) { event.currentTarget.setPointerCapture(event.pointerId); setStroke([point(event)]) } }}
           onPointerMove={(event) => { if (pen && stroke) setStroke([...stroke, point(event)]) }}
           onPointerUp={finishStroke}>
@@ -201,6 +217,7 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
               </div>
             )
           })}
+        </div>
         </div>
       </div>
       {scene.caption ? <div className="caption-bar" role="status" aria-live="polite">{scene.caption.text}</div> : null}

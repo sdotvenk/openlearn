@@ -12,7 +12,8 @@ import { PACK_LIMITS, exportCoursePack, importCoursePack } from "./course-pack.j
 import { externalFetch } from "../server-fetch.js";
 import { addFolder, pollOneNote, removeFolder, removeOneNote, setCanvas, sourcesStatus, startOneNote, syncSources } from "./sources/index.js";
 import { assertMediaId, listMedia, readMedia } from "./media-store.js";
-import { assertAppId, listApps, readApp, readAppState, writeAppState } from "./app-store.js";
+import { assertAppId, deleteApp, keepApp, listApps, readApp, readAppState, writeAppState } from "./app-store.js";
+import { chatTurnSchema, runChatTurn } from "./chat.js";
 import { addCards, assertDeckId, cardInputSchema, dueCards, gradeSchema, listDecks, readDeck, reviewCard } from "./flashcards.js";
 import { conceptStatusSchema, mapView, saveLearningMap, setConceptStatus } from "./learning-map.js";
 import { readStudioAsset } from "./assets.js";
@@ -204,6 +205,21 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     const app = await guard(() => readApp(workspace.path, id));
     if (!app) throw new ApiError(404, "no_app", "That app does not exist.");
     return json({ app, state: await guard(() => readAppState(workspace.path, id)) });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/apps/:id/keep", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const app = await guard(() => keepApp(workspace.path, assertAppId(ctx.params.id ?? "")));
+    return json({ app: { ...app, html: undefined } });
+  });
+  addRoute(routes, "DELETE", "/openlearn/studio/:ws/api/apps/:id", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    await guard(() => deleteApp(workspace.path, assertAppId(ctx.params.id ?? "")));
+    return json({ ok: true });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/chat", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(chatTurnSchema, await body(ctx));
+    return json(await guard(() => runChatTurn(config, workspace, input, ctx.request.signal)));
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/apps/:id/state", "none", async (ctx) => {
     const workspace = await course(ctx);

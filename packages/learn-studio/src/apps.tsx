@@ -1,9 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { z } from "zod"
 import { api, apiParsed } from "./api.js"
 import { FONT_FACES } from "./theme.js"
 
-const summarySchema = z.object({ id: z.string(), title: z.string(), glyph: z.string(), mounts: z.array(z.enum(["tab", "beside"])), concepts: z.array(z.string()), chapters: z.array(z.string()) })
+const originSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("book"), file: z.string(), olId: z.string().optional(), excerpt: z.string().optional() }),
+  z.object({ kind: z.literal("canvas"), scene: z.string() }),
+])
+export const appSummarySchema = z.object({ id: z.string(), title: z.string(), glyph: z.string(), mounts: z.array(z.enum(["tab", "beside"])), concepts: z.array(z.string()), chapters: z.array(z.string()), status: z.enum(["draft", "kept"]), origin: originSchema, updatedAt: z.string() })
+const summarySchema = appSummarySchema
 const listSchema = z.object({ apps: z.array(summarySchema) })
 const detailSchema = z.object({ app: summarySchema.extend({ html: z.string() }), state: z.object({ value: z.unknown() }).passthrough().nullable() })
 const messageSchema = z.discriminatedUnion("type", [
@@ -52,10 +57,22 @@ export function appDocument(html: string, variables: Record<string, string>): st
   return /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, (_match, attributes: string) => `<head${attributes}>${head}`) : `<!doctype html><html><head>${head}</head><body>${html}</body></html>`
 }
 
-export function useApps(): AppSummary[] {
+export function useApps(): { apps: AppSummary[]; refresh: () => Promise<void> } {
   const [apps, setApps] = useState<AppSummary[]>([])
-  useEffect(() => { void apiParsed(listSchema, "/apps").then((result) => setApps(result.apps), () => setApps([])) }, [])
-  return apps
+  const refresh = () => apiParsed(listSchema, "/apps").then((result) => setApps(result.apps), () => setApps([]))
+  useEffect(() => { void refresh() }, [])
+  return { apps, refresh }
+}
+
+export const keepApp = (id: string) => api(`/apps/${encodeURIComponent(id)}/keep`, { body: {} })
+export const deleteApp = (id: string) => api(`/apps/${encodeURIComponent(id)}`, { method: "DELETE" })
+
+export type AppHost = { variables: Record<string, string>; context: AppContext; openChapter: (file: string) => void; revision: (id: string) => string }
+export const AppHostContext = createContext<AppHost>({ variables: {}, context: {}, openChapter: () => undefined, revision: () => "" })
+
+export function HostedApp(props: { id: string }) {
+  const host = useContext(AppHostContext)
+  return <AppFrame key={`${props.id}:${host.revision(props.id)}`} id={props.id} variables={host.variables} context={host.context} onOpenChapter={host.openChapter} />
 }
 
 export function AppFrame(props: { id: string; variables: Record<string, string>; context: AppContext; onOpenChapter: (file: string) => void }) {

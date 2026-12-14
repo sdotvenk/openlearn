@@ -1,0 +1,232 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import { z } from "zod"
+import { EditorState, type Extension } from "@codemirror/state"
+import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, drawSelection } from "@codemirror/view"
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands"
+import { HighlightStyle, bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language"
+import { python } from "@codemirror/lang-python"
+import { javascript } from "@codemirror/lang-javascript"
+import { tags } from "@lezer/highlight"
+import { api, apiParsed, StudioApiError } from "./api.js"
+
+const fileSchema = z.object({ path: z.string(), size: z.number() })
+const testSchema = z.object({ partId: z.string(), title: z.string(), command: z.string() })
+const projectSchema = z.object({ folder: z.string(), title: z.string(), activityId: z.string().optional(), tests: z.array(testSchema), files: z.array(fileSchema) })
+const projectsSchema = z.object({ projects: z.array(projectSchema) })
+const contentSchema = z.object({ path: z.string(), content: z.string() })
+const approvalSchema = z.object({ needsApproval: z.literal(true), command: z.array(z.string()), folder: z.string() })
+const runSchema = z.object({ attempts: z.array(z.object({ partId: z.string(), score: z.number(), max: z.number(), feedback: z.string() }).passthrough()) }).passthrough()
+
+export type CodeProject = z.infer<typeof projectSchema>
+export type CodeSelection = { path: string; from: number; to: number; text: string }
+type Output = { title: string; passed?: boolean; text: string; approval?: z.infer<typeof approvalSchema>; partId?: string; activityId?: string }
+
+export function useCode(revision: number): CodeProject[] | null {
+  const [projects, setProjects] = useState<CodeProject[] | null>(null)
+  useEffect(() => {
+    apiParsed(projectsSchema, "/code").then((result) => setProjects(result.projects), () => setProjects([]))
+  }, [revision])
+  return projects
+}
+
+const highlight = HighlightStyle.define([
+  { tag: [tags.keyword, tags.controlKeyword, tags.moduleKeyword, tags.operatorKeyword], color: "var(--code-keyword)" },
+  { tag: [tags.string, tags.special(tags.string)], color: "var(--code-string)" },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom], color: "var(--code-number)" },
+  { tag: [tags.comment, tags.lineComment, tags.blockComment], color: "var(--code-comment)", fontStyle: "italic" },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.definition(tags.function(tags.variableName))], color: "var(--code-function)" },
+  { tag: [tags.className, tags.typeName, tags.definition(tags.className)], color: "var(--code-type)" },
+  { tag: [tags.self, tags.special(tags.variableName)], color: "var(--code-keyword)" },
+])
+
+const editorTheme = EditorView.theme({
+  "&": { height: "100%", fontSize: "13.5px", backgroundColor: "transparent", color: "var(--ink)" },
+  ".cm-scroller": { fontFamily: "var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace)", lineHeight: "1.6" },
+  ".cm-gutters": { backgroundColor: "transparent", color: "var(--ink-3)", border: "none" },
+  ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "color-mix(in srgb, var(--accent) 6%, transparent)" },
+  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: "color-mix(in srgb, var(--accent) 22%, transparent) !important" },
+  ".cm-cursor": { borderLeftColor: "var(--accent)" },
+  "&.cm-focused": { outline: "none" },
+})
+
+function language(path: string): Extension {
+  if (path.endsWith(".py")) return python()
+  if (/\.(m?js|jsx)$/.test(path)) return javascript({ jsx: path.endsWith("x") })
+  if (/\.tsx?$/.test(path)) return javascript({ typescript: true, jsx: path.endsWith("x") })
+  return []
+}
+
+function baseName(path: string): string {
+  return path.split("/").pop() ?? path
+}
+
+function message(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause)
+}
+
+function Tree(props: { project: CodeProject; open: string | null; onOpen: (path: string) => void }) {
+  const rows = useMemo(() => props.project.files.map((file) => {
+    const inner = file.path.slice(props.project.folder.length + 1)
+    return { path: file.path, depth: inner.split("/").length - 1, name: baseName(inner), folder: inner.includes("/") ? inner.slice(0, inner.lastIndexOf("/")) : "" }
+  }), [props.project])
+  let lastFolder = ""
+  return (
+    <ul className="code-tree">
+      {rows.flatMap((row) => {
+        const items = []
+        if (row.folder && row.folder !== lastFolder) items.push(<li key={`${row.path}:dir`} className="code-dir" style={{ paddingLeft: `${(row.depth - 1) * 14 + 12}px` }}>{row.folder.split("/").pop()}/</li>)
+        lastFolder = row.folder
+        items.push(
+          <li key={row.path}>
+            <button type="button" className={props.open === row.path ? "code-file on" : "code-file"} style={{ paddingLeft: `${row.depth * 14 + 12}px` }} onClick={() => props.onOpen(row.path)}>{row.name}</button>
+          </li>,
+        )
+        return items
+      })}
+    </ul>
+  )
+}
+
+export function CodeView(props: { projects: CodeProject[]; initial?: string; onAsk: (text: string, code: CodeSelection) => void; onAttach: (code: CodeSelection) => void }) {
+  const first = props.initial ?? props.projects[0]?.files.find((file) => !file.path.includes("/test"))?.path ?? props.projects[0]?.files[0]?.path ?? null
+  const [path, setPath] = useState<string | null>(first)
+  const [dirty, setDirty] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [pick, setPick] = useState<(CodeSelection & { x: number; y: number }) | null>(null)
+  const [output, setOutput] = useState<Output | null>(null)
+  const [running, setRunning] = useState(false)
+  const host = useRef<HTMLDivElement>(null)
+  const log = useRef<HTMLPreElement>(null)
+  const view = useRef<EditorView | null>(null)
+  const pathRef = useRef(path)
+  pathRef.current = path
+
+  const project = props.projects.find((entry) => path?.startsWith(`${entry.folder}/`)) ?? props.projects[0]
+
+  const save = () => {
+    const current = view.current
+    const target = pathRef.current
+    if (!current || !target) return
+    const content = current.state.doc.toString()
+    api("/code/file", { method: "PUT", body: { path: target, content } }).then(() => { setDirty(false) }, (cause: unknown) => setError(message(cause)))
+  }
+  const saveRef = useRef(save)
+  saveRef.current = save
+
+  useEffect(() => {
+    if (!path || !host.current) return
+    let cancelled = false
+    setError(null)
+    setPick(null)
+    apiParsed(contentSchema, `/code/file?path=${encodeURIComponent(path)}`).then((file) => {
+      if (cancelled || !host.current) return
+      view.current?.destroy()
+      setDirty(false)
+      view.current = new EditorView({
+        parent: host.current,
+        state: EditorState.create({
+          doc: file.content,
+          extensions: [
+            lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), drawSelection(), history(), indentOnInput(), bracketMatching(),
+            keymap.of([{ key: "Mod-s", preventDefault: true, run: () => { saveRef.current(); return true } }, indentWithTab, ...defaultKeymap, ...historyKeymap]),
+            syntaxHighlighting(highlight), editorTheme, language(file.path),
+            EditorView.updateListener.of((update) => {
+              if (update.docChanged) setDirty(true)
+              if (!update.selectionSet && !update.docChanged) return
+              const range = update.state.selection.main
+              if (range.empty) { setPick(null); return }
+              const box = host.current?.getBoundingClientRect()
+              const at = update.view.coordsAtPos(range.head)
+              const text = update.state.sliceDoc(range.from, range.to)
+              if (!box || !at || !text.trim()) { setPick(null); return }
+              setPick({ path: file.path, from: update.state.doc.lineAt(range.from).number, to: update.state.doc.lineAt(range.to).number, text, x: Math.min(at.left - box.left, box.width - 280), y: at.bottom - box.top + 6 })
+            }),
+          ],
+        }),
+      })
+    }, (cause: unknown) => { if (!cancelled) setError(message(cause)) })
+    return () => { cancelled = true }
+  }, [path])
+
+  useEffect(() => () => view.current?.destroy(), [])
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight
+  }, [output])
+
+  const run = (activityId: string, partId: string, title: string, approve: boolean) => {
+    if (dirty) save()
+    setRunning(true)
+    setOutput({ title, text: "" })
+    api(`/activities/${activityId}/parts/${partId}/run`, { body: { approve } }).then((result) => {
+      const attempt = runSchema.parse(result).attempts.filter((entry) => entry.partId === partId).pop()
+      setOutput({ title, passed: attempt ? attempt.score >= attempt.max : undefined, text: attempt?.feedback || "No output." })
+    }, (cause: unknown) => {
+      if (cause instanceof StudioApiError) {
+        const parsed = approvalSchema.safeParse(cause.data)
+        if (parsed.success) { setOutput({ title, text: "", approval: parsed.data, partId, activityId }); return }
+      }
+      setOutput({ title, passed: false, text: message(cause) })
+    }).finally(() => setRunning(false))
+  }
+
+  const askAbout = (text: string) => {
+    if (!pick) return
+    props.onAsk(text, { path: pick.path, from: pick.from, to: pick.to, text: pick.text })
+  }
+
+  if (!props.projects.length) return <div className="code-empty"><p className="dim">No code projects yet</p></div>
+
+  return (
+    <div className={output ? "code-view with-output" : "code-view"}>
+      <aside className="code-side" aria-label="Files">
+        {props.projects.map((entry) => (
+          <section key={entry.folder} className="code-project">
+            <h3>{entry.title}</h3>
+            <Tree project={entry} open={path} onOpen={setPath} />
+          </section>
+        ))}
+      </aside>
+      <section className="code-main">
+        <div className="code-head">
+          <span className="code-path">{path ? path.slice((project?.folder.length ?? -1) + 1) : ""}</span>
+          {dirty ? <span className="code-dirty" aria-label="Unsaved" title="Unsaved" /> : null}
+          <span className="push" />
+          <button type="button" disabled={!dirty} onClick={save}>Save</button>
+          {project?.activityId && project.tests.length ? project.tests.map((test) => (
+            <button key={test.partId} type="button" className="primary" disabled={running} title={test.command} onClick={() => run(project.activityId ?? "", test.partId, test.title, false)}>
+              <svg className="icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z" /></svg>{project.tests.length > 1 ? test.title : "Run tests"}
+            </button>
+          )) : null}
+        </div>
+        <div className="code-editor" ref={host}>
+          {pick ? (
+            <div className="code-pick" style={{ left: `${Math.max(8, pick.x)}px`, top: `${pick.y}px` }} role="menu">
+              <button type="button" role="menuitem" onMouseDown={(event) => event.preventDefault()} onClick={() => askAbout("Explain this code.")}>Explain</button>
+              <button type="button" role="menuitem" onMouseDown={(event) => event.preventDefault()} onClick={() => askAbout("Why might this be wrong?")}>Find the bug</button>
+              <button type="button" role="menuitem" onMouseDown={(event) => event.preventDefault()} onClick={() => props.onAttach({ path: pick.path, from: pick.from, to: pick.to, text: pick.text })}>Ask…</button>
+            </div>
+          ) : null}
+        </div>
+        {error ? <p className="error code-error">{error}</p> : null}
+      </section>
+      {output ? (
+        <section className="code-output" aria-label="Output">
+          <div className="code-head">
+            <span className={output.passed === undefined ? "code-status" : output.passed ? "code-status pass" : "code-status fail"}>{running ? "Running…" : output.approval ? "Allow this command?" : output.passed ? "Passed" : output.passed === false ? "Failed" : output.title}</span>
+            <span className="push" />
+            <button type="button" aria-label="Close" title="Close" onClick={() => setOutput(null)}>
+              <svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+          {output.approval ? (
+            <div className="code-approve">
+              <pre className="output">{output.approval.command.join(" ")}</pre>
+              <p className="dim">in {output.approval.folder}</p>
+              <button type="button" className="primary" onClick={() => run(output.activityId ?? "", output.partId ?? "", output.title, true)}>Run</button>
+            </div>
+          ) : <pre ref={log} className="output">{output.text}</pre>}
+        </section>
+      ) : null}
+    </div>
+  )
+}

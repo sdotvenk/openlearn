@@ -14,6 +14,7 @@ import { addFolder, pollOneNote, removeFolder, removeOneNote, setCanvas, sources
 import { assertMediaId, listMedia, readMedia } from "./media-store.js";
 import { assertAppId, deleteApp, keepApp, listApps, readApp, readAppState, writeAppState } from "./app-store.js";
 import { chatTurnSchema, runChatTurn } from "./chat.js";
+import { listCode, readCode, writeCode } from "./code-store.js";
 import { bookOutline, listMaterials, materialFile, materialPage, materialUnit, searchCourse } from "./library.js";
 import { addCards, assertDeckId, cardInputSchema, dueCards, gradeSchema, listDecks, readDeck, reviewCard } from "./flashcards.js";
 import { conceptStatusSchema, mapView, saveLearningMap, setConceptStatus } from "./learning-map.js";
@@ -227,6 +228,19 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     const input = parse(z.object({ value: z.unknown() }), await body(ctx));
     await guard(() => writeAppState(workspace.path, assertAppId(ctx.params.id ?? ""), input.value));
     return json({ ok: true });
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/code", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json({ projects: await guard(() => listCode(workspace.path)) });
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/code/file", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => readCode(workspace.path, new URL(ctx.request.url).searchParams.get("path") ?? "")));
+  });
+  addRoute(routes, "PUT", "/openlearn/studio/:ws/api/code/file", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(z.object({ path: z.string().min(1).max(300), content: z.string() }), await body(ctx));
+    return json(await guard(() => writeCode(workspace.path, input.path, input.content)));
   });
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/outline", "none", async (ctx) => {
     const workspace = await course(ctx);

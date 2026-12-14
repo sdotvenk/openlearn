@@ -20,17 +20,18 @@ import { ThemeStudio } from "./theme-studio.js"
 import { useReading } from "./reading.js"
 import { AppHostContext, HostedApp, useApps, type AppSummary } from "./apps.js"
 import { AppLibrary, AppPopup, ChatPanel, useChat } from "./chat.js"
+import { CodeView, useCode, type CodeSelection } from "./code.js"
 import { MaterialsView, MaterialViewer, SearchPalette, SearchGlyph, useMaterials, useOutline, type MaterialSpot, type Spot } from "./library.js"
 
 const SHAPE_LABELS: Record<string, string> = { standard: "Standard", desk: "Desk session", voice: "Voice", glance: "Quick check", companion: "Lecture companion", "wind-down": "Wind-down" }
 const REPORT_EVERY_MS = 5 * 60_000
 
-type Tab = "home" | "chat" | "book" | "materials" | "plan" | "practice" | "study" | "canvas" | "media" | "sources" | "voice" | "map"
-const LABELS: Record<Tab, string> = { home: "Home", chat: "Ask", book: "Book", materials: "Materials", plan: "Plan", practice: "Practice", study: "Study", canvas: "Canvas", media: "Media", sources: "Sources", voice: "Voice", map: "Learning map" }
+type Tab = "home" | "chat" | "book" | "materials" | "code" | "plan" | "practice" | "study" | "canvas" | "media" | "sources" | "voice" | "map"
+const LABELS: Record<Tab, string> = { home: "Home", chat: "Ask", book: "Book", materials: "Materials", code: "Code", plan: "Plan", practice: "Practice", study: "Study", canvas: "Canvas", media: "Media", sources: "Sources", voice: "Voice", map: "Learning map" }
 type Section = Tab
-const SWITCHER: Section[] = ["home", "chat", "book", "materials", "plan", "practice", "study", "canvas", "media", "voice"]
+const SWITCHER: Section[] = ["home", "chat", "book", "materials", "code", "plan", "practice", "study", "canvas", "media", "voice"]
 const PHONE_TABS: Section[] = ["home", "chat", "book", "plan"]
-const MORE_TABS: Section[] = ["materials", "study", "voice", "practice", "canvas", "media", "sources", "map"]
+const MORE_TABS: Section[] = ["materials", "code", "study", "voice", "practice", "canvas", "media", "sources", "map"]
 type IconName = Section | "more" | "chat" | "apps" | "theme" | "desk" | "lecture" | "moving" | "sound" | "inbox" | "sun" | "moon" | "close"
 
 const ICONS: Record<IconName, ReactNode> = {
@@ -56,6 +57,7 @@ const ICONS: Record<IconName, ReactNode> = {
   moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   chat: <path d="M4 5h16v11H9l-5 4z" />,
+  code: <path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14" />,
   apps: <><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></>,
 }
 
@@ -82,7 +84,7 @@ function Popover(props: { onClose: () => void; className?: string; children: Rea
 }
 
 function initialTab(): Tab {
-  for (const tab of ["practice", "map", "plan", "sources", "voice", "media", "study", "canvas", "book", "materials", "chat"] as const) if (launch.get(tab)) return tab
+  for (const tab of ["practice", "map", "plan", "sources", "voice", "media", "study", "canvas", "book", "materials", "code", "chat"] as const) if (launch.get(tab)) return tab
   return "home"
 }
 
@@ -135,6 +137,10 @@ function Studio() {
   const { apps, refresh: refreshApps } = useApps()
   const outline = useOutline(outlineRevision)
   const files = useMaterials()
+  const codeProjects = useCode(0)
+  const [codePick, setCodePick] = useState<CodeSelection | null>(null)
+  const hasCode = Boolean(codeProjects?.length)
+  const shown = (entry: Tab) => entry !== "code" || hasCode
   const tabRef = useRef(tab)
   tabRef.current = tab
   const chat = useChat((changed: AppSummary[]) => {
@@ -245,6 +251,7 @@ function Studio() {
     ...(tab === "book" && selection ? { olId: selection.olId, selection: selection.text } : {}),
     apps: chatApps,
     ...(tab === "canvas" || beside === "canvas" ? { scene: sceneId } : {}),
+    ...(tab === "code" && codePick ? { code: codePick } : {}),
   })
   const makeApp = (text: string, olId: string, file: string) => {
     setSelection({ text, olId })
@@ -302,6 +309,7 @@ function Studio() {
       appTitles={Object.fromEntries(apps.map((app) => [app.id, app.title]))}
       apps={apps}
       onClearSelection={() => setSelection(null)}
+      onClearCode={() => setCodePick(null)}
       onDropApp={(id) => setChatApps(chatApps.filter((entry) => entry !== id))}
       onOpenApp={setPopupId}
       onAppsChanged={() => { void refreshApps(); setSceneRevision((value) => value + 1) }}
@@ -338,7 +346,7 @@ function Studio() {
           ) : null}
         </div>
         <nav className="switcher" role="tablist" aria-label="Sections">
-          {SWITCHER.map((entry) => (
+          {SWITCHER.filter(shown).map((entry) => (
             <button key={entry} role="tab" aria-selected={tab === entry} aria-label={LABELS[entry]} title={LABELS[entry]} className={tab === entry ? "active" : ""} onClick={() => go(entry)}>
               <Icon name={entry} />{tab === entry ? <span>{LABELS[entry]}</span> : null}
             </button>
@@ -392,6 +400,7 @@ function Studio() {
         {tab === "home" ? <HomeView state={data} courseTitle={title || "Course"} onOpenChapter={openChapter} onPractice={() => go("practice")} onEditMap={() => go("map")} onPlan={() => go("plan")} /> : null}
         {tab === "book" ? <BookView key={bookFile ?? ""} chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} aside={!narrow && beside ? besidePanel : undefined} onToggleAside={narrow ? undefined : () => setBeside(beside ? null : "canvas")} onSelect={(text, olId) => setSelection({ text, olId })} onMakeApp={makeApp} apps={besideApps.map((app) => ({ id: app.id, title: app.title, glyph: app.glyph }))} onOpenApp={(id) => setBeside(id)} onFile={setBookFile} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} outline={outline} target={bookTarget} onGo={openSpot} courseTitle={title || "Course"} asideDock={besideTabs} reading={reading} onReading={setReading} /> : null}
         {tab === "materials" ? <div className="sheet-wrap full"><MaterialsView files={files} spot={materialSpot} nonce={spotNonce} onSpot={(spot) => { setMaterialSpot(spot); setSpotNonce((value) => value + 1) }} onBeside={narrow ? undefined : (spot) => { setBesideMaterial(spot); setBeside("material"); setTab("book") }} /></div> : null}
+        {tab === "code" && codeProjects ? <div className="sheet-wrap full"><CodeView projects={codeProjects} initial={launch.get("code") ?? undefined} onAsk={(text, code) => { setCodePick(code); setChatMode(chatMode === "closed" ? "bubble" : chatMode); chat.send(text, { apps: [], code }) }} onAttach={(code) => { setCodePick(code); setChatMode(chatMode === "closed" ? "bubble" : chatMode) }} /></div> : null}
         {tab === "chat" ? chatPanel("full") : null}
         {tab === "plan" ? <PlanView courseKey={workspace} course={shortTitle} color={theme.colors.accent} state={data} onOpen={openTarget} /> : null}
         {tab === "canvas" ? <div className="sheet-wrap full">{sceneSelect}{canvas}</div> : null}
@@ -413,7 +422,7 @@ function Studio() {
       {showMore && narrow ? (
         <div className="theme-scrim" role="presentation" onClick={() => setShowMore(false)}>
           <div className="sheet more-sheet" role="menu" onClick={(event) => event.stopPropagation()}>
-            {MORE_TABS.map((entry) => <button key={entry} type="button" role="menuitem" onClick={() => go(entry)}><Icon name={entry} />{LABELS[entry]}</button>)}
+            {MORE_TABS.filter(shown).map((entry) => <button key={entry} type="button" role="menuitem" onClick={() => go(entry)}><Icon name={entry} />{LABELS[entry]}</button>)}
             <button type="button" role="menuitem" onClick={() => { setShowMore(false); setShowLibrary(true) }}><Icon name="apps" />Apps</button>
             <button type="button" role="menuitem" onClick={() => { setShowMore(false); setShowTheme(true) }}><Icon name="theme" />Theme</button>
           </div>

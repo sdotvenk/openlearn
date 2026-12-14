@@ -13,6 +13,7 @@ export const chatTurnSchema = z.object({
     selection: z.string().max(4000).optional(),
     apps: z.array(z.string().max(48)).max(12).default([]),
     scene: z.string().max(64).optional(),
+    code: z.object({ path: z.string().max(300), from: z.number().int().min(1), to: z.number().int().min(1), text: z.string().max(8000) }).optional(),
   }).default({ apps: [] }),
   localHour: z.number().int().min(0).max(23).optional(),
 });
@@ -25,6 +26,7 @@ const CHAT_RULES = [
   "Set each app's origin: kind book with the chapter file and passage id when the student was reading or selected a passage, otherwise kind canvas.",
   "To change an app, save it again with the same id. To combine apps, save one new app with all of their functionality and tell the student which ones it replaces.",
   "Documents, notes, flashcards, practice and lessons go where they belong in the course, using the course tools. Say in one short line what you made and where it is.",
+  "When the student shares code from work/, answer about that code. Follow the course's tutoring mode: in tutor mode, guide with questions and hints and never write graded solutions; edit files under work/ only when asked.",
   "Reply briefly in Markdown. Follow the course's tutoring mode.",
 ].join("\n");
 
@@ -34,6 +36,7 @@ export function chatPrompt(turn: ChatTurn, first: boolean): string {
     turn.context.selection ? `Selected: """${turn.context.selection}"""` : "",
     turn.context.apps.length ? `Apps in view: ${turn.context.apps.join(", ")}` : "",
     turn.context.scene ? `Canvas in view: ${turn.context.scene}` : "",
+    turn.context.code ? `Code in view: ${turn.context.code.path}, lines ${turn.context.code.from} to ${turn.context.code.to}:\n\`\`\`\n${turn.context.code.text}\n\`\`\`` : "",
   ].filter(Boolean).join("\n");
   const said = `The student wrote: """${turn.text}"""`;
   return [first ? CHAT_RULES : "", where, said].filter(Boolean).join("\n\n");

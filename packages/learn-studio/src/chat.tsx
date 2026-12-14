@@ -1,17 +1,53 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { z } from "zod"
 import { apiParsed } from "./api.js"
 import { appSummarySchema, deleteApp, HostedApp, keepApp, type AppSummary } from "./apps.js"
 
 const replySchema = z.object({ reply: z.string(), threadId: z.string(), apps: z.array(appSummarySchema) })
 
-export type ChatContext = { chapter?: string; olId?: string; selection?: string; apps: string[]; scene?: string }
-export type ChatMessage = { id: string; from: "student" | "tutor"; text: string; apps?: AppSummary[]; pending?: boolean; error?: boolean }
+export type ChatContext = { chapter?: string; olId?: string; selection?: string; apps: string[]; scene?: string; code?: { path: string; from: number; to: number; text: string } }
+export type ChatMessage = { id: string; from: "student" | "tutor"; text: string; code?: { path: string; from: number; to: number; text: string }; apps?: AppSummary[]; pending?: boolean; error?: boolean }
 export type ChatRequest = { text: string; context: ChatContext; nonce: number }
 
 function excerpt(text: string, length = 70): string {
   const flat = text.replace(/\s+/g, " ").trim()
   return flat.length > length ? `${flat.slice(0, length - 1)}…` : flat
+}
+
+function inline(text: string, key: string): ReactNode[] {
+  return text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/).filter(Boolean).map((piece, index) => {
+    if (piece.startsWith("`") && piece.endsWith("`")) return <code key={`${key}${index}`}>{piece.slice(1, -1)}</code>
+    if (piece.startsWith("**") && piece.endsWith("**")) return <strong key={`${key}${index}`}>{piece.slice(2, -2)}</strong>
+    if (piece.length > 2 && piece.startsWith("*") && piece.endsWith("*")) return <em key={`${key}${index}`}>{piece.slice(1, -1)}</em>
+    return piece
+  })
+}
+
+export function Markdown(props: { text: string }) {
+  const blocks: ReactNode[] = []
+  const lines = props.text.split("\n")
+  let index = 0
+  while (index < lines.length) {
+    const line = lines[index] ?? ""
+    if (line.startsWith("```")) {
+      const body: string[] = []
+      index += 1
+      while (index < lines.length && !(lines[index] ?? "").startsWith("```")) { body.push(lines[index] ?? ""); index += 1 }
+      index += 1
+      blocks.push(<pre key={blocks.length} className="chat-code">{body.join("\n")}</pre>)
+    } else if (/^\s*([-*]|\d+\.)\s/.test(line)) {
+      const items: string[] = []
+      const ordered = /^\s*\d+\./.test(line)
+      while (index < lines.length && /^\s*([-*]|\d+\.)\s/.test(lines[index] ?? "")) { items.push((lines[index] ?? "").replace(/^\s*([-*]|\d+\.)\s/, "")); index += 1 }
+      const children = items.map((item, at) => <li key={at}>{inline(item, `${blocks.length}-${at}-`)}</li>)
+      blocks.push(ordered ? <ol key={blocks.length}>{children}</ol> : <ul key={blocks.length}>{children}</ul>)
+    } else if (line.trim()) {
+      const body: string[] = []
+      while (index < lines.length && (lines[index] ?? "").trim() && !(lines[index] ?? "").startsWith("```") && !/^\s*([-*]|\d+\.)\s/.test(lines[index] ?? "")) { body.push(lines[index] ?? ""); index += 1 }
+      blocks.push(<p key={blocks.length}>{inline(body.join(" "), `${blocks.length}-`)}</p>)
+    } else index += 1
+  }
+  return <>{blocks}</>
 }
 
 export function useChat(onApps: (apps: AppSummary[]) => void) {
@@ -20,7 +56,7 @@ export function useChat(onApps: (apps: AppSummary[]) => void) {
   const [busy, setBusy] = useState(false)
   const send = (text: string, context: ChatContext) => {
     const id = `m${Date.now().toString(36)}`
-    setMessages((current) => [...current, { id: `${id}s`, from: "student", text }, { id: `${id}t`, from: "tutor", text: "", pending: true }])
+    setMessages((current) => [...current, { id: `${id}s`, from: "student", text, ...(context.code ? { code: context.code } : {}) }, { id: `${id}t`, from: "tutor", text: "", pending: true }])
     setBusy(true)
     apiParsed(replySchema, "/chat", { body: { text, threadId, context, localHour: new Date().getHours() } }).then((result) => {
       setThreadId(result.threadId)
@@ -63,7 +99,7 @@ function InlineApp(props: { app: AppSummary; current?: AppSummary; onOpen: () =>
   )
 }
 
-export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatContext; chapterTitle?: string; appTitles: Record<string, string>; apps: AppSummary[]; onClearSelection: () => void; onDropApp: (id: string) => void; onOpenApp: (id: string) => void; onAppsChanged: () => void; onExpand: () => void; onShrink: () => void; onClose: () => void }) {
+export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatContext; chapterTitle?: string; appTitles: Record<string, string>; apps: AppSummary[]; onClearSelection: () => void; onClearCode?: () => void; onDropApp: (id: string) => void; onOpenApp: (id: string) => void; onAppsChanged: () => void; onExpand: () => void; onShrink: () => void; onClose: () => void }) {
   const [text, setText] = useState("")
   const log = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -89,7 +125,8 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
         <div className="chat-column">
           {props.chat.messages.map((message) => (
             <div key={message.id} className={`chat-turn ${message.from}${message.error ? " error" : ""}`}>
-              {message.pending ? <span className="typing" aria-label="Working"><span /><span /><span /></span> : <p>{message.text}</p>}
+              {message.pending ? <span className="typing" aria-label="Working"><span /><span /><span /></span> : message.from === "tutor" && !message.error ? <div className="md"><Markdown text={message.text} /></div> : <p>{message.text}</p>}
+              {message.code ? <pre className="chat-code quoted"><span className="chat-code-at">{message.code.path.split("/").pop()}:{message.code.from}{message.code.to !== message.code.from ? `–${message.code.to}` : ""}</span>{message.code.text}</pre> : null}
               {message.apps?.length && full ? message.apps.map((app) => <InlineApp key={app.id} app={app} current={props.apps.find((entry) => entry.id === app.id)} onOpen={() => props.onOpenApp(app.id)} onChanged={props.onAppsChanged} />) : null}
               {message.apps?.length && !full ? (
                 <div className="chat-apps">
@@ -105,6 +142,7 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
           <div className="chat-context">
             {props.context.chapter && props.chapterTitle ? <span className="ctx">{props.chapterTitle}</span> : null}
             {props.context.selection ? <span className="ctx">“{excerpt(props.context.selection, 40)}”<button type="button" aria-label="Remove" onClick={props.onClearSelection}>×</button></span> : null}
+            {props.context.code ? <span className="ctx code">{props.context.code.path.split("/").pop()}:{props.context.code.from === props.context.code.to ? props.context.code.from : `${props.context.code.from}–${props.context.code.to}`}{props.onClearCode ? <button type="button" aria-label="Remove" onClick={props.onClearCode}>×</button> : null}</span> : null}
             {props.context.apps.map((id) => <span key={id} className="ctx app">{props.appTitles[id] ?? id}<button type="button" aria-label="Remove" onClick={() => props.onDropApp(id)}>×</button></span>)}
           </div>
           <form className="chat-input" onSubmit={(event) => { event.preventDefault(); submit() }}>

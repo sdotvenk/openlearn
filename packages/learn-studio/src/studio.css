@@ -941,3 +941,11 @@ button.crumb:hover { color: var(--ink); background: color-mix(in srgb, var(--ink
 .mindmap-size { margin: 0 auto; position: relative; }
 .mindmap-stage { transform-origin: 0 0; margin: 0; min-width: 0; }
 .mm-node { width: auto; }
+.split-tools { top: 12px; left: 50%; transform: translateX(-50%); gap: 6px; }
+.splitter::after { max-height: 64px; }
+.page.minimized { visibility: hidden; overflow: hidden; box-shadow: none; }
+.book:has(.page.minimized) .split-tools, .book:has(.aside-dock) .split-tools { opacity: 1; pointer-events: auto; }
+.aside-dock { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 6px; }
+.aside-dock button { width: 40px; height: 40px; padding: 0; border-radius: 12px; border: 0; display: grid; place-items: center; background: transparent; color: var(--chalk-dim); }
+.aside-dock button:hover { background: var(--chalk-wash); color: var(--chalk); }
+.aside-dock .app-glyph { background: var(--chalk-wash); color: var(--chalk); }

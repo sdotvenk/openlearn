@@ -30,7 +30,7 @@ export function chapterDocument(html: string, themeCss = ""): string {
   return /<\/body>/i.test(withHead) ? withHead.replace(/<\/body>/i, () => `${runtime}</body>`) : `${withHead}${runtime}`
 }
 
-export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: ReactNode; onToggleAside?: () => void; onSelect?: (text: string, olId: string) => void; onMakeApp?: (text: string, olId: string, file: string) => void; apps?: { id: string; title: string; glyph: string }[]; onOpenApp?: (id: string) => void; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void; outline?: OutlineChapter[]; target?: { olId?: string; nonce: number }; onGo?: (spot: Spot) => void; courseTitle?: string; asideLabel?: string }) {
+export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: ReactNode; onToggleAside?: () => void; onSelect?: (text: string, olId: string) => void; onMakeApp?: (text: string, olId: string, file: string) => void; apps?: { id: string; title: string; glyph: string }[]; onOpenApp?: (id: string) => void; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void; outline?: OutlineChapter[]; target?: { olId?: string; nonce: number }; onGo?: (spot: Spot) => void; courseTitle?: string; asideDock?: ReactNode }) {
   const [file, setFile] = useState(props.initial ?? props.chapters[0]?.file ?? "")
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -162,6 +162,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
   const showToc = tocOpen && !props.aside && Boolean(props.outline?.length)
   const lead = showToc ? "268px" : "52px"
   const go = (spot: Spot) => {
+    if (shrunk === "book") setShrunk("none")
     if (window.matchMedia("(max-width: 700px)").matches) setTocOpen(false)
     setMapOpen(false)
     if (spot.file !== file) {
@@ -172,7 +173,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
     goal.current = spot.olId
     if (spot.olId) toFrame({ type: "goto", olId: spot.olId })
   }
-  const columns = props.aside ? (minimized ? `${lead} 56px 18px minmax(0, 1fr)` : sideMin ? `${lead} minmax(0, 1fr) 18px 56px` : `${lead} minmax(0, ${1 - asideShare}fr) 18px minmax(0, ${asideShare}fr)`) : `${lead} minmax(0, 1fr)`
+  const columns = props.aside ? (minimized ? `${lead} 0px 18px minmax(0, 1fr)` : sideMin ? `${lead} minmax(0, 1fr) 18px 44px` : `${lead} minmax(0, ${1 - asideShare}fr) 18px minmax(0, ${asideShare}fr)`) : `${lead} minmax(0, 1fr)`
   return (
     <div className={props.aside ? "book with-aside" : showToc ? "book with-toc" : "book"} ref={split} style={{ gridTemplateColumns: columns }}>
       {showToc && props.outline ? <Contents outline={props.outline} file={file} current={current} mapOpen={mapOpen} onMap={() => setMapOpen(!mapOpen)} onGo={go} onCollapse={() => setTocOpen(false)} /> : (
@@ -184,7 +185,6 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
         </nav>
       )}
       <div className={minimized ? "page minimized" : "page"}>
-        {minimized ? <button type="button" className="page-strip" onClick={() => setShrunk("none")} aria-label="Back to the book"><span>{props.chapters.find((entry) => entry.file === file)?.title ?? "Book"}</span></button> : null}
         <div className="crumbs">
           {!showToc && props.outline?.length ? <button type="button" className={mapOpen ? "icon-only crumb-map on" : "icon-only crumb-map"} aria-pressed={mapOpen} aria-label="Map" title="Map" onClick={() => setMapOpen(!mapOpen)}><svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2.2" /><circle cx="19" cy="5" r="2.2" /><circle cx="19" cy="12" r="2.2" /><circle cx="19" cy="19" r="2.2" /><path d="M7 12h10M7.2 11c4-1 4-6 9.6-6M7.2 13c4 1 4 6 9.6 6" /></svg></button> : null}
           {mapOpen ? <span className="crumb-path"><span className="crumb current">Map</span></span> : null}
@@ -242,7 +242,8 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
           </div>
         </div>
       ) : null}
-      {props.aside ? <aside className={sideMin ? "book-aside minimized" : "book-aside"}>{sideMin ? <button type="button" className="page-strip" onClick={() => setShrunk("none")} aria-label="Open the side"><span>{props.asideLabel ?? "Canvas"}</span></button> : null}{props.aside}</aside> : null}
+      {props.aside && !sideMin ? <aside className="book-aside">{props.aside}</aside> : null}
+      {sideMin ? <nav className="aside-dock" role="tablist" aria-label="Beside the page" onClickCapture={() => setShrunk("none")}>{props.asideDock}</nav> : null}
     </div>
   )
 }

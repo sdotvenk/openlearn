@@ -268,12 +268,17 @@ function Studio() {
   const besideApps = apps.filter((app) => app.status === "kept" && app.origin.kind === "book" && app.origin.file === bookFile)
   const appContext = { chapter: bookFile, selection: selection?.text }
   const besideFile = files?.find((file) => file.path === besideMaterial?.path)
+  const besideTabs = (
+    <>
+      <button type="button" role="tab" aria-selected={beside === "canvas"} title="Canvas" aria-label="Canvas" onClick={() => setBeside("canvas")}><Icon name="canvas" /></button>
+      {besideMaterial ? <button type="button" role="tab" aria-selected={beside === "material"} title={besideFile?.name ?? "Course file"} aria-label={besideFile?.name ?? "Course file"} onClick={() => setBeside("material")}><Icon name="materials" /></button> : null}
+      {besideApps.map((app) => <button key={app.id} type="button" role="tab" aria-selected={beside === app.id} title={app.title} aria-label={app.title} onClick={() => setBeside(app.id)}><span className="app-glyph">{app.glyph}</span></button>)}
+    </>
+  )
   const besidePanel = beside ? (
     <div className="beside">
       <div className="beside-head" role="tablist" aria-label="Beside the page">
-        <button type="button" role="tab" aria-selected={beside === "canvas"} title="Canvas" aria-label="Canvas" onClick={() => setBeside("canvas")}><Icon name="canvas" /></button>
-        {besideMaterial ? <button type="button" role="tab" aria-selected={beside === "material"} title="Course file" aria-label="Course file" onClick={() => setBeside("material")}><Icon name="materials" /></button> : null}
-        {besideApps.map((app) => <button key={app.id} type="button" role="tab" aria-selected={beside === app.id} title={app.title} aria-label={app.title} onClick={() => setBeside(app.id)}><span className="app-glyph">{app.glyph}</span></button>)}
+        {besideTabs}
         <span className="push" />
         {beside === "canvas" ? sceneSelect : null}
         <button type="button" aria-label="Close" title="Close" onClick={() => setBeside(null)}><Icon name="close" /></button>
@@ -382,7 +387,7 @@ function Studio() {
       {shape?.announce && !focus ? <p className="announce" role="status">{shape.announce}</p> : null}
       <main className={`board tab-${tab}`}>
         {tab === "home" ? <HomeView state={data} courseTitle={title || "Course"} onOpenChapter={openChapter} onPractice={() => go("practice")} onEditMap={() => go("map")} onPlan={() => go("plan")} /> : null}
-        {tab === "book" ? <BookView key={bookFile ?? ""} chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} aside={!narrow ? besidePanel : undefined} onToggleAside={narrow ? undefined : () => setBeside(beside ? null : "canvas")} onSelect={(text, olId) => setSelection({ text, olId })} onMakeApp={makeApp} apps={besideApps.map((app) => ({ id: app.id, title: app.title, glyph: app.glyph }))} onOpenApp={(id) => setBeside(id)} onFile={setBookFile} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} outline={outline} target={bookTarget} onGo={openSpot} courseTitle={title || "Course"} asideLabel={beside === "canvas" ? "Canvas" : beside === "material" ? besideFile?.name.replace(/\.[a-z0-9]+$/i, "") : apps.find((app) => app.id === beside)?.title} /> : null}
+        {tab === "book" ? <BookView key={bookFile ?? ""} chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} aside={!narrow ? besidePanel : undefined} onToggleAside={narrow ? undefined : () => setBeside(beside ? null : "canvas")} onSelect={(text, olId) => setSelection({ text, olId })} onMakeApp={makeApp} apps={besideApps.map((app) => ({ id: app.id, title: app.title, glyph: app.glyph }))} onOpenApp={(id) => setBeside(id)} onFile={setBookFile} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} outline={outline} target={bookTarget} onGo={openSpot} courseTitle={title || "Course"} asideDock={besideTabs} /> : null}
         {tab === "materials" ? <div className="sheet-wrap full"><MaterialsView files={files} spot={materialSpot} nonce={spotNonce} onSpot={(spot) => { setMaterialSpot(spot); setSpotNonce((value) => value + 1) }} onBeside={narrow ? undefined : (spot) => { setBesideMaterial(spot); setBeside("material"); setTab("book") }} /></div> : null}
         {tab === "chat" ? chatPanel("full") : null}
         {tab === "plan" ? <PlanView courseKey={workspace} course={shortTitle} color={theme.colors.accent} state={data} onOpen={openTarget} /> : null}

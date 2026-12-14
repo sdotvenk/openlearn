@@ -2,7 +2,7 @@ import { createHeadlessThreadClient } from "@openwork/headless-threads";
 import type { ServerConfig } from "../types.js";
 import { parseModelGrade, rubricPrompt, type Activity, type ActivityPart, type Grade } from "./activities.js";
 
-export async function gradeWithRubric(config: ServerConfig, workspace: { id: string; path: string }, activity: Activity, part: ActivityPart, work: { answer?: string; file?: string }, signal?: AbortSignal): Promise<Grade> {
+export async function gradeWithRubric(config: ServerConfig, workspace: { id: string; path: string }, activity: Activity, part: ActivityPart, work: { answer?: string; file?: string; scans?: string[] }, signal?: AbortSignal): Promise<Grade> {
   const check = part.check;
   if (check.kind !== "rubric" && check.kind !== "upload") throw new Error("This part has no rubric.");
   const modelAnswer = check.kind === "rubric" ? check.modelAnswer : undefined;

@@ -470,7 +470,11 @@ Each activity is a set of parts, and each part is checked one way:
 | self | recall, reflection, performance or practice logs the learner judges themselves, with optional labels for each score |
 | upload | a photo or file of work done away from the screen (handwriting, drawings, recordings); graded by a rubric, or by the learner when there is none |
 
-Long activities (projects, homework sets) are several parts, each with an optional due date as a milestone. Use activity_save; new activities are drafts. Cite the source for every question taken from it.
+Long activities (projects, homework sets) are several parts, each with an optional due date as a milestone.
+
+For a timed exam, add exam: {timeLimitMinutes, wholeScan, instructions}. Mix parts freely: choice and numeric questions answered on screen, free-response questions as rubric parts the learner can type, upload per question, or answer on paper and cover in one scan or PDF export of the whole exam (wholeScan). Nothing is graded until they submit or time runs out; the studio and the printed paper number questions 1, 2, 3 in order, and the grader finds each answer in a scan by that number, so do not number them again in the prompt text. The studio can print a typeset paper copy.
+
+Write all math in LaTeX, inline as \\( … \\) or $…$ and displayed as \\[ … \\] or $$…$$, so it is typeset in the studio and on the printed paper. Use activity_save; new activities are drafts. Cite the source for every question taken from it.
 
 ## 3. Agree
 

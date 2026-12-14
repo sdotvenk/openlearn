@@ -56,6 +56,12 @@ export const activityObjectSchema = z.object({
   starter: z.array(z.object({ path: z.string().min(1).max(200), content: z.string().max(200_000) })).max(40).default([]).describe("Files written once into work/<activity id>/ for the learner to start from."),
   schedule: z.object({ type: z.enum(["once", "repeat", "spaced"]), everyDays: z.number().int().min(1).max(365).optional() }).default({ type: "once" }),
   cites: z.array(z.string().max(300)).max(20).default([]),
+  exam: z.object({
+    timeLimitMinutes: z.number().int().min(1).max(600),
+    wholeScan: z.boolean().default(true).describe("Let the learner upload one scan or export of all their written answers instead of, or as well as, per-question files."),
+    graceSeconds: z.number().int().min(0).max(600).default(60).describe("Extra time to finish uploading after the clock runs out."),
+    instructions: z.string().max(4_000).optional().describe("Rules shown before the clock starts: allowed materials, calculator, formula sheet."),
+  }).optional().describe("Makes this a timed exam: answers are saved as the learner goes and graded together on submit or when time runs out."),
   origin: z.enum(["tutor", "learner", "pack"]).default("tutor"),
   status: activityStatusSchema.default("draft"),
   createdAt: z.string().optional(),
@@ -259,7 +265,8 @@ const modelGradeSchema = z.object({
   feedback: z.string().default(""),
 });
 
-export function rubricPrompt(activity: Activity, part: ActivityPart, criteria: z.infer<typeof rubricCriterionSchema>[], work: { answer?: string; file?: string; modelAnswer?: string }): string {
+export function rubricPrompt(activity: Activity, part: ActivityPart, criteria: z.infer<typeof rubricCriterionSchema>[], work: { answer?: string; file?: string; scans?: string[]; modelAnswer?: string }): string {
+  const number = activity.parts.findIndex((entry) => entry.id === part.id) + 1;
   return [
     "You are grading one piece of a learner's own practice work against a rubric they agreed to. Be fair, specific and kind. Grade only what is there.",
     `Activity: ${activity.title} (${activity.kind}).`,
@@ -269,6 +276,8 @@ export function rubricPrompt(activity: Activity, part: ActivityPart, criteria: z
     work.modelAnswer ? `A model answer, for reference only (other good answers exist): """${work.modelAnswer}"""` : "",
     work.answer ? `The learner's work: """${work.answer}"""` : "",
     work.file ? `The learner's work is the file ${work.file} in this workspace. Open it with the read tool and grade what it shows; if you cannot read it, say so in feedback and give 0 points.` : "",
+    work.scans?.length ? `The learner also uploaded ${work.scans.length === 1 ? "a scan of their whole exam" : "scans of their exam"}: ${work.scans.join(", ")}. Open ${work.scans.length === 1 ? "it" : "them"} with the read tool, find the answer to question ${number} (part id ${part.id}), and grade only that answer. If you cannot find it, say so in feedback and give 0 points.` : "",
+    "Math in the work may be handwritten or typeset; judge the mathematics, not the handwriting.",
     `Reply with ONLY a JSON object, no code fences: {"criteria":[{"name":"<criterion name>","points":<one of that criterion's level points>,"why":"<one or two sentences quoting or pointing at the work>"}],"feedback":"<two to four sentences: what is strong, and the single most useful next step>"}`,
   ].filter(Boolean).join("\n\n");
 }
@@ -483,4 +492,153 @@ export function publicCheck(activityId: string, check: Check): PublicCheck {
 export function publicActivity(activity: Activity) {
   const { parts, starter, ...rest } = activity;
   return { ...rest, starter: starter.map((file) => `${WORK_DIR}/${activity.id}/${file.path}`), parts: parts.map(({ check, ...part }) => ({ ...part, check: publicCheck(activity.id, check) })) };
+}
+
+const examAnswerSchema = z.object({
+  answer: z.string().max(20_000).optional(),
+  choices: z.array(z.number().int().min(0).max(20)).max(20).optional(),
+  selfScore: z.number().min(0).max(100).optional(),
+  file: z.string().max(400).optional(),
+});
+
+export const examSessionSchema = z.object({
+  id: z.string(),
+  startedAt: z.string(),
+  deadline: z.string(),
+  submittedAt: z.string().optional(),
+  answers: z.record(z.string(), examAnswerSchema).default({}),
+  scans: z.array(z.string()).default([]),
+  results: z.array(z.object({ partId: z.string(), attemptId: z.string().optional(), pending: z.enum(["self", "error"]).optional(), message: z.string().optional() })).default([]),
+});
+
+export type ExamSession = z.infer<typeof examSessionSchema>;
+export type ExamAnswer = z.infer<typeof examAnswerSchema>;
+export { examAnswerSchema };
+
+const EXAMS_DIR = join(OPENLEARN_DIR, "exams");
+
+export async function readExamSessions(root: string, id: string): Promise<ExamSession[]> {
+  const raw = await readFile(join(root, EXAMS_DIR, `${assertActivityId(id)}.json`), "utf8").catch(() => null);
+  return raw === null ? [] : z.array(examSessionSchema).parse(JSON.parse(raw));
+}
+
+async function writeExamSessions(root: string, id: string, sessions: ExamSession[]): Promise<void> {
+  await writeAtomic(join(root, EXAMS_DIR, `${id}.json`), `${JSON.stringify(sessions.slice(-50), null, 2)}\n`);
+}
+
+export function openSession(sessions: ExamSession[]): ExamSession | undefined {
+  const last = sessions.at(-1);
+  return last && !last.submittedAt ? last : undefined;
+}
+
+function examOf(activity: Activity): NonNullable<Activity["exam"]> {
+  if (!activity.exam) throw new Error("This activity is not a timed exam.");
+  return activity.exam;
+}
+
+export async function startExam(root: string, activity: Activity, now = new Date()): Promise<ExamSession> {
+  const exam = examOf(activity);
+  const sessions = await readExamSessions(root, activity.id);
+  const open = openSession(sessions);
+  if (open) return open;
+  const session = examSessionSchema.parse({ id: randomUUID().slice(0, 12), startedAt: now.toISOString(), deadline: new Date(now.getTime() + exam.timeLimitMinutes * 60_000).toISOString() });
+  sessions.push(session);
+  await writeExamSessions(root, activity.id, sessions);
+  return session;
+}
+
+function assertWritable(activity: Activity, session: ExamSession, now: Date): void {
+  const grace = (activity.exam?.graceSeconds ?? 0) * 1000;
+  if (now.getTime() > Date.parse(session.deadline) + grace) throw new Error("Time is up, so answers can no longer change. Submit to grade what was saved.");
+}
+
+export async function saveExamAnswer(root: string, activity: Activity, partId: string, answer: ExamAnswer, now = new Date()): Promise<ExamSession> {
+  examOf(activity);
+  if (!activity.parts.some((part) => part.id === partId)) throw new Error(`This exam has no part ${partId}.`);
+  const sessions = await readExamSessions(root, activity.id);
+  const session = openSession(sessions);
+  if (!session) throw new Error("Start the exam first.");
+  assertWritable(activity, session, now);
+  session.answers[partId] = { ...session.answers[partId], ...examAnswerSchema.parse(answer) };
+  await writeExamSessions(root, activity.id, sessions);
+  return session;
+}
+
+export async function addExamScan(root: string, activity: Activity, file: string, now = new Date()): Promise<ExamSession> {
+  if (!examOf(activity).wholeScan) throw new Error("This exam takes answers per question only.");
+  const sessions = await readExamSessions(root, activity.id);
+  const session = openSession(sessions);
+  if (!session) throw new Error("Start the exam first.");
+  assertWritable(activity, session, now);
+  session.scans.push(file);
+  await writeExamSessions(root, activity.id, sessions);
+  return session;
+}
+
+export type RubricGrader = (part: ActivityPart, work: { answer?: string; file?: string; scans?: string[] }) => Promise<Grade>;
+
+export function partsNeedingGrader(activity: Activity, session: ExamSession): ActivityPart[] {
+  return activity.parts.filter((part) => {
+    const answer = session.answers[part.id];
+    if (part.check.kind === "rubric") return Boolean(answer?.answer?.trim() || answer?.file || session.scans.length);
+    if (part.check.kind === "upload") return part.check.criteria.length > 0 && Boolean(answer?.file || session.scans.length);
+    return false;
+  });
+}
+
+async function gradeExamPart(root: string, activity: Activity, session: ExamSession, part: ActivityPart, gradeRubric: RubricGrader, now: Date): Promise<ExamSession["results"][number]> {
+  const answer = session.answers[part.id] ?? {};
+  const shown = answer.file ?? answer.answer ?? (answer.choices && part.check.kind === "choice" ? answer.choices.map((index) => (part.check.kind === "choice" ? part.check.choices[index] : undefined) ?? String(index)).join("; ") : "");
+  try {
+    let grade: Grade;
+    const check = part.check;
+    if (check.kind === "rubric" || (check.kind === "upload" && check.criteria.length)) {
+      if (!answer.answer?.trim() && !answer.file && !session.scans.length) grade = { score: 0, max: rubricMax(check.criteria), feedback: "No answer was given.", gradedBy: "auto" };
+      else grade = await gradeRubric(part, { ...(answer.answer?.trim() ? { answer: answer.answer } : {}), ...(answer.file ? { file: answer.file } : {}), ...(session.scans.length ? { scans: session.scans } : {}) });
+    } else if (check.kind === "tests") {
+      return { partId: part.id, pending: "self", message: "Run the tests from the activity after the exam." };
+    } else {
+      const outcome = gradeObjective(part, { ...(answer.answer === undefined ? {} : { answer: answer.answer }), ...(answer.choices ? { choices: answer.choices } : {}), ...(answer.selfScore === undefined ? {} : { selfScore: answer.selfScore }) });
+      if ("needs" in outcome) return { partId: part.id, pending: "self", message: outcome.modelAnswer ? "Compare with the model answer." : "Grade this yourself." };
+      grade = outcome.grade;
+    }
+    const attempt = await recordAttempt(root, activity, part.id, shown || session.scans.join(", "), grade, now);
+    return { partId: part.id, attemptId: attempt.id };
+  } catch (error) {
+    return { partId: part.id, pending: "error", message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+export async function regradeExam(root: string, activity: Activity, gradeRubric: RubricGrader, now = new Date()): Promise<ExamSession> {
+  examOf(activity);
+  const sessions = await readExamSessions(root, activity.id);
+  const session = sessions.at(-1);
+  if (!session?.submittedAt) throw new Error("There is no submitted exam to grade again.");
+  const results: ExamSession["results"] = [];
+  for (const result of session.results) {
+    const part = activity.parts.find((entry) => entry.id === result.partId);
+    results.push(part && result.pending === "error" ? await gradeExamPart(root, activity, session, part, gradeRubric, now) : result);
+  }
+  session.results = results;
+  await writeExamSessions(root, activity.id, sessions);
+  return session;
+}
+
+export async function submitExam(root: string, activity: Activity, gradeRubric: RubricGrader, now = new Date()): Promise<ExamSession> {
+  examOf(activity);
+  const sessions = await readExamSessions(root, activity.id);
+  const session = openSession(sessions);
+  if (!session) throw new Error("There is no exam in progress.");
+  session.submittedAt = now.toISOString();
+  await writeExamSessions(root, activity.id, sessions);
+  session.results = [];
+  for (const part of activity.parts) session.results.push(await gradeExamPart(root, activity, session, part, gradeRubric, now));
+  await writeExamSessions(root, activity.id, sessions);
+  return session;
+}
+
+export function examClock(activity: Activity, session: ExamSession | undefined, now = new Date()): { remainingSeconds: number; expired: boolean } | null {
+  if (!activity.exam || !session || session.submittedAt) return null;
+  const remaining = Math.ceil((Date.parse(session.deadline) - now.getTime()) / 1000);
+  return { remainingSeconds: Math.max(0, remaining), expired: remaining <= 0 };
 }

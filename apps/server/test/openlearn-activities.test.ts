@@ -6,17 +6,26 @@ import { test } from "node:test";
 import { listZipEntries } from "@openwork/workbook";
 import {
   activitySchema,
+  addExamScan,
   approveCommand,
   commandFingerprint,
   gradeObjective,
   isCommandApproved,
   parseModelGrade,
+  examClock,
+  partsNeedingGrader,
   publicActivity,
   readAttempts,
+  readExamSessions,
+  regradeExam,
+  rubricPrompt,
   recordAttempt,
   runTests,
   saveActivity,
+  saveExamAnswer,
   saveUpload,
+  startExam,
+  submitExam,
   summarize,
   type Activity,
 } from "../src/openlearn/activities.js";
@@ -178,6 +187,66 @@ test("the tutor's activity tools save drafts, list them, record results, and pac
     assert.ok(names.includes("activities/week-1.json"));
     assert.ok(!names.some((name) => name.includes("attempts") || name.includes("approved-commands")));
     assert.match(await readFile(join(root, ".opencode", "skills", "assessment-designer", "SKILL.md"), "utf8"), /name: "assessment-designer"/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("timed exams save answers until time is up, then grade mixed parts together", async () => {
+  const root = await course();
+  try {
+    const exam = { ...sample, id: "midterm", title: "Midterm", kind: "exam", status: "accepted", exam: { timeLimitMinutes: 30 } };
+    const activity = (await saveActivity(root, exam)).activity;
+    assert.deepEqual(activity.exam, { timeLimitMinutes: 30, wholeScan: true, graceSeconds: 60 });
+    const start = new Date("2026-03-01T09:00:00Z");
+    const session = await startExam(root, activity, start);
+    assert.equal(session.deadline, "2026-03-01T09:30:00.000Z");
+    assert.equal((await startExam(root, activity, new Date("2026-03-01T09:05:00Z"))).id, session.id);
+    assert.deepEqual(examClock(activity, session, new Date("2026-03-01T09:20:00Z")), { remainingSeconds: 600, expired: false });
+
+    const during = new Date("2026-03-01T09:10:00Z");
+    await saveExamAnswer(root, activity, "pick", { choices: [0] }, during);
+    await saveExamAnswer(root, activity, "num", { answer: "4" }, during);
+    await saveExamAnswer(root, activity, "expr", { answer: "2*x*cos(x^2)" }, during);
+    await saveExamAnswer(root, activity, "word", { answer: "ciao" }, during);
+    await saveExamAnswer(root, activity, "recite", { selfScore: 2 }, during);
+    await addExamScan(root, activity, "work/midterm/uploads/scan.pdf", during);
+    await assert.rejects(saveExamAnswer(root, activity, "nope", { answer: "x" }, during), /no part nope/);
+    await assert.rejects(saveExamAnswer(root, activity, "num", { answer: "5" }, new Date("2026-03-01T09:31:30Z")), /Time is up/);
+
+    const open = (await readExamSessions(root, "midterm")).at(-1);
+    assert.ok(open);
+    assert.deepEqual(partsNeedingGrader(activity, open).map((part) => part.id), ["essay"]);
+    const essay = activity.parts.find((part) => part.id === "essay");
+    assert.ok(essay && essay.check.kind === "rubric");
+    assert.match(rubricPrompt(activity, essay, essay.check.criteria, { scans: open.scans }), /question 5 \(part id essay\)/);
+
+    const seen: { part: string; scans?: string[] }[] = [];
+    let fail = true;
+    const grader = async (part: Activity["parts"][number], work: { scans?: string[] }) => {
+      seen.push({ part: part.id, ...(work.scans ? { scans: work.scans } : {}) });
+      if (fail) throw new Error("No model is set up.");
+      return { score: 3, max: 4, feedback: "Clear thesis.", gradedBy: "model" as const, details: [] };
+    };
+    const submitted = await submitExam(root, activity, grader, new Date("2026-03-01T09:32:00Z"));
+    assert.ok(submitted.submittedAt);
+    const byPart = new Map(submitted.results.map((result) => [result.partId, result]));
+    assert.ok(byPart.get("pick")?.attemptId);
+    assert.ok(byPart.get("expr")?.attemptId);
+    assert.ok(byPart.get("word")?.attemptId);
+    assert.ok(byPart.get("recite")?.attemptId);
+    assert.equal(byPart.get("code")?.pending, "self");
+    assert.equal(byPart.get("essay")?.pending, "error");
+    assert.deepEqual(seen, [{ part: "essay", scans: ["work/midterm/uploads/scan.pdf"] }]);
+    const scores = new Map((await readAttempts(root, "midterm")).map((attempt) => [attempt.partId, attempt.score]));
+    assert.deepEqual(Object.fromEntries(scores), { pick: 1, num: 1, expr: 1, word: 1, recite: 2 });
+
+    fail = false;
+    const regraded = await regradeExam(root, activity, grader);
+    assert.ok(regraded.results.find((result) => result.partId === "essay")?.attemptId);
+    assert.equal(regraded.results.find((result) => result.partId === "code")?.pending, "self");
+    await assert.rejects(submitExam(root, activity, grader), /no exam in progress/);
+    assert.equal(examClock(activity, regraded), null);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

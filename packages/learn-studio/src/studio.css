@@ -207,3 +207,35 @@ kbd { font-size: 11px; color: var(--muted); border: 1px solid var(--rule); borde
 .model-answer { padding: 6px 10px; background: var(--surface); border-radius: 6px; white-space: pre-wrap; }
 .hint-text { color: var(--muted); white-space: pre-wrap; }
 .rubric summary { cursor: pointer; color: var(--muted); }
+.math-preview { border-left: 2px solid var(--rule); padding: 4px 10px; color: var(--ink); }
+.exam { display: grid; gap: 12px; }
+.exam-bar { position: sticky; top: -16px; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 12px; background: Canvas; border: 1px solid var(--rule); border-radius: 10px; }
+.exam-bar.low { border-color: var(--series-2); }
+.exam-bar.low .exam-clock { color: var(--series-2); }
+.exam-clock { font-size: 20px; font-variant-numeric: tabular-nums; }
+.exam-q { display: flex; gap: 10px; align-items: flex-start; }
+.exam-q > :first-child { flex: 1; }
+.exam-scan, .exam-start, .exam-results { border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+.exam-scan h3, .exam-start h3, .exam-results h3 { margin: 0; }
+.exam-scan .row, .exam-start .row, .exam-results > .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.scale button.picked { background: var(--ink); color: Canvas; }
+.print-exam { display: none; }
+@media print {
+  @page exam { size: portrait; margin: 18mm; }
+  .print-exam, .print-exam * { visibility: visible; }
+  body:has(> .print-exam) > :not(.print-exam) { display: none; }
+  .print-exam { display: block; page: exam; color: #000; font-size: 11.5pt; }
+  .paper-head h1 { font-size: 18pt; margin: 0 0 4pt; }
+  .paper-head p { margin: 0 0 4pt; }
+  .paper-name { margin-top: 10pt !important; }
+  .paper-note { font-style: italic; }
+  .paper-parts { padding-left: 18pt; }
+  .paper-parts > li { break-inside: avoid; margin: 0 0 14pt; }
+  .paper-q { display: flex; gap: 8pt; }
+  .paper-q > :first-child { flex: 1; }
+  .paper-points { white-space: nowrap; }
+  .paper-choices { list-style: none; padding: 0; margin: 6pt 0 0; display: grid; gap: 4pt; }
+  .paper-box { display: inline-block; width: 14pt; height: 14pt; border: 1px solid #000; border-radius: 50%; text-align: center; font-size: 8pt; line-height: 14pt; margin-right: 6pt; }
+  .paper-line { border-bottom: 1px solid #000; height: 22pt; margin-top: 6pt; width: 60%; }
+  .paper-space { border: 1px solid #999; height: 16em; margin-top: 6pt; }
+}

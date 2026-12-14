@@ -202,6 +202,20 @@ ships rather than content:
 | `upload` | Reads a photo or file of the learner's work through the existing transcription path, then hands it to another checker | Handwritten math, drawings, physical work |
 | multi-part | Every activity is a list of parts, each with its own checker and an optional milestone date | Homework sets, multi-week projects |
 
+**Timed exams.** Any activity becomes a timed exam with an `exam`
+setting: a time limit, optional instructions, a grace period, and whether
+one scan of the whole paper is accepted. The parts can mix every checker,
+so a single exam can hold online multiple choice next to written answers
+on paper. Answers save as the learner goes, into `.openlearn/exams/`, and
+stop changing once time and grace run out. The exam submits itself at
+zero. Written parts can be typed with LaTeX math, uploaded per question,
+or answered on paper and covered by one whole-exam scan; the grader is
+told which question number to find in the scan. Objective parts grade at
+once; written parts go to the rubric grader and can be graded again if no
+model was available; parts that need the learner, such as a self-compare
+or a test run, wait in the results. The studio prints a typeset paper copy
+of the same exam.
+
 **Co-building.** A new `assessment-designer` skill runs a short
 conversation: what the learner wants to prove, how they want to be
 tested, how hard, how long. Only then does it draft activities tied to

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { z } from "zod"
 import { StudioApiError, api, apiParsed, apiUploadFile } from "./api.js"
 import { renderMath } from "./runtime/math.js"
@@ -26,10 +27,19 @@ const attemptSchema = z.object({
   details: z.array(z.object({ name: z.string(), points: z.number(), max: z.number(), why: z.string() })), disputed: z.string().optional(),
 })
 const listSchema = z.object({ summaries: z.array(summarySchema), invalid: z.array(z.object({ file: z.string(), error: z.string() })) })
+const examAnswerSchema = z.object({ answer: z.string().optional(), choices: z.array(z.number()).optional(), selfScore: z.number().optional(), file: z.string().optional() })
+const examSessionSchema = z.object({
+  id: z.string(), startedAt: z.string(), deadline: z.string(), submittedAt: z.string().optional(),
+  answers: z.record(z.string(), examAnswerSchema), scans: z.array(z.string()),
+  results: z.array(z.object({ partId: z.string(), attemptId: z.string().optional(), pending: z.enum(["self", "error"]).optional(), message: z.string().optional() })),
+  clock: z.object({ remainingSeconds: z.number(), expired: z.boolean() }).nullable(),
+})
+const examSettingsSchema = z.object({ timeLimitMinutes: z.number(), wholeScan: z.boolean(), graceSeconds: z.number(), instructions: z.string().optional() })
 const detailSchema = z.object({
-  activity: z.object({ id: z.string(), title: z.string(), kind: z.string(), prompt: z.string(), status: z.enum(["draft", "accepted", "archived"]), starter: z.array(z.string()), parts: z.array(partSchema), cites: z.array(z.string()) }).passthrough(),
+  activity: z.object({ id: z.string(), title: z.string(), kind: z.string(), prompt: z.string(), status: z.enum(["draft", "accepted", "archived"]), starter: z.array(z.string()), parts: z.array(partSchema), cites: z.array(z.string()), exam: examSettingsSchema.optional() }).passthrough(),
   attempts: z.array(attemptSchema),
   summary: summarySchema,
+  exam: examSessionSchema.optional(),
 })
 const needsSelfSchema = z.object({ needs: z.literal("self"), modelAnswer: z.string().optional(), file: z.string().optional(), max: z.number() })
 const approvalSchema = z.object({ needsApproval: z.literal(true), command: z.array(z.string()), folder: z.string() })
@@ -39,15 +49,22 @@ type Summary = z.infer<typeof summarySchema>
 type Detail = z.infer<typeof detailSchema>
 type Part = z.infer<typeof partSchema>
 type Attempt = z.infer<typeof attemptSchema>
+type ExamAnswer = z.infer<typeof examAnswerSchema>
+type ExamSettings = z.infer<typeof examSettingsSchema>
 
 function MathText(props: { text: string; className?: string }) {
   const node = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!node.current) return
     node.current.textContent = props.text
-    renderMath(node.current)
+    renderMath(node.current, { dollars: true })
   }, [props.text])
   return <div ref={node} className={props.className ?? "prose-text"} />
+}
+
+function MathPreview({ text }: { text: string }) {
+  if (!/\\\(|\\\[|\$/.test(text)) return null
+  return <div className="math-preview" aria-label="How your math reads"><MathText text={text} /></div>
 }
 
 function percent(value: number | undefined): string {
@@ -79,8 +96,8 @@ function Result({ attempt, activityId, onChanged }: { attempt: Attempt; activity
   )
 }
 
-function PartView({ activityId, part, last, onResult, onReload }: { activityId: string; part: Part; last?: Attempt; onResult: (detail: Detail) => void; onReload: () => void }) {
-  const [answer, setAnswer] = useState("")
+function PartView({ activityId, part, last, initialAnswer, onResult, onReload }: { activityId: string; part: Part; last?: Attempt; initialAnswer?: string; onResult: (detail: Detail) => void; onReload: () => void }) {
+  const [answer, setAnswer] = useState(initialAnswer ?? "")
   const [choices, setChoices] = useState<number[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -158,10 +175,8 @@ function PartView({ activityId, part, last, onResult, onReload }: { activityId: 
           {check.kind === "numeric" && check.unit ? <span>{check.unit}</span> : null}
         </div>
       ) : null}
-      {check.kind === "short" || check.kind === "rubric" ? <textarea aria-label="Your answer" rows={check.kind === "rubric" ? 8 : 2} value={answer} onChange={(event) => setAnswer(event.target.value)} /> : null}
-      {check.kind === "rubric" || (check.kind === "upload" && check.criteria.length) ? (
-        <details className="rubric"><summary>Rubric</summary><ul>{check.criteria.map((criterion) => <li key={criterion.name}><strong>{criterion.name}</strong>: {criterion.levels.map((level) => `${level.points} ${level.description}`).join(" · ")}</li>)}</ul></details>
-      ) : null}
+      {check.kind === "short" || check.kind === "rubric" ? <><textarea aria-label="Your answer" rows={check.kind === "rubric" ? 8 : 2} value={answer} onChange={(event) => setAnswer(event.target.value)} /><MathPreview text={answer} /></> : null}
+      {check.kind === "rubric" || (check.kind === "upload" && check.criteria.length) ? <RubricDetails criteria={check.criteria} /> : null}
       {check.kind === "tests" ? <p className="hint">Work in <code>{check.folder}</code>, then run <code>{check.command.join(" ")}</code>.</p> : null}
       {approval ? (
         <div className="approval" role="alertdialog" aria-label="Run this command?">
@@ -192,6 +207,281 @@ function PartView({ activityId, part, last, onResult, onReload }: { activityId: 
   )
 }
 
+function RubricDetails({ criteria }: { criteria: z.infer<typeof criterionSchema>[] }) {
+  return <details className="rubric"><summary>Rubric</summary><ul>{criteria.map((criterion) => <li key={criterion.name}><strong>{criterion.name}</strong>: {criterion.levels.map((level) => `${level.points} ${level.description}`).join(" · ")}</li>)}</ul></details>
+}
+
+function clockText(seconds: number): string {
+  const whole = Math.max(0, Math.ceil(seconds))
+  const hours = Math.floor(whole / 3600)
+  const minutes = Math.floor((whole % 3600) / 60)
+  const rest = String(whole % 60).padStart(2, "0")
+  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`
+}
+
+function partPoints(part: Part): string {
+  const check = part.check
+  if (check.kind === "rubric" || check.kind === "upload") {
+    const total = check.criteria.reduce((sum, criterion) => sum + Math.max(0, ...criterion.levels.map((level) => level.points)), 0)
+    return total ? `${total} pts` : ""
+  }
+  if (check.kind === "self") return `${check.max} pts`
+  return ""
+}
+
+const LETTERS = "ABCDEFGHIJKLMNOPQRST"
+
+function ExamPaper({ title, activity }: { title: string; activity: Detail["activity"] & { exam: ExamSettings } }) {
+  return createPortal(
+    <section className="print-exam" aria-hidden="true">
+      <div className="paper-head">
+        <h1>{title}</h1>
+        <p>Time allowed: {activity.exam.timeLimitMinutes} minutes · {activity.parts.length} questions</p>
+        <p className="paper-name">Name ______________________________ Date ______________</p>
+      </div>
+      {activity.exam.instructions ? <MathText text={activity.exam.instructions} /> : null}
+      {activity.prompt ? <MathText text={activity.prompt} /> : null}
+      {activity.exam.wholeScan ? <p className="paper-note">Write each question number beside its answer, then scan or photograph every page and upload it as one file.</p> : null}
+      <ol className="paper-parts">
+        {activity.parts.map((part) => {
+          const check = part.check
+          return (
+            <li key={part.id}>
+              <div className="paper-q"><MathText text={part.prompt} />{partPoints(part) ? <span className="paper-points">[{partPoints(part)}]</span> : null}</div>
+              {check.kind === "choice" ? <ol className="paper-choices">{check.choices.map((choice, index) => <li key={index}><span className="paper-box">{LETTERS[index]}</span><MathText text={choice} className="inline-text" /></li>)}</ol> : null}
+              {check.kind === "numeric" || check.kind === "expression" || check.kind === "short" ? <div className="paper-line">Answer: </div> : null}
+              {check.kind === "rubric" || check.kind === "upload" ? <div className="paper-space" /> : null}
+              {check.kind === "self" ? <p className="paper-note">Score yourself from 0 to {check.max}.</p> : null}
+              {check.kind === "tests" ? <p className="paper-note">Done on the computer: {check.command.join(" ")}</p> : null}
+            </li>
+          )
+        })}
+      </ol>
+    </section>,
+    document.body,
+  )
+}
+
+function ExamPartInput({ activityId, part, value, wholeScan, onChange, onUploaded }: { activityId: string; part: Part; value: ExamAnswer; wholeScan: boolean; onChange: (next: ExamAnswer, now?: boolean) => void; onUploaded: (detail: Detail) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const check = part.check
+  const choices = value.choices ?? []
+  const upload = (file: File) => {
+    setBusy(true)
+    setError(null)
+    apiUploadFile(`/activities/${activityId}/exam/upload?part=${encodeURIComponent(part.id)}`, file).then((result) => onUploaded(detailSchema.parse(result)), (cause: unknown) => setError(message(cause))).finally(() => setBusy(false))
+  }
+  return (
+    <li className="part">
+      <div className="exam-q"><MathText text={part.prompt} />{partPoints(part) ? <span className="hint">{partPoints(part)}</span> : null}</div>
+      {check.kind === "choice" ? (
+        <div className="choices">
+          {check.choices.map((choice, index) => (
+            <label key={index} className={choices.includes(index) ? "choice picked" : "choice"}>
+              <input type={check.multiple ? "checkbox" : "radio"} name={`exam-${activityId}-${part.id}`} checked={choices.includes(index)} onChange={() => onChange({ choices: check.multiple ? (choices.includes(index) ? choices.filter((entry) => entry !== index) : [...choices, index]) : [index] }, true)} />
+              <MathText text={choice} className="inline-text" />
+            </label>
+          ))}
+        </div>
+      ) : null}
+      {check.kind === "numeric" || check.kind === "expression" ? (
+        <div className="row">
+          <input aria-label={`Answer to ${part.id}`} value={value.answer ?? ""} onChange={(event) => onChange({ answer: event.target.value })} placeholder={check.kind === "expression" ? `An expression in ${check.variables.join(", ")}` : "A number"} />
+          {check.kind === "numeric" && check.unit ? <span>{check.unit}</span> : null}
+        </div>
+      ) : null}
+      {check.kind === "short" || check.kind === "rubric" ? <><textarea aria-label={`Answer to ${part.id}`} rows={check.kind === "rubric" ? 6 : 2} value={value.answer ?? ""} onChange={(event) => onChange({ answer: event.target.value })} placeholder={check.kind === "rubric" ? "Type here, or answer on paper and upload it. Write math as \( x^2 \) or $x^2$." : ""} /><MathPreview text={value.answer ?? ""} /></> : null}
+      {check.kind === "self" ? (
+        <div className="scale" role="group" aria-label="Your score">
+          {Array.from({ length: check.max + 1 }, (_, score) => <button key={score} type="button" className={value.selfScore === score ? "picked" : ""} aria-pressed={value.selfScore === score} onClick={() => onChange({ selfScore: score }, true)}>{check.labels?.[score] ?? score}</button>)}
+        </div>
+      ) : null}
+      {check.kind === "tests" ? <p className="hint">Work in <code>{check.folder}</code>. The tests run after you submit.</p> : null}
+      {check.kind === "rubric" || (check.kind === "upload" && check.criteria.length) ? <RubricDetails criteria={check.criteria} /> : null}
+      {check.kind === "rubric" || check.kind === "upload" ? (
+        <div className="row">
+          <label className="file-button">{value.file ? "Replace upload" : "Upload this answer"}<input type="file" accept="image/*,application/pdf,.txt,.md,.tex" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) upload(file); event.target.value = "" }} /></label>
+          {value.file ? <span className="hint">Uploaded {value.file.split("/").at(-1)}</span> : wholeScan ? <span className="hint">Or include it in the whole-exam scan below.</span> : null}
+          {busy ? <span className="hint">Uploading…</span> : null}
+        </div>
+      ) : null}
+      {error ? <p className="voice-error" role="alert">{error}</p> : null}
+    </li>
+  )
+}
+
+function ExamView({ detail, onDetail, onReload }: { detail: Detail & { activity: { exam: ExamSettings } }; onDetail: (detail: Detail) => void; onReload: () => void }) {
+  const { activity } = detail
+  const session = detail.exam
+  const open = session && !session.submittedAt ? session : undefined
+  const [answers, setAnswers] = useState<Record<string, ExamAnswer>>(open?.answers ?? {})
+  const [endsAt, setEndsAt] = useState<number | null>(open?.clock ? Date.now() + open.clock.remainingSeconds * 1000 : null)
+  const [now, setNow] = useState(Date.now())
+  const [saved, setSaved] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const timers = useRef(new Map<string, number>())
+  const pending = useRef(new Map<string, ExamAnswer>())
+  const submitting = useRef(false)
+  const sessionId = open?.id
+
+  useEffect(() => {
+    setAnswers(open?.answers ?? {})
+    setEndsAt(open?.clock ? Date.now() + open.clock.remainingSeconds * 1000 : null)
+    submitting.current = false
+  }, [sessionId])
+
+  useEffect(() => {
+    if (endsAt === null) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [endsAt])
+
+  const save = (partId: string) => {
+    const body = pending.current.get(partId)
+    pending.current.delete(partId)
+    timers.current.delete(partId)
+    if (!body) return Promise.resolve()
+    return api(`/activities/${activity.id}/exam/answers/${encodeURIComponent(partId)}`, { method: "PUT", body }).then(() => setSaved(new Date().toLocaleTimeString()), (cause: unknown) => setError(message(cause)))
+  }
+
+  const change = (partId: string, next: ExamAnswer, immediate = false) => {
+    const merged = { ...answers[partId], ...next }
+    setAnswers({ ...answers, [partId]: merged })
+    const { file: _file, ...body } = merged
+    pending.current.set(partId, body)
+    const existing = timers.current.get(partId)
+    if (existing !== undefined) window.clearTimeout(existing)
+    if (immediate) void save(partId)
+    else timers.current.set(partId, window.setTimeout(() => void save(partId), 700))
+  }
+
+  const submit = () => {
+    if (submitting.current) return
+    submitting.current = true
+    setConfirming(false)
+    setBusy("Grading your exam…")
+    setError(null)
+    for (const timer of timers.current.values()) window.clearTimeout(timer)
+    Promise.all([...pending.current.keys()].map(save)).then(() => apiParsed(detailSchema, `/activities/${activity.id}/exam/submit`, { body: {} })).then((next) => {
+      setEndsAt(null)
+      onDetail(next)
+    }, (cause: unknown) => {
+      submitting.current = false
+      setError(message(cause))
+    }).finally(() => setBusy(null))
+  }
+
+  const remaining = endsAt === null ? null : (endsAt - now) / 1000
+  useEffect(() => {
+    if (open && remaining !== null && remaining <= 0) submit()
+  }, [open, remaining !== null && remaining <= 0])
+
+  const start = () => {
+    setBusy("Starting…")
+    setError(null)
+    apiParsed(detailSchema, `/activities/${activity.id}/exam/start`, { body: {} }).then(onDetail, (cause: unknown) => setError(message(cause))).finally(() => setBusy(null))
+  }
+
+  const uploadScan = (file: File) => {
+    setBusy("Uploading the scan…")
+    setError(null)
+    apiUploadFile(`/activities/${activity.id}/exam/upload`, file).then((result) => onDetail(detailSchema.parse(result)), (cause: unknown) => setError(message(cause))).finally(() => setBusy(null))
+  }
+
+  const regrade = () => {
+    setBusy("Grading again…")
+    setError(null)
+    apiParsed(detailSchema, `/activities/${activity.id}/exam/regrade`, { body: {} }).then(onDetail, (cause: unknown) => setError(message(cause))).finally(() => setBusy(null))
+  }
+
+  const paper = <ExamPaper title={activity.title} activity={activity} />
+  const kinds = [...new Set(activity.parts.map((part) => part.check.kind))]
+  const kindNames: Record<string, string> = { choice: "multiple choice", numeric: "numeric", short: "short answer", expression: "expressions", tests: "code with tests", rubric: "written answers", self: "self-scored", upload: "uploaded work" }
+
+  if (open) {
+    const low = remaining !== null && remaining <= 300
+    return (
+      <div className="exam">
+        <div className={low ? "exam-bar low" : "exam-bar"} role="timer" aria-live={low ? "polite" : "off"}>
+          <strong className="exam-clock">{remaining === null ? "" : clockText(remaining)}</strong>
+          <span className="hint">left · {activity.parts.length} questions{saved ? ` · saved ${saved}` : ""}</span>
+          <span className="activity-actions">
+            {confirming ? <><span>Submit now?</span><button type="button" className="primary" onClick={submit}>Submit exam</button><button type="button" onClick={() => setConfirming(false)}>Keep working</button></> : <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => setConfirming(true)}>Submit…</button>}
+          </span>
+        </div>
+        {busy ? <p className="status">{busy}</p> : null}
+        {error ? <p className="voice-error" role="alert">{error}</p> : null}
+        {activity.exam.instructions ? <MathText text={activity.exam.instructions} className="hint-text" /> : null}
+        <ol className="parts">
+          {activity.parts.map((part) => <ExamPartInput key={part.id} activityId={activity.id} part={part} value={answers[part.id] ?? {}} wholeScan={activity.exam.wholeScan} onChange={(next, immediate) => change(part.id, next, immediate)} onUploaded={(next) => { onDetail(next); setAnswers((current) => ({ ...current, [part.id]: { ...current[part.id], ...next.exam?.answers[part.id] } })) }} />)}
+        </ol>
+        {activity.exam.wholeScan ? (
+          <section className="exam-scan">
+            <h3>Whole-exam scan</h3>
+            <p className="hint">Worked on paper? Upload one scan or photo set of all your pages. Number each answer so the grader can find it.</p>
+            <div className="row">
+              <label className="file-button">Upload scan<input type="file" accept="image/*,application/pdf" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) uploadScan(file); event.target.value = "" }} /></label>
+              {open.scans.map((file) => <span key={file} className="chip">{file.split("/").at(-1)}</span>)}
+            </div>
+          </section>
+        ) : null}
+        {paper}
+      </div>
+    )
+  }
+
+  const attempts = new Map(detail.attempts.map((attempt) => [attempt.id, attempt]))
+  const graded = session?.results.flatMap((result) => { const attempt = result.attemptId ? attempts.get(result.attemptId) : undefined; return attempt ? [attempt] : [] }) ?? []
+  const total = graded.reduce((sum, attempt) => sum + attempt.score, 0)
+  const max = graded.reduce((sum, attempt) => sum + attempt.max, 0)
+
+  return (
+    <div className="exam">
+      {busy ? <p className="status">{busy}</p> : null}
+      {error ? <p className="voice-error" role="alert">{error}</p> : null}
+      {session?.submittedAt ? (
+        <section className="exam-results">
+          <h3>Last sitting · {new Date(session.submittedAt).toLocaleString()}</h3>
+          <p><strong>{total} / {max}</strong>{session.results.some((result) => result.pending) ? <span className="hint"> so far · {session.results.filter((result) => result.pending).length} questions still need you</span> : null}</p>
+          {session.results.some((result) => result.pending === "error") ? <div className="row"><button type="button" disabled={Boolean(busy)} onClick={regrade}>Grade again</button><span className="hint">Written answers need a model to grade them.</span></div> : null}
+          <ol className="parts">
+            {activity.parts.map((part) => {
+              const result = session.results.find((entry) => entry.partId === part.id)
+              const attempt = result?.attemptId ? attempts.get(result.attemptId) : undefined
+              const later = detail.attempts.filter((entry) => entry.partId === part.id && entry.at > (session.submittedAt ?? "")).at(-1)
+              const shown = later ?? attempt
+              if (result?.pending === "self" && !later) return <PartView key={part.id} activityId={activity.id} part={part} initialAnswer={session.answers[part.id]?.answer} onResult={onDetail} onReload={onReload} />
+              return (
+                <li key={part.id} className="part">
+                  <MathText text={part.prompt} />
+                  {session.answers[part.id]?.answer ? <MathText text={session.answers[part.id]?.answer ?? ""} className="model-answer" /> : null}
+                  {shown ? <Result attempt={shown} activityId={activity.id} onChanged={onReload} /> : <p className="voice-error">{result?.message ?? "Not graded."}</p>}
+                  {part.explanation && shown ? <MathText text={part.explanation} className="hint-text" /> : null}
+                </li>
+              )
+            })}
+          </ol>
+        </section>
+      ) : null}
+      <section className="exam-start">
+        <h3>{session?.submittedAt ? "Sit it again" : "Before you start"}</h3>
+        <p>{activity.exam.timeLimitMinutes} minutes · {activity.parts.length} questions · {kinds.map((kind) => kindNames[kind] ?? kind).join(", ")}</p>
+        {activity.exam.instructions ? <MathText text={activity.exam.instructions} /> : null}
+        <p className="hint">Answers save as you go. When time runs out the exam submits itself. {activity.exam.wholeScan ? "You can answer on paper and upload a scan of the whole exam, or upload per question." : "Written answers can be typed or uploaded per question."}</p>
+        <div className="row">
+          <button type="button" className="primary" disabled={activity.status !== "accepted" || Boolean(busy)} onClick={start}>Start the timer</button>
+          <button type="button" onClick={() => window.print()}>Print paper copy</button>
+          {activity.status !== "accepted" ? <span className="hint">Accept this exam to sit it.</span> : null}
+        </div>
+      </section>
+      {paper}
+    </div>
+  )
+}
+
 function ActivityView({ id, onBack, onChanged }: { id: string; onBack: () => void; onChanged: () => void }) {
   const [detail, setDetail] = useState<Detail | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -209,6 +499,7 @@ function ActivityView({ id, onBack, onChanged }: { id: string; onBack: () => voi
         <button type="button" onClick={onBack}>‹ All practice</button>
         <h2>{activity.title}</h2>
         <span className="chip">{activity.kind}</span>
+        {activity.exam ? <span className="chip">timed · {activity.exam.timeLimitMinutes} min</span> : null}
         {activity.status === "draft" ? <span className="chip draft">Proposed</span> : null}
         <span className="hint">{summary.partsTried}/{summary.parts} parts tried{summary.lastScore !== undefined ? ` · last ${percent(summary.lastScore)}` : ""}{summary.nextDue ? ` · next ${new Date(summary.nextDue).toLocaleDateString()}` : ""}</span>
         <span className="activity-actions">
@@ -216,9 +507,11 @@ function ActivityView({ id, onBack, onChanged }: { id: string; onBack: () => voi
           {activity.status !== "archived" ? <button type="button" onClick={() => { setStatus("archived"); onBack() }}>{activity.status === "draft" ? "Remove" : "Archive"}</button> : <button type="button" onClick={() => setStatus("accepted")}>Restore</button>}
         </span>
       </div>
-      {activity.prompt ? <MathText text={activity.prompt} /> : null}
+      {activity.prompt && !(activity.exam && detail.exam && !detail.exam.submittedAt) ? <MathText text={activity.prompt} /> : null}
       {activity.starter.length ? <p className="hint">Starter files: {activity.starter.map((file) => <code key={file}>{file} </code>)}</p> : null}
-      {activity.status === "archived" ? null : (
+      {activity.status === "archived" ? null : activity.exam ? (
+        <ExamView detail={{ ...detail, activity: { ...activity, exam: activity.exam } }} onDetail={(next) => { setDetail(next); onChanged() }} onReload={() => void load()} />
+      ) : (
         <ol className="parts">
           {activity.parts.map((part) => <PartView key={part.id} activityId={activity.id} part={part} last={latest.get(part.id)} onResult={(next) => { setDetail(next); onChanged() }} onReload={() => void load()} />)}
         </ol>

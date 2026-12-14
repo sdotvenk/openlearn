@@ -4,7 +4,7 @@ import { z } from "zod";
 import { appendAgentInstructions, createInstructionSection } from "./agent-instruction-compose.js";
 import { COURSE_MANIFEST_FILENAME, INDEXED_FOLDERS, courseKindSchema, courseOriginSchema, readCourseManifest, setUpCourseWorkspace, type CourseManifest } from "../openlearn/course.js";
 import { indexMaterials, loadIndex, outlineOf, readUnit, saveTranscript, searchIndex } from "../openlearn/materials.js";
-import { activitiesSummaryText, activityObjectSchema, activityStatusSchema, activitySummaries, readActivity, readAttempts, recordAttempt, saveActivity, setActivityStatus, summarize } from "../openlearn/activities.js";
+import { readExamSessions, activitiesSummaryText, activityObjectSchema, activityStatusSchema, activitySummaries, readActivity, readAttempts, recordAttempt, saveActivity, setActivityStatus, summarize } from "../openlearn/activities.js";
 import { conceptStatusSchema, learningMapObjectSchema, mapSummary, mapView, saveLearningMap, setConceptStatus } from "../openlearn/learning-map.js";
 import { recordActivity } from "../openlearn/preferences.js";
 import { addCards, cardInputSchema, flashcardSummary, listDecks } from "../openlearn/flashcards.js";
@@ -294,7 +294,7 @@ export const OpenLearnMaterials = async (factoryInput?: unknown) => {
         },
       },
       activity_save: {
-        description: "Save a learning activity of any kind (quiz, drill, homework, exam, project, essay, lab, recital…) as activities/<id>.json, made of parts that are each checked one way: choice, numeric, short (auto-accepted answers, else the learner compares with a model answer), expression (math equivalence), tests (a command run in work/<id>/ that passes on exit 0, run only after the learner approves the exact command in the studio), rubric (model-graded against criteria), self (learner scores themselves) or upload (a photo or file, graded by rubric or by the learner). Starter files are written once into work/<id>/. New activities are drafts the learner accepts in the studio's Practice tab; follow the assessment-designer skill.",
+        description: "Save a learning activity of any kind (quiz, drill, homework, exam, project, essay, lab, recital…) as activities/<id>.json, made of parts that are each checked one way: choice, numeric, short (auto-accepted answers, else the learner compares with a model answer), expression (math equivalence), tests (a command run in work/<id>/ that passes on exit 0, run only after the learner approves the exact command in the studio), rubric (model-graded against criteria), self (learner scores themselves) or upload (a photo or file, graded by rubric or by the learner). Starter files are written once into work/<id>/. Add exam {timeLimitMinutes, wholeScan, instructions} to make it a timed exam: answers autosave, the clock is kept by the server, and everything is graded on submit, including written answers in one scan of the whole paper. New activities are drafts the learner accepts in the studio's Practice tab; follow the assessment-designer skill.",
         args: activitySaveArgsSchema.shape,
         async execute(rawArgs: unknown, context?: unknown) {
           const root = await workspaceRoot(factoryContext, context);
@@ -319,7 +319,8 @@ export const OpenLearnMaterials = async (factoryInput?: unknown) => {
           const activity = await readActivity(root, id);
           if (!activity) return JSON.stringify({ ok: false, note: "No activity has that id." });
           const attempts = await readAttempts(root, id);
-          return bounded(JSON.stringify({ activity, summary: summarize(activity, attempts), attempts: attempts.slice(-40) }, null, 2));
+          const exams = activity.exam ? (await readExamSessions(root, id)).slice(-5) : [];
+          return bounded(JSON.stringify({ activity, summary: summarize(activity, attempts), attempts: attempts.slice(-40), ...(exams.length ? { exams } : {}) }, null, 2));
         },
       },
       activity_status: {

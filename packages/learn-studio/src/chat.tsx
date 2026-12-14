@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { z } from "zod"
 import { apiParsed } from "./api.js"
+import { ModelChip } from "./models.js"
 import { appSummarySchema, deleteApp, HostedApp, keepApp, type AppSummary } from "./apps.js"
 
 const replySchema = z.object({ reply: z.string(), threadId: z.string(), apps: z.array(appSummarySchema) })
@@ -125,6 +126,7 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
     <section className={`chat sheet mode-${props.mode}${empty ? " is-empty" : ""}`} aria-label="Chat">
       <div className="chat-head">
         <h2>Ask</h2>
+        <ModelChip />
         <span className="push" />
         {full && !empty ? <button type="button" className="ghost" onClick={props.chat.reset}>New chat</button> : null}
         {full ? <button type="button" className="icon-only" aria-label="Back" title="Back" onClick={props.onShrink}>{SHRINK}</button> : <button type="button" className="icon-only" aria-label="Full screen" title="Full screen" onClick={props.onExpand}>{EXPAND}</button>}

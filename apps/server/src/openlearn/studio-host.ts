@@ -14,6 +14,7 @@ import { addFolder, pollOneNote, removeFolder, removeOneNote, setCanvas, sources
 import { assertMediaId, listMedia, readMedia } from "./media-store.js";
 import { assertAppId, deleteApp, keepApp, listApps, readApp, readAppState, writeAppState } from "./app-store.js";
 import { chatTurnSchema, runChatTurn } from "./chat.js";
+import { courseModels, setCourseModel } from "./course-models.js";
 import { codeImage, codePdf, codePdfPage, listCode, readCode, writeCode } from "./code-store.js";
 import { bookOutline, listMaterials, materialFile, materialPage, materialUnit, searchCourse } from "./library.js";
 import { addCards, assertDeckId, cardInputSchema, dueCards, gradeSchema, listDecks, readDeck, reviewCard } from "./flashcards.js";
@@ -217,6 +218,15 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     const workspace = await course(ctx);
     await guard(() => deleteApp(workspace.path, assertAppId(ctx.params.id ?? "")));
     return json({ ok: true });
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/models", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await courseModels(config, workspace.id));
+  });
+  addRoute(routes, "PUT", "/openlearn/studio/:ws/api/models/current", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = await body(ctx);
+    return json({ current: await guard(() => setCourseModel(config, workspace.id, input)) });
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/chat", "none", async (ctx) => {
     const workspace = await course(ctx);

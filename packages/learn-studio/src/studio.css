@@ -1072,35 +1072,61 @@ button.crumb:hover { color: var(--ink); background: color-mix(in srgb, var(--ink
   .review .card-face { padding: 28px 22px; min-height: 260px; }
 }
 
-.voice { max-width: none; grid-template-rows: minmax(0, 1fr) auto auto; }
-.voice-column { width: min(720px, 100%); margin: 0 auto; }
-.voice-log { display: block; padding: 24px; }
-.voice-log .voice-column { display: flex; flex-direction: column; gap: 14px; }
-.voice .turn { margin: 0; max-width: 80%; padding: 10px 14px; line-height: 1.5; font-size: 16px; }
-.voice .turn.student { align-self: flex-end; background: var(--board); color: var(--chalk); border-radius: 18px 18px 6px 18px; }
-.voice .turn.tutor { align-self: flex-start; background: var(--card); border-radius: 18px 18px 18px 6px; }
-.voice .turn.interim { opacity: 0.6; }
-.voice-hero { display: grid; justify-items: center; align-content: center; gap: 14px; padding: 24px; }
-.voice-status { margin: 0; font-size: 15px; color: var(--muted); }
-.voice .mic { width: 56px; height: 56px; flex: none; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--board); color: var(--chalk); min-height: 0; font-size: 0; position: relative; }
-.voice-hero .mic { width: 132px; height: 132px; box-shadow: 0 0 0 12px color-mix(in srgb, var(--board) 10%, transparent), 0 0 0 26px color-mix(in srgb, var(--board) 5%, transparent); }
-.voice-hero .mic svg { width: 46px; height: 46px; }
+.voice.chat { max-width: none; margin: 0; width: auto; }
+.voice-hero { display: grid; justify-items: center; gap: 44px; padding: 40px 0 36px; }
+.voice-status { margin: 0; font-size: 15px; color: var(--muted); min-height: 1.4em; }
+.voice-error { margin: 0 0 8px; font-size: 14px; color: var(--series-2); text-align: center; }
+.voice .mic { width: 120px; height: 120px; flex: none; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--board); color: var(--chalk); min-height: 0; font-size: 0; box-shadow: 0 0 0 10px color-mix(in srgb, var(--board) 9%, transparent), 0 0 0 22px color-mix(in srgb, var(--board) 4%, transparent); }
+.voice .mic svg { width: 42px; height: 42px; }
 .voice .mic.listening { background: var(--accent); animation: mic-pulse 1.4s ease-in-out infinite; }
 .voice .mic.speaking { background: var(--series-3); }
 .voice .mic:disabled { opacity: 0.5; }
-@keyframes mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent); } 50% { box-shadow: 0 0 0 16px color-mix(in srgb, var(--accent) 0%, transparent); } }
-.voice-controls { border-top: 0; padding: 12px 24px 22px; }
-.voice-bar { display: flex; align-items: center; gap: 10px; }
-.voice-bar form { flex: 1; }
-.voice-bar input:not([type]) , .voice-bar form input { width: 100%; box-sizing: border-box; font-size: 15px; padding: 12px 16px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card); color: var(--ink); }
-.pill-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--rule); color: var(--muted); cursor: pointer; white-space: nowrap; }
+.voice .send.voice-mic.listening { background: var(--accent); animation: mic-pulse-small 1.4s ease-in-out infinite; }
+.voice .send.voice-mic.speaking { background: var(--series-3); }
+@keyframes mic-pulse { 0%, 100% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 22%, transparent), 0 0 0 22px color-mix(in srgb, var(--accent) 8%, transparent); } 50% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 14%, transparent), 0 0 0 22px color-mix(in srgb, var(--accent) 0%, transparent); } }
+@keyframes mic-pulse-small { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 0%, transparent); } }
+.voice .chat-input input.voice-type { flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 0; font: inherit; font-size: 16px; line-height: 1.45; color: var(--ink); outline: none; }
+.voice .chat-turn.interim { opacity: 0.6; }
+.chat-head .pill-toggle { font-size: 13px; padding: 5px 12px; }
+.pill-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--rule); color: var(--muted); cursor: pointer; white-space: nowrap; position: relative; }
 .pill-toggle input { position: absolute; opacity: 0; pointer-events: none; }
 .pill-toggle.on { background: var(--board); color: var(--chalk); border-color: var(--board); }
 .pill-toggle:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
 @media (max-width: 700px) {
-  .voice-hero .mic { width: 112px; height: 112px; }
-  .voice-controls { padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); }
+  .voice .mic { width: 100px; height: 100px; }
+  .voice-hero { gap: 36px; padding: 32px 0 28px; }
 }
+
+.model-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; max-width: 220px; font-size: 13px; font-weight: 500; padding: 4px 8px 4px 10px; border-radius: 999px; border: 0; background: transparent; color: var(--muted); }
+.model-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-chip:hover, .model-chip[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+.model-chip svg { flex: none; width: 12px; height: 12px; }
+.model-chip-wrap { position: relative; display: inline-flex; }
+.model-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: 280px; max-height: min(420px, 60vh); overflow: auto; padding: 6px; border-radius: 14px; background: var(--card); border: 1px solid var(--rule); box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 16%, transparent); }
+.model-filter { width: 100%; box-sizing: border-box; margin: 2px 0 6px; padding: 8px 10px; font: inherit; font-size: 13.5px; border-radius: 10px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); }
+.model-group + .model-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--rule); }
+.model-group .mini-head { margin: 6px 10px 4px; }
+.model-row { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 14px; padding: 8px 10px; border-radius: 9px; border: 0; background: transparent; color: var(--ink); }
+.model-row:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.model-row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-row svg { flex: none; width: 14px; height: 14px; color: var(--accent); }
+.model-none, .model-error { margin: 8px 10px; font-size: 13.5px; color: var(--muted); }
+
+.chat.mode-bubble { width: min(400px, calc(100vw - 40px)); }
+.chat-head { padding: 12px 14px 8px 16px; min-height: 30px; }
+.chat-log { padding: 4px 16px 12px; }
+.chat-input { margin: 4px 16px 16px; }
+.chat.mode-full .chat-head { padding: 14px 20px 8px 24px; }
+.chat.mode-full .chat-column { width: min(760px, 100%); }
+.chat.mode-full .chat-log { padding: 12px 24px 20px; }
+.chat.mode-full .chat-foot { padding: 8px 24px 24px; }
+@media (max-width: 700px) {
+  .chat.mode-full .chat-head { padding: 12px 12px 6px 16px; }
+  .chat.mode-full .chat-log { padding: 8px 16px; }
+  .chat.mode-full .chat-foot { padding: 6px 12px 14px; }
+  .model-chip { max-width: 130px; }
+}
+
 .code-tree ul { list-style: none; margin: 0; padding: 0; }
 .code-file { display: flex; align-items: center; gap: 7px; }
 .code-file svg { flex: none; color: var(--muted); }
@@ -1117,3 +1143,7 @@ button.code-dir { font-family: var(--font-mono); font-size: 13px; color: var(--i
 .code-image img { max-width: 100%; max-height: 100%; border-radius: 8px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); background: #fff; }
 .code-tree svg { width: 14px; height: 14px; }
 .code-tree .caret { width: 12px; height: 12px; }
+.chat-input textarea, .chat.mode-full .chat-input textarea { padding: 6px 0; }
+.chat.mode-full .chat-input textarea, .voice .chat-input input.voice-type { padding: 8px 0; min-height: 40px; box-sizing: border-box; }
+.chat.mode-bubble .model-chip { max-width: 150px; }
+.chat .ghost { border-color: var(--rule); color: var(--muted); }

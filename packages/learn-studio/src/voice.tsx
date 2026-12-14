@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { z } from "zod"
 import { apiParsed } from "./api.js"
+import { ModelChip } from "./models.js"
 import { deviceId } from "./context.js"
 
 const voiceReplySchema = z.object({ reply: z.string(), threadId: z.string() })
@@ -128,34 +129,50 @@ export function VoiceView(props: { sound: boolean; moving: boolean; onSaved: () 
         : <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>}
     </button>
   )
+  const stopIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" /></svg>
+  const micIcon = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>
+  const sendIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+  const active = status === "listening" || status === "speaking"
   return (
-    <section className={empty ? "voice is-empty" : "voice"} aria-label="Voice tutor">
-      {empty ? (
-        <div className="voice-hero">
-          {mic}
-          <p className="voice-status">{label}</p>
-          <div className="chat-suggest">
-            {["Quiz me on this week", "Give me a two-minute recap", "What should I study next?"].map((entry) => <button key={entry} type="button" disabled={status === "thinking"} onClick={() => send(entry)}>{entry}</button>)}
-          </div>
-        </div>
-      ) : (
-        <div className="voice-log" aria-live="polite">
-          <div className="voice-column">
-            {turns.map((turn, index) => <p key={index} className={`turn ${turn.who}`}>{turn.text}</p>)}
-            {interim ? <p className="turn student interim">{interim}</p> : null}
-            {status === "thinking" ? <span className="typing" aria-label="Working"><span /><span /><span /></span> : null}
+    <section className={empty ? "voice chat mode-full is-empty" : "voice chat mode-full"} aria-label="Voice tutor">
+      <div className="chat-head">
+        <h2>Voice</h2>
+        <ModelChip />
+        <span className="push" />
+        <label className={handsFree ? "pill-toggle on" : "pill-toggle"}><input type="checkbox" checked={handsFree} onChange={(event) => setHandsFree(event.target.checked)} />Hands-free</label>
+        {turns.length ? <button type="button" className="ghost" onClick={restart}>New conversation</button> : null}
+      </div>
+      {empty ? null : (
+        <div className="chat-log" aria-live="polite">
+          <div className="chat-column">
+            {turns.map((turn, index) => <div key={index} className={`chat-turn ${turn.who}`}><p>{turn.text}</p></div>)}
+            {interim ? <div className="chat-turn student interim"><p>{interim}</p></div> : null}
+            {status === "thinking" ? <div className="chat-turn tutor"><span className="typing" aria-label="Working"><span /><span /><span /></span></div> : null}
           </div>
         </div>
       )}
-      {error ? <p className="voice-error" role="alert">{error}</p> : null}
-      <div className="voice-controls">
-        <div className="voice-column voice-bar">
-          {empty ? null : mic}
-          <form onSubmit={(event) => { event.preventDefault(); if (typed.trim()) { send(typed); setTyped("") } }}>
-            <input aria-label="Type instead" placeholder={canListen.current ? "Or type" : "Type your question"} value={typed} onChange={(event) => setTyped(event.target.value)} disabled={status === "thinking"} />
+      <div className="chat-foot">
+        <div className="chat-column">
+          {empty ? (
+            <div className="voice-hero">
+              {mic}
+              <p className="voice-status">{label}</p>
+            </div>
+          ) : null}
+          {error ? <p className="voice-error" role="alert">{error}</p> : null}
+          <form className="chat-input" onSubmit={(event) => { event.preventDefault(); if (typed.trim()) { send(typed); setTyped("") } }}>
+            <div className="chat-input-row">
+              <input className="voice-type" aria-label="Type instead" placeholder={canListen.current ? "Talk, or type here" : "Type your question"} value={typed} onChange={(event) => setTyped(event.target.value)} disabled={status === "thinking"} />
+              {typed.trim() || empty || !canListen.current
+                ? <button type="submit" className="send" aria-label="Send" disabled={!typed.trim() || status === "thinking"}>{sendIcon}</button>
+                : <button type="button" className={`send voice-mic ${status}`} aria-label={active ? "Stop" : "Talk"} disabled={status === "thinking"} onClick={() => (active ? stop() : listen())}>{active ? stopIcon : micIcon}</button>}
+            </div>
           </form>
-          <label className={handsFree ? "pill-toggle on" : "pill-toggle"}><input type="checkbox" checked={handsFree} onChange={(event) => setHandsFree(event.target.checked)} />Hands-free</label>
-          {turns.length ? <button type="button" className="icon-only" aria-label="New conversation" title="New conversation" onClick={restart}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" /></svg></button> : null}
+          {empty ? (
+            <div className="chat-suggest">
+              {["Quiz me on this week", "Give me a two-minute recap", "What should I study next?"].map((entry) => <button key={entry} type="button" disabled={status === "thinking"} onClick={() => send(entry)}>{entry}</button>)}
+            </div>
+          ) : null}
         </div>
       </div>
     </section>

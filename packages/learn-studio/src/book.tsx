@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { z } from "zod"
 import { bookRuntimeSource } from "../dist/book-runtime.js"
 import { api, apiAssetDataUrl, apiParsed, htmlResultSchema, type Chapter } from "./api.js"
@@ -20,14 +20,15 @@ const ACTIONS = [
 
 const SANDBOX_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:"
 
-export function chapterDocument(html: string): string {
-  const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${SANDBOX_CSP}"><meta name="viewport" content="width=device-width, initial-scale=1">`
+export function chapterDocument(html: string, themeCss = ""): string {
+  const style = themeCss ? `<style data-openlearn-theme>${themeCss.replace(/<\/style/gi, "<\\/style")}</style>` : ""
+  const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${SANDBOX_CSP}"><meta name="viewport" content="width=device-width, initial-scale=1">${style}`
   const runtime = `<script>${bookRuntimeSource.replace(/<(!--|\/?script)/gi, (_match, tag: string) => `\\x3C${tag}`)}</script>`
   const withHead = /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, (_match, attributes: string) => `<head${attributes}>${head}`) : `<!doctype html><html><head>${head}</head><body>${html}</body></html>`
   return /<\/body>/i.test(withHead) ? withHead.replace(/<\/body>/i, () => `${runtime}</body>`) : `${withHead}${runtime}`
 }
 
-export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void }) {
+export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: ReactNode; asideWidth?: "wide" | "narrow" | "hidden"; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void }) {
   const [file, setFile] = useState(props.initial ?? props.chapters[0]?.file ?? "")
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -49,8 +50,8 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
     }
     apiParsed(htmlResultSchema, `/book/${encodeURIComponent(target)}`).then((result) => setHtml(result.html), (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
   }
-  useEffect(() => load(file), [file])
-  const srcDoc = useMemo(() => (html === null ? undefined : chapterDocument(html)), [html])
+  useEffect(() => { load(file); props.onFile?.(file) }, [file])
+  const srcDoc = useMemo(() => (html === null ? undefined : chapterDocument(html, props.themeCss)), [html, props.themeCss])
 
   const toFrame = (message: Record<string, unknown>) => frame.current?.contentWindow?.postMessage(message, "*")
 
@@ -134,10 +135,11 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
   }
   const frameBox = frame.current?.getBoundingClientRect()
   return (
-    <div className="book">
+    <div className={`book aside-${props.aside ? props.asideWidth ?? "narrow" : "hidden"}`}>
       <nav className="chapters" aria-label="Chapters">
-        {props.chapters.map((chapter) => (
-          <button key={chapter.file} type="button" className={chapter.file === file ? "active" : ""} onClick={() => setFile(chapter.file)}>{chapter.title}</button>
+        <p className="rail-head">Chapters</p>
+        {props.chapters.map((chapter, index) => (
+          <button key={chapter.file} type="button" className={chapter.file === file ? "active" : ""} onClick={() => setFile(chapter.file)}><span className="rail-n">{index + 1}</span>{chapter.title}</button>
         ))}
         <button type="button" className={file === BLOCK_GALLERY_FILE ? "active gallery-link" : "gallery-link"} onClick={() => setFile(BLOCK_GALLERY_FILE)}>Book blocks</button>
       </nav>
@@ -154,6 +156,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
           </div>
         ) : null}
       </div>
+      {props.aside ? <aside className="book-aside">{props.aside}</aside> : null}
     </div>
   )
 }

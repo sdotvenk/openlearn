@@ -19,6 +19,9 @@
     "typecheck": "node scripts/build.mjs && tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
     "@openwork/learn-mcp": "workspace:*",
     "katex": "^0.18.2",
     "react": "catalog:",

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { z } from "zod"
 import { api, apiParsed } from "./api.js"
 
-const statusSchema = z.enum(["todo", "learning", "done", "skip"])
+export const statusSchema = z.enum(["todo", "learning", "done", "skip"])
 const conceptSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -16,14 +16,15 @@ const conceptSchema = z.object({
 }).passthrough()
 const unitSchema = z.object({ id: z.string(), title: z.string(), concepts: z.array(conceptSchema) })
 const mapSchema = z.object({ version: z.literal(1), title: z.string(), goal: z.string().optional(), sources: z.array(z.string()), units: z.array(unitSchema) }).passthrough()
-const viewSchema = z.object({
+export const mapViewSchema = z.object({
   map: mapSchema.nullable(),
   concepts: z.array(conceptSchema.extend({ unit: z.string(), ready: z.boolean(), level: z.number().optional(), target: z.number().optional() })),
   next: z.array(z.string()),
 })
 
 type LearningMap = z.infer<typeof mapSchema>
-type View = z.infer<typeof viewSchema>
+export type MapViewData = z.infer<typeof mapViewSchema>
+type View = MapViewData
 type Status = z.infer<typeof statusSchema>
 
 const STATUS_LABELS: Record<Status, string> = { todo: "To do", learning: "Learning", done: "Done", skip: "Skip" }
@@ -41,7 +42,7 @@ export function MapView(props: { onOpenChapter: (file: string) => void }) {
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState<Record<string, string>>({})
 
-  const load = () => apiParsed(viewSchema, "/map").then((next) => { setView(next); setDraft(null) }, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
+  const load = () => apiParsed(mapViewSchema, "/map").then((next) => { setView(next); setDraft(null) }, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
   useEffect(() => { void load() }, [])
 
   if (error && !view) return <div className="empty"><p className="status">{error}</p></div>
@@ -67,12 +68,12 @@ export function MapView(props: { onOpenChapter: (file: string) => void }) {
       edit((copy) => { for (const unit of copy.units) for (const concept of unit.concepts) if (concept.id === id) concept.status = status })
       return
     }
-    apiParsed(viewSchema, "/map/status", { body: { changes: [{ id, status }] } }).then(setView, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
+    apiParsed(mapViewSchema, "/map/status", { body: { changes: [{ id, status }] } }).then(setView, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
   }
   const save = () => {
     if (!draft) return
     setError(null)
-    api("/map", { method: "PUT", body: draft }).then((result) => { setView(viewSchema.parse(result)); setDraft(null) }, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
+    api("/map", { method: "PUT", body: draft }).then((result) => { setView(mapViewSchema.parse(result)); setDraft(null) }, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
   }
   const counts = { todo: 0, learning: 0, done: 0, skip: 0 }
   for (const unit of map.units) for (const concept of unit.concepts) counts[concept.status] += 1

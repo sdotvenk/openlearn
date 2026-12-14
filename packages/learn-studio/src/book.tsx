@@ -128,7 +128,6 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
     return (
       <div className="empty">
         <h2>No chapters yet</h2>
-        <p>Ask the tutor to start the book from your material. You decide together what a chapter looks like: browse the building blocks to see what is possible.</p>
         <button type="button" onClick={() => setFile(BLOCK_GALLERY_FILE)}>Browse book blocks</button>
       </div>
     )

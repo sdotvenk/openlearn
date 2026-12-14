@@ -50,7 +50,6 @@ export function MapView(props: { onOpenChapter: (file: string) => void }) {
     return (
       <div className="empty">
         <h2>No learning map yet</h2>
-        <p>A learning map lays out what there is to learn in your material: units, the ideas in each, what comes before what, and what mastering each one means for you. Ask the tutor to draft one from your book or notes, then shape it here: rename, reorder, skip what you already know, or add what is missing.</p>
       </div>
     )
   }

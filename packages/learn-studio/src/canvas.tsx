@@ -67,6 +67,7 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
   const [effects, setEffects] = useState<Effects>(noEffects)
   const [stroke, setStroke] = useState<[number, number][] | null>(null)
   const played = useRef({ timeline: "", caption: "" })
+  const [captionShown, setCaptionShown] = useState(false)
   const stage = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState(true)
@@ -96,6 +97,9 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
     if (!scene?.caption || scene.caption.id === played.current.caption) return
     played.current.caption = scene.caption.id
     speak(scene.caption.text, props.sound && scene.caption.speak)
+    setCaptionShown(true)
+    const timer = window.setTimeout(() => setCaptionShown(false), 9000)
+    return () => window.clearTimeout(timer)
   }, [scene?.caption?.id])
 
   useEffect(() => {
@@ -220,7 +224,7 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
         </div>
         </div>
       </div>
-      {scene.caption ? <div className="caption-bar" role="status" aria-live="polite">{scene.caption.text}</div> : null}
+      {scene.caption && captionShown ? <button type="button" className="caption-toast" role="status" aria-live="polite" onClick={() => setCaptionShown(false)}>{scene.caption.text}</button> : null}
     </div>
   )
 }

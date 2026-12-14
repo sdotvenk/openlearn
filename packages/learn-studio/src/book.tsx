@@ -31,7 +31,7 @@ export function chapterDocument(html: string, themeCss = ""): string {
   return /<\/body>/i.test(withHead) ? withHead.replace(/<\/body>/i, () => `${runtime}</body>`) : `${withHead}${runtime}`
 }
 
-export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: ReactNode; onToggleAside?: () => void; onSelect?: (text: string, olId: string) => void; onMakeApp?: (text: string, olId: string, file: string) => void; apps?: { id: string; title: string; glyph: string }[]; onOpenApp?: (id: string) => void; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void; outline?: OutlineChapter[]; target?: { olId?: string; nonce: number }; onGo?: (spot: Spot) => void; courseTitle?: string; asideDock?: ReactNode; reading?: Reading; onReading?: (next: Reading) => void }) {
+export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: (shrink: () => void) => ReactNode; onToggleAside?: () => void; onSelect?: (text: string, olId: string) => void; onMakeApp?: (text: string, olId: string, file: string) => void; apps?: { id: string; title: string; glyph: string }[]; onOpenApp?: (id: string) => void; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void; outline?: OutlineChapter[]; target?: { olId?: string; nonce: number }; onGo?: (spot: Spot) => void; courseTitle?: string; asideDock?: ReactNode; reading?: Reading; onReading?: (next: Reading) => void }) {
   const [file, setFile] = useState(props.initial ?? props.chapters[0]?.file ?? "")
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -180,11 +180,12 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
     goal.current = spot.olId
     if (spot.olId) toFrame({ type: "goto", olId: spot.olId })
   }
-  const columns = props.aside ? (minimized ? `${lead} 0px 18px minmax(0, 1fr)` : sideMin ? `${lead} minmax(0, 1fr) 18px 44px` : `${lead} minmax(0, ${1 - asideShare}fr) 18px minmax(0, ${asideShare}fr)`) : `${lead} minmax(0, 1fr)`
+  const columns = props.aside ? (minimized ? `${lead} 0px 0px minmax(0, 1fr)` : sideMin ? `${lead} minmax(0, 1fr) 0px 44px` : `${lead} minmax(0, ${1 - asideShare}fr) 12px minmax(0, ${asideShare}fr)`) : `${lead} minmax(0, 1fr)`
   return (
     <div className={props.aside ? "book with-aside" : showToc ? "book with-toc" : "book"} ref={split} style={{ gridTemplateColumns: columns }}>
       {showToc && props.outline ? <Contents outline={props.outline} file={file} current={current} mapOpen={mapOpen} onMap={() => setMapOpen(!mapOpen)} onGo={go} onCollapse={() => setTocOpen(false)} /> : (
         <nav className="chapters" aria-label="Chapters">
+          {minimized ? <button type="button" className="rail-open" aria-label="Back to the book" title="Book" onClick={() => setShrunk("none")}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14" /></svg></button> : null}
           {props.outline?.length && !props.aside ? <button type="button" className="rail-open" aria-label="Show contents" title="Contents" onClick={() => setTocOpen(true)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg></button> : null}
           {props.chapters.map((entry, index) => (
             <button key={entry.file} type="button" title={entry.title} aria-current={entry.file === file ? "page" : undefined} className={entry.file === file ? "active" : ""} onClick={() => go({ file: entry.file })}><span className="rail-n">{index + 1}</span><span className="rail-title">{entry.title}</span></button>
@@ -207,6 +208,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
             </div>
           ) : null}
           {props.apps?.length && !props.aside ? props.apps.map((app) => <button key={app.id} type="button" className="page-app" title={app.title} aria-label={app.title} onClick={() => props.onOpenApp?.(app.id)}>{app.glyph}</button>) : null}
+          {props.aside && !minimized ? <button type="button" className="icon-only" aria-label="Shrink the book" title="Shrink the book" onClick={() => setShrunk("book")}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4v16M20 12H9M13 8l-4 4 4 4" /></svg></button> : null}
           {props.onToggleAside && !props.aside ? <button type="button" className="aside-toggle" aria-label="Open the canvas beside the page" title="Canvas" onClick={props.onToggleAside}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M14 4v16" /></svg></button> : null}
         </div>
         <div className="page-body">
@@ -227,6 +229,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
       </div>
       {props.aside ? (
         <div
+          hidden={shrunk !== "none"}
           className="splitter"
           role="separator"
           aria-orientation="vertical"
@@ -249,13 +252,9 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
             window.addEventListener("pointerup", stop)
           }}
         >
-          <div className="split-tools">
-            {shrunk !== "book" ? <button type="button" aria-label={shrunk === "side" ? "Even" : "Shrink the book"} title={shrunk === "side" ? "Even" : "Shrink the book"} onClick={() => setShrunk(shrunk === "side" ? "none" : "book")}><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button> : null}
-            {shrunk !== "side" ? <button type="button" aria-label={shrunk === "book" ? "Even" : "Shrink the side"} title={shrunk === "book" ? "Even" : "Shrink the side"} onClick={() => setShrunk(shrunk === "book" ? "none" : "side")}><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button> : null}
-          </div>
         </div>
       ) : null}
-      {props.aside && !sideMin ? <aside className="book-aside">{props.aside}</aside> : null}
+      {props.aside && !sideMin ? <aside className="book-aside">{props.aside(() => setShrunk("side"))}</aside> : null}
       {sideMin ? <nav className="aside-dock" role="tablist" aria-label="Beside the page" onClickCapture={() => setShrunk("none")}>{props.asideDock}</nav> : null}
     </div>
   )

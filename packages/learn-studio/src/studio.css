@@ -961,3 +961,8 @@ button.crumb:hover { color: var(--ink); background: color-mix(in srgb, var(--ink
 .reading-value { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
 .reading-pop .seg { display: flex; }
 .reading-pop .seg button { flex: 1; }
+.splitter[hidden] { display: grid; visibility: hidden; pointer-events: none; }
+.split-tools { display: none; }
+.canvas { position: relative; }
+.caption-toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 6; max-width: min(560px, calc(100% - 40px)); padding: 10px 16px; border-radius: 14px; border: 0; background: var(--board); color: var(--chalk); font-size: 14.5px; line-height: 1.4; text-align: left; box-shadow: var(--shadow); animation: caption-life 9s ease forwards; }
+@keyframes caption-life { 0% { opacity: 0; transform: translate(-50%, 8px); } 5%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }

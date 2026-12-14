@@ -2,13 +2,13 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { dirname, extname, join, relative, sep } from "node:path";
-import { extractOfficeText } from "@openwork/workbook";
+import { extractOfficeText, listZipEntries, readZipEntryData, type ZipEntry } from "@openwork/workbook";
 import { looksLikePdf, withPdfDocument } from "../pdf-attachments/pdfium.js";
 import { MATERIALS_DIR, OPENLEARN_DIR } from "./course.js";
 
 export const INDEX_FILENAME = "index.json";
 export const INDEX_VERSION = 1;
-export const MATERIAL_EXTENSIONS = new Set([".pdf", ".pptx", ".docx", ".md", ".markdown", ".txt", ".html"]);
+export const MATERIAL_EXTENSIONS = new Set([".pdf", ".pptx", ".docx", ".md", ".markdown", ".txt", ".html", ".htm", ".xhtml", ".epub"]);
 export const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic", ".heif"]);
 export const HEIF_EXTENSIONS = new Set([".heic", ".heif"]);
 export const CONVERT_FIRST_EXTENSIONS = new Map([[".one", "export the OneNote section to PDF or Word first"]]);
@@ -181,13 +181,26 @@ function htmlText(html: string): string {
     .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
 }
 
+function headingSections(html: string): { label: string; text: string }[] {
+  const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? html;
+  const starts = [...body.matchAll(/<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].map((match) => ({ index: match.index ?? 0, label: htmlText(match[2] ?? "") }));
+  const sections: { label: string; text: string }[] = [];
+  const lead = htmlText(body.slice(0, starts[0]?.index ?? body.length));
+  if (lead) sections.push({ label: "", text: lead });
+  starts.forEach((start, position) => {
+    const text = htmlText(body.slice(start.index, starts[position + 1]?.index ?? body.length));
+    if (text) sections.push({ label: start.label, text });
+  });
+  return sections;
+}
+
 export function htmlUnits(html: string): MaterialUnit[] {
   const units: MaterialUnit[] = [];
   const pattern = /<(section|h[1-3])\b[^>]*\bdata-ol-id=["']([A-Za-z0-9_-]{1,80})["'][^>]*>/gi;
   const starts = [...html.matchAll(pattern)].map((match) => ({ id: match[2] ?? "", index: match.index ?? 0 }));
   if (!starts.length) {
-    const text = htmlText(html);
-    return text ? [{ locator: "part=1", label: "Page", text }] : [];
+    const title = htmlText(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
+    return headingSections(html).map((section, index) => ({ locator: `section=${index + 1}`, label: section.label || title || "Introduction", text: section.text }));
   }
   starts.forEach((start, position) => {
     const end = starts[position + 1]?.index ?? html.length;
@@ -199,15 +212,115 @@ export function htmlUnits(html: string): MaterialUnit[] {
   return units;
 }
 
+const FONT_OBFUSCATION = new Set(["http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC"]);
+
+function xmlAttribute(tag: string, name: string): string | undefined {
+  return new RegExp(`\\s${name}\\s*=\\s*(["'])([\\s\\S]*?)\\1`, "i").exec(tag)?.[2];
+}
+
+function decodeEntities(text: string): string {
+  return text.replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16))).replace(/&#(\d+);/g, (_m, dec: string) => String.fromCodePoint(Number(dec)))
+    .replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+
+function zipPath(base: string, href: string): string {
+  const parts = base.split("/").slice(0, -1);
+  for (const segment of decodeURIComponent(href.split("#")[0] ?? "").split("/")) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") parts.pop();
+    else parts.push(segment);
+  }
+  return parts.join("/");
+}
+
+function epubTitles(navPath: string | undefined, nav: string | null, ncxPath: string | undefined, ncx: string | null): Map<string, string> {
+  const titles = new Map<string, string>();
+  if (nav && navPath) {
+    const toc = /<nav\b[^>]*epub:type=["'][^"']*\btoc\b[^"']*["'][^>]*>([\s\S]*?)<\/nav>/i.exec(nav)?.[1] ?? nav;
+    for (const match of toc.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+      const href = xmlAttribute(match[1] ?? "", "href");
+      const label = htmlText(match[2] ?? "");
+      if (href && label) {
+        const file = zipPath(navPath, href);
+        if (!titles.has(file)) titles.set(file, label);
+      }
+    }
+  }
+  if (ncx && ncxPath) {
+    for (const match of ncx.matchAll(/<navPoint\b[\s\S]*?<text>([\s\S]*?)<\/text>[\s\S]*?<content\b([^>]*)\/?>/gi)) {
+      const src = xmlAttribute(match[2] ?? "", "src");
+      const label = decodeEntities((match[1] ?? "").trim());
+      if (src && label) {
+        const file = zipPath(ncxPath, src);
+        if (!titles.has(file)) titles.set(file, label);
+      }
+    }
+  }
+  return titles;
+}
+
+export async function epubUnits(bytes: Uint8Array): Promise<MaterialUnit[]> {
+  let entries: ZipEntry[];
+  try {
+    entries = listZipEntries(bytes);
+  } catch (error) {
+    throw new Error(`This EPUB could not be opened: ${errorMessage(error)}`);
+  }
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  const text = async (name: string | undefined): Promise<string | null> => {
+    const entry = name ? byName.get(name) : undefined;
+    return entry ? new TextDecoder("utf-8").decode(await readZipEntryData(bytes, entry)) : null;
+  };
+  const encryption = await text("META-INF/encryption.xml");
+  if (encryption) {
+    const methods = [...encryption.matchAll(/<(?:\w+:)?EncryptionMethod\b([^>]*)>/gi)].map((match) => xmlAttribute(match[1] ?? "", "Algorithm") ?? "");
+    if (methods.some((method) => !FONT_OBFUSCATION.has(method))) throw new Error("This EPUB is DRM-protected, so it cannot be read. Use a copy without DRM, such as a PDF or EPUB you are allowed to open.");
+  }
+  const container = await text("META-INF/container.xml");
+  const rootTag = container ? /<rootfile\b[^>]*>/i.exec(container)?.[0] : undefined;
+  const opfPath = rootTag ? xmlAttribute(rootTag, "full-path") : undefined;
+  const opf = await text(opfPath);
+  if (!opf || !opfPath) throw new Error("This EPUB has no package file (META-INF/container.xml does not name one).");
+  const manifest = new Map<string, { href: string; type: string; properties: string }>();
+  for (const match of opf.matchAll(/<(?:\w+:)?item\b[^>]*>/gi)) {
+    const id = xmlAttribute(match[0], "id");
+    const href = xmlAttribute(match[0], "href");
+    if (id && href) manifest.set(id, { href: zipPath(opfPath, href), type: xmlAttribute(match[0], "media-type") ?? "", properties: xmlAttribute(match[0], "properties") ?? "" });
+  }
+  const spineTag = /<(?:\w+:)?spine\b[^>]*>/i.exec(opf)?.[0] ?? "";
+  const ncxPath = manifest.get(xmlAttribute(spineTag, "toc") ?? "")?.href ?? [...manifest.values()].find((item) => item.type === "application/x-dtbncx+xml")?.href;
+  const navPath = [...manifest.values()].find((item) => /\bnav\b/.test(item.properties))?.href;
+  const titles = epubTitles(navPath, await text(navPath), ncxPath, await text(ncxPath));
+  const spine = [...opf.matchAll(/<(?:\w+:)?itemref\b[^>]*>/gi)].map((match) => manifest.get(xmlAttribute(match[0], "idref") ?? "")).filter((item) => item !== undefined);
+  const units: MaterialUnit[] = [];
+  let chapter = 0;
+  for (const item of spine) {
+    if (!/html|xml/.test(item.type) || item.href === navPath) continue;
+    const html = await text(item.href);
+    if (!html) continue;
+    const sections = headingSections(html);
+    if (!sections.length) continue;
+    chapter += 1;
+    const title = titles.get(item.href) || sections.find((section) => section.label)?.label || htmlText(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "") || `Chapter ${chapter}`;
+    sections.forEach((section, index) => {
+      const label = section.label && section.label !== title ? `${title} › ${section.label}` : title;
+      units.push({ locator: `chapter=${chapter}&section=${index + 1}`, label, text: section.text });
+    });
+  }
+  if (!units.length) throw new Error("This EPUB has no readable chapters.");
+  return units;
+}
+
 export async function extractMaterialUnits(path: string, bytes: Uint8Array): Promise<{ units: MaterialUnit[]; truncated: boolean }> {
   const extension = extname(path).toLowerCase();
   if (extension === ".pdf") return { units: await pdfUnits(bytes), truncated: false };
   if (extension === ".pptx") return pptxUnits(bytes);
+  if (extension === ".epub") return { units: await epubUnits(bytes), truncated: false };
   if (extension === ".docx") return docxUnits(bytes);
   const text = new TextDecoder("utf-8").decode(bytes);
   if (extension === ".md" || extension === ".markdown") return { units: markdownUnits(text), truncated: false };
   if (extension === ".txt") return { units: plainTextUnits(text), truncated: false };
-  if (extension === ".html") return { units: htmlUnits(text), truncated: false };
+  if (extension === ".html" || extension === ".htm" || extension === ".xhtml") return { units: htmlUnits(text), truncated: false };
   throw new Error(`Unsupported material type ${JSON.stringify(extension || "(none)")}.`);
 }
 
@@ -487,18 +600,31 @@ export function searchIndex(index: MaterialsIndex, query: string, options: { lim
   return hits;
 }
 
+export function outlineOf(index: MaterialsIndex, path: string): { path: string; units: { locator: string; label: string; chars: number }[] } {
+  const file = index.files[path];
+  if (!file) throw new Error(`${JSON.stringify(path)} is not in the materials index. Run materials_index, or check the path with materials_search.`);
+  if (file.error) throw new Error(`${JSON.stringify(path)} could not be read when it was indexed: ${file.error}`);
+  const units = new Map<string, { locator: string; label: string; chars: number }>();
+  for (const chunk of file.chunks) {
+    const existing = units.get(chunk.locator);
+    if (existing) existing.chars += chunk.text.length;
+    else units.set(chunk.locator, { locator: chunk.locator, label: chunk.label, chars: chunk.text.length });
+  }
+  return { path, units: [...units.values()] };
+}
+
 export function readUnit(index: MaterialsIndex, path: string, locator?: string): { path: string; units: { citation: string; label: string; text: string }[] } {
   const file = index.files[path];
   if (!file) throw new Error(`${JSON.stringify(path)} is not in the materials index. Run materials_index, or check the path with materials_search.`);
   if (file.error) throw new Error(`${JSON.stringify(path)} could not be read when it was indexed: ${file.error}`);
   const grouped = new Map<string, { citation: string; label: string; text: string }>();
   for (const chunk of file.chunks) {
-    if (locator && chunk.locator !== locator) continue;
+    if (locator && chunk.locator !== locator && !chunk.locator.startsWith(`${locator}&`)) continue;
     const existing = grouped.get(chunk.locator);
     if (existing) existing.text = `${existing.text}\n\n${chunk.text}`;
     else grouped.set(chunk.locator, { citation: citationFor(path, chunk.locator), label: chunk.label, text: chunk.text });
   }
-  if (locator && grouped.size === 0) throw new Error(`${JSON.stringify(path)} has no ${JSON.stringify(locator)}. Locators look like page=3, slide=12, section=2 or part=1.`);
+  if (locator && grouped.size === 0) throw new Error(`${JSON.stringify(path)} has no ${JSON.stringify(locator)}. Locators look like page=3, slide=12, section=2, chapter=4 or part=1.`);
   return { path, units: [...grouped.values()] };
 }
 

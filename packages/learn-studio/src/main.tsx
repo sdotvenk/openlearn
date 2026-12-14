@@ -9,6 +9,7 @@ import { CanvasView } from "./canvas.js"
 import { VoiceView } from "./voice.js"
 import { MediaView } from "./media.js"
 import { SourcesView } from "./sources.js"
+import { MapView } from "./map.js"
 import { StudyView, TimerControls, usePomodoro } from "./study.js"
 import { reportContext, type ContextChoices } from "./context.js"
 
@@ -18,7 +19,8 @@ const REPORT_EVERY_MS = 5 * 60_000
 function Studio() {
   const [data, setData] = useState<StudioState | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<"book" | "canvas" | "voice" | "study" | "media" | "sources">(launch.get("sources") ? "sources" : launch.get("voice") ? "voice" : launch.get("media") ? "media" : launch.get("study") ? "study" : launch.get("canvas") ? "canvas" : "book")
+  const [tab, setTab] = useState<"book" | "map" | "canvas" | "voice" | "study" | "media" | "sources">(launch.get("map") ? "map" : launch.get("sources") ? "sources" : launch.get("voice") ? "voice" : launch.get("media") ? "media" : launch.get("study") ? "study" : launch.get("canvas") ? "canvas" : "book")
+  const [bookFile, setBookFile] = useState(launch.get("book") ?? undefined)
   const [sceneId, setSceneId] = useState(launch.get("canvas") ?? "main")
   const [shape, setShape] = useState<Shape | null>(null)
   const [handoffs, setHandoffs] = useState<Handoff[]>([])
@@ -80,6 +82,7 @@ function Studio() {
   if (!data) return <main className="fatal"><p className="status">Loading your course…</p></main>
   const noticed = data.state.learner.preferences.filter((entry) => entry.source === "learned")
   const title = [data.course?.code, data.course?.title].filter(Boolean).join(" ")
+  const selfStudy = data.course?.origin === "self"
   return (
     <div className={focus ? "studio focus" : "studio"}>
       {focus ? (
@@ -95,8 +98,10 @@ function Studio() {
       ) : null}
       <header>
         <h1>{title || "Course"}</h1>
+        <span className={selfStudy ? "origin-chip self" : "origin-chip"} title={selfStudy ? "You run this course: your material, your goal, your pace." : "A class: its syllabus and deadlines set the pace."}>{selfStudy ? "Self-study" : "Class"}</span>
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === "book"} className={tab === "book" ? "active" : ""} onClick={() => setTab("book")}>Book</button>
+          <button role="tab" aria-selected={tab === "map"} className={tab === "map" ? "active" : ""} onClick={() => setTab("map")}>Map</button>
           <button role="tab" aria-selected={tab === "canvas"} className={tab === "canvas" ? "active" : ""} onClick={() => setTab("canvas")}>Canvas</button>
           <button role="tab" aria-selected={tab === "media"} className={tab === "media" ? "active" : ""} onClick={() => setTab("media")}>Media</button>
           <button role="tab" aria-selected={tab === "study"} className={tab === "study" ? "active" : ""} onClick={() => setTab("study")}>Study</button>
@@ -141,8 +146,9 @@ function Studio() {
         </ul>
       ) : null}
       <main>
-        {tab === "book" ? <BookView chapters={data.chapters} initial={launch.get("book") ?? undefined} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} /> : null}
+        {tab === "book" ? <BookView key={bookFile ?? ""} chapters={data.chapters} initial={bookFile} sound={sound} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} /> : null}
         {tab === "canvas" ? <CanvasView key={sceneId} sceneId={sceneId} chapters={data.chapters} sound={sound} penDefault={shape?.shape === "desk"} /> : null}
+        {tab === "map" ? <MapView onOpenChapter={(file) => { setBookFile(file); setTab("book") }} /> : null}
         {tab === "sources" ? <SourcesView /> : null}
         {tab === "media" ? <MediaView initial={launch.get("media") ?? undefined} sound={sound} /> : null}
         {tab === "study" ? <StudyView pomodoro={pomodoro} onFocus={enterFocus} /> : null}

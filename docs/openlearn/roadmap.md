@@ -6,6 +6,29 @@ course packs). Mockups live in the "OpenLearn UI concepts" design canvas.
 
 ## Planned
 
+### Self-learning: any book into a course
+
+Turn a book or any material into an interactive course, with the learner
+and the agents co-designing the companion book's form and building
+assessments of any kind. Courses and self-learning share one interface:
+`course.json` gains an `origin` (Class or Self-study), and only structure,
+pacing, authority and starting level differ. OpenLearn ships the tools,
+never per-subject formats chosen for the learner.
+
+- Base (S1): self-study start from a book, EPUB and HTML ingestion, a
+  learning map with prerequisites, a companion book with reading levels
+  and learner-designed chapter templates, new book blocks (tables,
+  matching, embedded cards, worked examples, code cells, audio,
+  dialogues), a general activity format with pluggable checkers
+  (expression, tests, rubric, self, upload, multi-step), and the
+  setup, book-design and assessment-designer skills.
+- Depth (S2): speech checking and spoken drills, Plan board pacing for
+  self-study, placement re-checks, activity sets in course packs.
+- Polish (S3): Outline homepage and themes for self-study, a map
+  visualizer.
+
+Design: [self-learning.md](self-learning.md).
+
 ### Course plan board (Kanban)
 
 A board the tutor fills with recommended study actions, so the week's

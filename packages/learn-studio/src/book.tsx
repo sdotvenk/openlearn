@@ -4,6 +4,7 @@ import { bookRuntimeSource } from "../dist/book-runtime.js"
 import { api, apiAssetDataUrl, apiParsed, htmlResultSchema, type Chapter } from "./api.js"
 import { speakForBook, stopBookSpeech } from "./book-speech.js"
 import { BLOCK_GALLERY_FILE, blockGalleryHtml } from "./gallery.js"
+import { Contents, type OutlineChapter, type Spot } from "./library.js"
 
 const speakRequestSchema = z.object({ text: z.string().max(4000), lang: z.string().max(40).optional(), rate: z.number().min(0.5).max(1.5).optional(), voice: z.number().int().min(0).max(20).optional() })
 
@@ -28,7 +29,7 @@ export function chapterDocument(html: string, themeCss = ""): string {
   return /<\/body>/i.test(withHead) ? withHead.replace(/<\/body>/i, () => `${runtime}</body>`) : `${withHead}${runtime}`
 }
 
-export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: ReactNode; onToggleAside?: () => void; onSelect?: (text: string, olId: string) => void; onMakeApp?: (text: string, olId: string, file: string) => void; apps?: { id: string; title: string; glyph: string }[]; onOpenApp?: (id: string) => void; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void }) {
+export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: ReactNode; onToggleAside?: () => void; onSelect?: (text: string, olId: string) => void; onMakeApp?: (text: string, olId: string, file: string) => void; apps?: { id: string; title: string; glyph: string }[]; onOpenApp?: (id: string) => void; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void; outline?: OutlineChapter[]; target?: { olId?: string; nonce: number }; onGo?: (spot: Spot) => void }) {
   const [file, setFile] = useState(props.initial ?? props.chapters[0]?.file ?? "")
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -40,6 +41,10 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
   const [bookMin, setBookMin] = useState(false)
   const minimized = Boolean(props.aside) && bookMin
   const pending = useRef(new Map<string, Pending>())
+  const [tocOpen, setTocOpen] = useState(() => !window.matchMedia("(max-width: 700px)").matches)
+  const [current, setCurrent] = useState<string | undefined>(undefined)
+  const ready = useRef(false)
+  const goal = useRef(props.target?.olId)
 
   const sound = useRef(props.sound)
   sound.current = props.sound
@@ -58,6 +63,11 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
   const srcDoc = useMemo(() => (html === null ? undefined : chapterDocument(html, props.themeCss)), [html, props.themeCss])
 
   const toFrame = (message: Record<string, unknown>) => frame.current?.contentWindow?.postMessage(message, "*")
+  useEffect(() => {
+    goal.current = props.target?.olId
+    if (ready.current && goal.current) toFrame({ type: "goto", olId: goal.current })
+  }, [props.target?.nonce])
+  useEffect(() => { ready.current = false }, [srcDoc])
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -72,6 +82,11 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
         }
       }
       if (data.type === "clear") setSelection(null)
+      if (data.type === "ready") {
+        ready.current = true
+        if (goal.current) toFrame({ type: "goto", olId: goal.current })
+      }
+      if (data.type === "position" && "olId" in data) setCurrent(String(data.olId))
       if ("requestId" in data && (data.type === "asset" || data.type === "speak" || data.type === "cards-add")) {
         const requestId = String(data.requestId)
         const reply = (task: Promise<unknown>) => task.then(
@@ -139,34 +154,56 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
     )
   }
   const frameBox = frame.current?.getBoundingClientRect()
+  const chapter = props.outline?.find((entry) => entry.file === file)
+  const section = chapter?.sections.find((entry) => entry.olId === current)
+  const showToc = tocOpen && !props.aside && Boolean(props.outline?.length)
+  const lead = showToc ? "268px" : "52px"
+  const go = (spot: Spot) => {
+    if (window.matchMedia("(max-width: 700px)").matches) setTocOpen(false)
+    if (spot.file !== file) {
+      if (props.onGo) props.onGo(spot)
+      else setFile(spot.file)
+      return
+    }
+    goal.current = spot.olId
+    if (spot.olId) toFrame({ type: "goto", olId: spot.olId })
+  }
+  const columns = props.aside ? (minimized ? `${lead} 56px 18px minmax(0, 1fr)` : `${lead} minmax(0, ${1 - asideShare}fr) 18px minmax(0, ${asideShare}fr)`) : `${lead} minmax(0, 1fr)`
   return (
-    <div className={props.aside ? "book with-aside" : "book"} ref={split} style={props.aside ? { gridTemplateColumns: minimized ? "52px 56px 18px minmax(0, 1fr)" : `52px minmax(0, ${1 - asideShare}fr) 18px minmax(0, ${asideShare}fr)` } : undefined}>
-      <nav className="chapters" aria-label="Chapters">
-        {props.chapters.map((chapter, index) => (
-          <button key={chapter.file} type="button" title={chapter.title} aria-current={chapter.file === file ? "page" : undefined} className={chapter.file === file ? "active" : ""} onClick={() => setFile(chapter.file)}><span className="rail-n">{index + 1}</span><span className="rail-title">{chapter.title}</span></button>
-        ))}
-        <button type="button" className={file === BLOCK_GALLERY_FILE ? "active gallery-link" : "gallery-link"} onClick={() => setFile(BLOCK_GALLERY_FILE)}>Book blocks</button>
-      </nav>
+    <div className={props.aside ? "book with-aside" : showToc ? "book with-toc" : "book"} ref={split} style={{ gridTemplateColumns: columns }}>
+      {showToc && props.outline ? <Contents outline={props.outline} file={file} current={current} onGo={go} onCollapse={() => setTocOpen(false)} /> : (
+        <nav className="chapters" aria-label="Chapters">
+          {props.outline?.length && !props.aside ? <button type="button" className="rail-open" aria-label="Show contents" title="Contents" onClick={() => setTocOpen(true)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg></button> : null}
+          {props.chapters.map((entry, index) => (
+            <button key={entry.file} type="button" title={entry.title} aria-current={entry.file === file ? "page" : undefined} className={entry.file === file ? "active" : ""} onClick={() => go({ file: entry.file })}><span className="rail-n">{index + 1}</span><span className="rail-title">{entry.title}</span></button>
+          ))}
+        </nav>
+      )}
       <div className={minimized ? "page minimized" : "page"}>
-        {minimized ? <button type="button" className="page-strip" onClick={() => setBookMin(false)} aria-label="Back to the book"><span>{props.chapters.find((chapter) => chapter.file === file)?.title ?? "Book"}</span></button> : null}
-        {props.apps?.length && !props.aside ? (
-          <div className="page-apps">
-            {props.apps.map((app) => <button key={app.id} type="button" className="page-app" title={app.title} aria-label={app.title} onClick={() => props.onOpenApp?.(app.id)}>{app.glyph}</button>)}
-          </div>
-        ) : null}
-        {props.onToggleAside && !props.aside ? <button type="button" className="aside-toggle" aria-label="Open the canvas beside the page" title="Canvas" onClick={props.onToggleAside}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M14 4v16" /></svg></button> : null}
-        {error ? <p className="status">{error}</p> : null}
-        {srcDoc ? <iframe ref={frame} title="Chapter" sandbox="allow-scripts" srcDoc={srcDoc} /> : <p className="status">Loading…</p>}
-        {selection && frameBox && file !== BLOCK_GALLERY_FILE ? (
-          <div className="selection-menu" role="toolbar" aria-label="Transform the selection" style={{ left: Math.max(8, Math.min(selection.rect.x, frameBox.width - 420)), top: selection.rect.bottom + 8 }}>
-            {ACTIONS.map((action) => <button key={action.id} type="button" onClick={() => run(action.id, action.label)}>{action.label}</button>)}
-            <button type="button" onClick={() => { props.onPinToCanvas(selection.text, file); setSelection(null) }}>Open on canvas</button>
-            {props.onMakeApp ? <button type="button" className="make-app" onClick={() => { props.onMakeApp?.(selection.text, selection.olId, file); setSelection(null) }}>Make an app</button> : null}
-            <form onSubmit={(event) => { event.preventDefault(); if (question.trim()) run("ask", "Answer", question.trim()) }}>
-              <input aria-label="Ask about the selection" placeholder="Ask about this…" value={question} onChange={(event) => setQuestion(event.target.value)} />
-            </form>
-          </div>
-        ) : null}
+        {minimized ? <button type="button" className="page-strip" onClick={() => setBookMin(false)} aria-label="Back to the book"><span>{props.chapters.find((entry) => entry.file === file)?.title ?? "Book"}</span></button> : null}
+        <div className="crumbs">
+          <span className="crumb-path">
+            {chapter ? <button type="button" className="crumb" onClick={() => go({ file, olId: chapter.sections[0]?.olId })}><span className="crumb-n">{chapter.number}</span>{chapter.title}</button> : <span className="crumb">{props.chapters.find((entry) => entry.file === file)?.title ?? ""}</span>}
+            {section ? <><span className="crumb-sep" aria-hidden="true">›</span><span className="crumb current"><span className="crumb-n">{section.number}</span>{section.title}</span></> : null}
+          </span>
+          <span className="push" />
+          {props.apps?.length && !props.aside ? props.apps.map((app) => <button key={app.id} type="button" className="page-app" title={app.title} aria-label={app.title} onClick={() => props.onOpenApp?.(app.id)}>{app.glyph}</button>) : null}
+          {props.onToggleAside && !props.aside ? <button type="button" className="aside-toggle" aria-label="Open the canvas beside the page" title="Canvas" onClick={props.onToggleAside}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M14 4v16" /></svg></button> : null}
+        </div>
+        <div className="page-body">
+          {error ? <p className="status">{error}</p> : null}
+          {srcDoc ? <iframe ref={frame} title="Chapter" sandbox="allow-scripts" srcDoc={srcDoc} /> : <p className="status">Loading…</p>}
+          {selection && frameBox && file !== BLOCK_GALLERY_FILE ? (
+            <div className="selection-menu" role="toolbar" aria-label="Transform the selection" style={{ left: Math.max(8, Math.min(selection.rect.x, frameBox.width - 420)), top: selection.rect.bottom + 8 }}>
+              {ACTIONS.map((action) => <button key={action.id} type="button" onClick={() => run(action.id, action.label)}>{action.label}</button>)}
+              <button type="button" onClick={() => { props.onPinToCanvas(selection.text, file); setSelection(null) }}>Open on canvas</button>
+              {props.onMakeApp ? <button type="button" className="make-app" onClick={() => { props.onMakeApp?.(selection.text, selection.olId, file); setSelection(null) }}>Make an app</button> : null}
+              <form onSubmit={(event) => { event.preventDefault(); if (question.trim()) run("ask", "Answer", question.trim()) }}>
+                <input aria-label="Ask about the selection" placeholder="Ask about this…" value={question} onChange={(event) => setQuestion(event.target.value)} />
+              </form>
+            </div>
+          ) : null}
+        </div>
       </div>
       {props.aside ? (
         <div

@@ -125,7 +125,38 @@ window.addEventListener("message", (event) => {
     })
   }
   if (data.type === "remove-preview" && "requestId" in data) previewFor(String(data.requestId))?.remove()
+  if (data.type === "goto" && "olId" in data) goTo(String(data.olId))
 })
+
+function goTo(olId: string) {
+  const target = document.querySelector<HTMLElement>(`[data-ol-id="${CSS.escape(olId)}"]`)
+  if (!target) return
+  target.scrollIntoView({ block: "start", behavior: "smooth" })
+  target.classList.remove("ol-flash")
+  void target.offsetWidth
+  target.classList.add("ol-flash")
+  window.setTimeout(() => target.classList.remove("ol-flash"), 1800)
+}
+
+function watchPosition() {
+  const headings = [...document.querySelectorAll<HTMLElement>("h2[data-ol-id], h3[data-ol-id]")]
+  if (!headings.length) return
+  let last = ""
+  const report = () => {
+    let current = headings[0]
+    for (const heading of headings) {
+      if (heading.getBoundingClientRect().top < 120) current = heading
+      else break
+    }
+    const olId = current?.dataset.olId ?? ""
+    if (olId && olId !== last) {
+      last = olId
+      post({ type: "position", olId })
+    }
+  }
+  window.addEventListener("scroll", report, { passive: true })
+  report()
+}
 
 document.addEventListener("mouseup", () => setTimeout(reportSelection, 0))
 document.addEventListener("touchend", () => setTimeout(reportSelection, 0))
@@ -135,4 +166,5 @@ document.addEventListener("keyup", (event) => {
 
 installStyles()
 enhance(document.body)
+watchPosition()
 post({ type: "ready" })

@@ -30,47 +30,89 @@ export function useChat(onApps: (apps: AppSummary[]) => void) {
       setMessages((current) => current.map((message) => (message.id === `${id}t` ? { ...message, text: cause instanceof Error ? cause.message : String(cause), pending: false, error: true } : message)))
     }).finally(() => setBusy(false))
   }
-  return { messages, busy, send }
+  const reset = () => { setMessages([]); setThreadId(undefined) }
+  return { messages, busy, send, reset }
 }
 
 export type Chat = ReturnType<typeof useChat>
 
-export function ChatPanel(props: { chat: Chat; context: ChatContext; chapterTitle?: string; appTitles: Record<string, string>; onClearSelection: () => void; onDropApp: (id: string) => void; onOpenApp: (id: string) => void; onClose: () => void }) {
+export type ChatMode = "bubble" | "panel" | "full"
+
+const CLOSE = <svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+const EXPAND = <svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" /></svg>
+const SHRINK = <svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7" /></svg>
+
+function InlineApp(props: { app: AppSummary; current?: AppSummary; onOpen: () => void; onChanged: () => void }) {
+  const app = props.current ?? props.app
+  if (!props.current) return <div className="chat-app gone"><span className="app-glyph">{app.glyph}</span>{app.title}</div>
+  return (
+    <div className="inline-app">
+      <div className="inline-app-head">
+        <span className="app-glyph">{app.glyph}</span><strong>{app.title}</strong>
+        <span className="push" />
+        {app.status === "draft" ? (
+          <>
+            <button type="button" onClick={() => void deleteApp(app.id).then(props.onChanged)}>Dismiss</button>
+            <button type="button" className="primary" onClick={() => void keepApp(app.id).then(props.onChanged)}>Keep</button>
+          </>
+        ) : null}
+        <button type="button" className="icon-only" aria-label="Open" title="Open" onClick={props.onOpen}>{EXPAND}</button>
+      </div>
+      <div className="inline-app-body"><HostedApp id={app.id} /></div>
+    </div>
+  )
+}
+
+export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatContext; chapterTitle?: string; appTitles: Record<string, string>; apps: AppSummary[]; onClearSelection: () => void; onDropApp: (id: string) => void; onOpenApp: (id: string) => void; onAppsChanged: () => void; onExpand: () => void; onShrink: () => void; onClose: () => void }) {
   const [text, setText] = useState("")
   const log = useRef<HTMLDivElement>(null)
-  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }) }, [props.chat.messages.length, props.chat.busy])
+  const input = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" }) }, [props.chat.messages.length, props.chat.busy, props.mode])
+  useEffect(() => { input.current?.focus() }, [props.mode])
   const submit = () => {
     if (!text.trim() || props.chat.busy) return
     props.chat.send(text.trim(), props.context)
     setText("")
   }
+  const full = props.mode === "full"
+  const empty = !props.chat.messages.length
   return (
-    <section className="chat sheet" aria-label="Chat">
+    <section className={`chat sheet mode-${props.mode}${empty ? " empty" : ""}`} aria-label="Chat">
       <div className="chat-head">
         <h2>Ask</h2>
-        <button type="button" className="icon-only" aria-label="Close" onClick={props.onClose}><svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        <span className="push" />
+        {full && !empty ? <button type="button" className="ghost" onClick={props.chat.reset}>New chat</button> : null}
+        {full ? <button type="button" className="icon-only" aria-label="Back" title="Back" onClick={props.onShrink}>{SHRINK}</button> : <button type="button" className="icon-only" aria-label="Full screen" title="Full screen" onClick={props.onExpand}>{EXPAND}</button>}
+        {full ? null : <button type="button" className="icon-only" aria-label="Close" onClick={props.onClose}>{CLOSE}</button>}
       </div>
       <div className="chat-log" ref={log}>
-        {props.chat.messages.map((message) => (
-          <div key={message.id} className={`chat-turn ${message.from}${message.error ? " error" : ""}`}>
-            {message.pending ? <span className="typing" aria-label="Working"><span /><span /><span /></span> : <p>{message.text}</p>}
-            {message.apps?.length ? (
-              <div className="chat-apps">
-                {message.apps.map((app) => <button key={app.id} type="button" className="chat-app" onClick={() => props.onOpenApp(app.id)}><span className="app-glyph">{app.glyph}</span>{app.title}</button>)}
-              </div>
-            ) : null}
+        <div className="chat-column">
+          {props.chat.messages.map((message) => (
+            <div key={message.id} className={`chat-turn ${message.from}${message.error ? " error" : ""}`}>
+              {message.pending ? <span className="typing" aria-label="Working"><span /><span /><span /></span> : <p>{message.text}</p>}
+              {message.apps?.length && full ? message.apps.map((app) => <InlineApp key={app.id} app={app} current={props.apps.find((entry) => entry.id === app.id)} onOpen={() => props.onOpenApp(app.id)} onChanged={props.onAppsChanged} />) : null}
+              {message.apps?.length && !full ? (
+                <div className="chat-apps">
+                  {message.apps.map((app) => <button key={app.id} type="button" className="chat-app" onClick={() => props.onOpenApp(app.id)}><span className="app-glyph">{app.glyph}</span>{app.title}</button>)}
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="chat-foot">
+        <div className="chat-column">
+          <div className="chat-context">
+            {props.context.chapter && props.chapterTitle ? <span className="ctx">{props.chapterTitle}</span> : null}
+            {props.context.selection ? <span className="ctx">“{excerpt(props.context.selection, 40)}”<button type="button" aria-label="Remove" onClick={props.onClearSelection}>×</button></span> : null}
+            {props.context.apps.map((id) => <span key={id} className="ctx app">{props.appTitles[id] ?? id}<button type="button" aria-label="Remove" onClick={() => props.onDropApp(id)}>×</button></span>)}
           </div>
-        ))}
+          <form className="chat-input" onSubmit={(event) => { event.preventDefault(); submit() }}>
+            <textarea ref={input} aria-label="Message" rows={full ? 3 : 2} value={text} placeholder="Make me…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); submit() } if (event.key === "Escape" && !full) props.onClose() }} />
+            <button type="submit" className="primary" disabled={!text.trim() || props.chat.busy} aria-label="Send">↑</button>
+          </form>
+        </div>
       </div>
-      <div className="chat-context">
-        {props.context.chapter && props.chapterTitle ? <span className="ctx">{props.chapterTitle}</span> : null}
-        {props.context.selection ? <span className="ctx">“{excerpt(props.context.selection, 40)}”<button type="button" aria-label="Remove" onClick={props.onClearSelection}>×</button></span> : null}
-        {props.context.apps.map((id) => <span key={id} className="ctx app">{props.appTitles[id] ?? id}<button type="button" aria-label="Remove" onClick={() => props.onDropApp(id)}>×</button></span>)}
-      </div>
-      <form className="chat-input" onSubmit={(event) => { event.preventDefault(); submit() }}>
-        <textarea aria-label="Message" rows={2} value={text} placeholder="Make me…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); submit() } }} />
-        <button type="submit" className="primary" disabled={!text.trim() || props.chat.busy} aria-label="Send">↑</button>
-      </form>
     </section>
   )
 }

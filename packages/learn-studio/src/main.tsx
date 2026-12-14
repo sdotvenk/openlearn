@@ -19,21 +19,23 @@ import { PHASE_AMOUNT, chapterThemeCss, cssVariables, installFonts, resolveColor
 import { ThemeStudio } from "./theme-studio.js"
 import { AppHostContext, HostedApp, useApps, type AppSummary } from "./apps.js"
 import { AppLibrary, AppPopup, ChatPanel, useChat } from "./chat.js"
+import { MaterialsView, MaterialViewer, SearchPalette, SearchGlyph, useMaterials, useOutline, type MaterialSpot, type Spot } from "./library.js"
 
 const SHAPE_LABELS: Record<string, string> = { standard: "Standard", desk: "Desk session", voice: "Voice", glance: "Quick check", companion: "Lecture companion", "wind-down": "Wind-down" }
 const REPORT_EVERY_MS = 5 * 60_000
 
-type Tab = "home" | "book" | "plan" | "practice" | "study" | "canvas" | "media" | "sources" | "voice" | "map"
-const LABELS: Record<Tab, string> = { home: "Home", book: "Book", plan: "Plan", practice: "Practice", study: "Study", canvas: "Canvas", media: "Media", sources: "Sources", voice: "Voice", map: "Learning map" }
+type Tab = "home" | "chat" | "book" | "materials" | "plan" | "practice" | "study" | "canvas" | "media" | "sources" | "voice" | "map"
+const LABELS: Record<Tab, string> = { home: "Home", chat: "Ask", book: "Book", materials: "Materials", plan: "Plan", practice: "Practice", study: "Study", canvas: "Canvas", media: "Media", sources: "Sources", voice: "Voice", map: "Learning map" }
 type Section = Tab
-const SWITCHER: Section[] = ["home", "book", "plan", "practice", "study", "canvas", "media", "voice"]
-const PHONE_TABS: Section[] = ["home", "book", "study", "plan", "voice"]
-const MORE_TABS: Section[] = ["practice", "canvas", "media", "sources", "map"]
+const SWITCHER: Section[] = ["home", "chat", "book", "materials", "plan", "practice", "study", "canvas", "media", "voice"]
+const PHONE_TABS: Section[] = ["home", "chat", "book", "plan"]
+const MORE_TABS: Section[] = ["materials", "study", "voice", "practice", "canvas", "media", "sources", "map"]
 type IconName = Section | "more" | "chat" | "apps" | "theme" | "desk" | "lecture" | "moving" | "sound" | "inbox" | "sun" | "moon" | "close"
 
 const ICONS: Record<IconName, ReactNode> = {
   home: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
   book: <path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14" />,
+  materials: <><rect x="6" y="3" width="14" height="14" rx="2" /><path d="M4 7v12a2 2 0 0 0 2 2h12M10 8h6M10 12h4" /></>,
   study: <><rect x="4" y="6" width="13" height="10" rx="2" /><path d="M8 19h11a1 1 0 0 0 1-1V9" /></>,
   plan: <><rect x="3" y="4" width="5" height="16" rx="1.5" /><rect x="10" y="4" width="5" height="11" rx="1.5" /><rect x="17" y="4" width="4" height="7" rx="1.5" /></>,
   voice: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
@@ -79,7 +81,7 @@ function Popover(props: { onClose: () => void; className?: string; children: Rea
 }
 
 function initialTab(): Tab {
-  for (const tab of ["practice", "map", "plan", "sources", "voice", "media", "study", "canvas", "book"] as const) if (launch.get(tab)) return tab
+  for (const tab of ["practice", "map", "plan", "sources", "voice", "media", "study", "canvas", "book", "materials", "chat"] as const) if (launch.get(tab)) return tab
   return "home"
 }
 
@@ -109,7 +111,14 @@ function Studio() {
   const [sound, setSound] = useState(true)
   const [open, setOpen] = useState<"course" | "context" | "inbox" | null>(null)
   const [selection, setSelection] = useState<{ text: string; olId: string } | null>(null)
-  const [chatOpen, setChatOpen] = useState(false)
+  const [chatMode, setChatMode] = useState<"closed" | "bubble" | "panel">(launch.get("ask") === "panel" ? "panel" : launch.get("ask") ? "bubble" : "closed")
+  const [chatBack, setChatBack] = useState<Tab>("home")
+  const [bookTarget, setBookTarget] = useState<{ olId?: string; nonce: number }>({ olId: launch.get("at") ?? undefined, nonce: 0 })
+  const [materialSpot, setMaterialSpot] = useState<MaterialSpot | null>(launch.get("file") ? { path: launch.get("file") ?? "", locator: launch.get("locator") ?? undefined } : null)
+  const [besideMaterial, setBesideMaterial] = useState<MaterialSpot | null>(null)
+  const [spotNonce, setSpotNonce] = useState(0)
+  const [showSearch, setShowSearch] = useState(launch.get("search") !== null)
+  const [outlineRevision, setOutlineRevision] = useState(0)
   const [chatApps, setChatApps] = useState<string[]>([])
   const [popupId, setPopupId] = useState<string | null>(launch.get("app"))
   const [showLibrary, setShowLibrary] = useState(false)
@@ -122,15 +131,35 @@ function Studio() {
   const narrow = useNarrow()
   const theme = useTheme(workspace)
   const { apps, refresh: refreshApps } = useApps()
+  const outline = useOutline(outlineRevision)
+  const files = useMaterials()
+  const tabRef = useRef(tab)
+  tabRef.current = tab
   const chat = useChat((changed: AppSummary[]) => {
     void refreshApps()
     const draft = changed.find((app) => app.status === "draft")
-    if (draft) setPopupId(draft.id)
+    if (draft && tabRef.current !== "chat") setPopupId(draft.id)
     setSceneRevision((value) => value + 1)
   })
   const toggle = (which: "course" | "context" | "inbox") => setOpen(open === which ? null : which)
 
   useEffect(() => installFonts(), [])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const typing = event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName))
+      if ((event.key === "k" && (event.metaKey || event.ctrlKey)) || (event.key === "/" && !typing)) {
+        event.preventDefault()
+        setShowSearch(true)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
+  const exchanges = chat.messages.filter((message) => message.from === "student").length
+  useEffect(() => {
+    if (chatMode === "bubble" && exchanges >= 2) setChatMode("panel")
+    if (chatMode === "panel" && exchanges >= 4 && tab !== "chat") expandChat()
+  }, [exchanges])
   useEffect(() => {
     const onChange = () => { if (!document.fullscreenElement) setFocus(false) }
     document.addEventListener("fullscreenchange", onChange)
@@ -139,7 +168,13 @@ function Studio() {
 
   const bookCss = useMemo(() => chapterThemeCss(cssVariables(resolveColors(theme.choice, PHASE_AMOUNT[theme.phase]), PHASE_AMOUNT[theme.phase], theme.choice.fonts)), [JSON.stringify(theme.choice), theme.phase])
 
-  const go = (next: Tab) => { setTab(next); setShowMore(false) }
+  const go = (next: Tab) => {
+    if (next === "chat" && tab !== "chat") { setChatBack(tab); setChatMode("closed") }
+    setTab(next)
+    setShowMore(false)
+  }
+  const expandChat = () => { if (tab !== "chat") setChatBack(tab); setChatMode("closed"); setTab("chat") }
+  const shrinkChat = () => { setTab(chatBack === "chat" ? "home" : chatBack); setChatMode("panel") }
   const enterFocus = () => {
     setFocus(true)
     if (tab === "study") setTab("book")
@@ -150,7 +185,7 @@ function Studio() {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
   }
 
-  const refresh = () => apiParsed(studioStateSchema, "/state").then(setData, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
+  const refresh = () => apiParsed(studioStateSchema, "/state").then((next) => { setData(next); setOutlineRevision((value) => value + 1) }, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
   useEffect(() => { void refresh() }, [])
 
   useEffect(() => {
@@ -184,6 +219,25 @@ function Studio() {
   const markDone = (id: string) => void api(`/handoffs/${id}/done`, { body: {} }).then(() => setHandoffs((current) => current.filter((entry) => entry.id !== id)))
   const forget = (statement: string) => void apiParsed(learnerSchema, "/forget", { body: { statement } }).then(() => refresh())
   const openChapter = (file: string) => { setBookFile(file); setTab("book") }
+  const openSpot = (spot: Spot) => {
+    setBookFile(spot.file)
+    setBookTarget({ olId: spot.olId, nonce: bookTarget.nonce + 1 })
+    setTab("book")
+  }
+  const openMaterial = (spot: MaterialSpot) => {
+    setSpotNonce((value) => value + 1)
+    if (tab === "book" && !narrow) {
+      setBesideMaterial(spot)
+      setBeside("material")
+      return
+    }
+    setMaterialSpot(spot)
+    go("materials")
+  }
+  const askNow = (text: string) => {
+    if (tab !== "chat") setChatMode(chatMode === "closed" ? "bubble" : chatMode)
+    chat.send(text, chatContext())
+  }
   const chatContext = () => ({
     ...(tab === "book" && bookFile ? { chapter: bookFile } : {}),
     ...(tab === "book" && selection ? { olId: selection.olId, selection: selection.text } : {}),
@@ -192,10 +246,10 @@ function Studio() {
   })
   const makeApp = (text: string, olId: string, file: string) => {
     setSelection({ text, olId })
-    setChatOpen(true)
+    setChatMode("bubble")
     chat.send("Make me an app to explore this passage.", { chapter: file, olId, selection: text, apps: [] })
   }
-  const askAbout = (id: string) => { setChatApps([id]); setChatOpen(true); setShowLibrary(false) }
+  const askAbout = (id: string) => { setChatApps([id]); if (tab !== "chat") setChatMode("bubble"); setShowLibrary(false) }
   const openTarget = (target: Target) => {
     if (target.tab === "book" && target.file) openChapter(target.file)
     else if (target.tab === "practice") { setPracticeKey(target.activity); setTab("practice") }
@@ -213,22 +267,41 @@ function Studio() {
   const sceneSelect = data.scenes.length > 1 ? <select className="scene-select" aria-label="Canvas" value={sceneId} onChange={(event) => setSceneId(event.target.value)}>{data.scenes.map((scene) => <option key={scene.id} value={scene.id}>{scene.title}</option>)}</select> : null
   const besideApps = apps.filter((app) => app.status === "kept" && app.origin.kind === "book" && app.origin.file === bookFile)
   const appContext = { chapter: bookFile, selection: selection?.text }
+  const besideFile = files?.find((file) => file.path === besideMaterial?.path)
   const besidePanel = beside ? (
     <div className="beside">
       <div className="beside-head" role="tablist" aria-label="Beside the page">
         <button type="button" role="tab" aria-selected={beside === "canvas"} title="Canvas" aria-label="Canvas" onClick={() => setBeside("canvas")}><Icon name="canvas" /></button>
+        {besideMaterial ? <button type="button" role="tab" aria-selected={beside === "material"} title="Course file" aria-label="Course file" onClick={() => setBeside("material")}><Icon name="materials" /></button> : null}
         {besideApps.map((app) => <button key={app.id} type="button" role="tab" aria-selected={beside === app.id} title={app.title} aria-label={app.title} onClick={() => setBeside(app.id)}><span className="app-glyph">{app.glyph}</span></button>)}
         <span className="push" />
         {beside === "canvas" ? sceneSelect : null}
         <button type="button" aria-label="Close" title="Close" onClick={() => setBeside(null)}><Icon name="close" /></button>
       </div>
-      {beside === "canvas" ? canvasView() : <HostedApp key={beside} id={beside} />}
+      {beside === "canvas" ? canvasView() : beside === "material" ? besideFile ? <MaterialViewer file={besideFile} locator={besideMaterial?.path === besideFile.path ? besideMaterial.locator : undefined} nonce={spotNonce} files={files ?? []} onPick={(path) => setBesideMaterial({ path })} /> : null : <HostedApp key={beside} id={beside} />}
     </div>
   ) : null
 
   const popupApp = apps.find((app) => app.id === popupId)
   const host = { variables: theme.variables, context: appContext, openChapter, revision: (id: string) => apps.find((app) => app.id === id)?.updatedAt ?? "" }
   const chapterTitle = (file: string) => data.chapters.find((chapter) => chapter.file === file)?.title ?? file
+  const chatPanel = (mode: "bubble" | "panel" | "full") => (
+    <ChatPanel
+      chat={chat}
+      mode={mode}
+      context={mode === "full" ? { apps: chatApps } : chatContext()}
+      chapterTitle={bookFile ? chapterTitle(bookFile) : undefined}
+      appTitles={Object.fromEntries(apps.map((app) => [app.id, app.title]))}
+      apps={apps}
+      onClearSelection={() => setSelection(null)}
+      onDropApp={(id) => setChatApps(chatApps.filter((entry) => entry !== id))}
+      onOpenApp={setPopupId}
+      onAppsChanged={() => { void refreshApps(); setSceneRevision((value) => value + 1) }}
+      onExpand={expandChat}
+      onShrink={shrinkChat}
+      onClose={() => setChatMode("closed")}
+    />
+  )
   return (
     <AppHostContext.Provider value={host}>
     <div className={`studio${focus ? " focus" : ""} phase-${theme.phase}`}>
@@ -265,7 +338,8 @@ function Studio() {
         </nav>
         <div className="head-tools">
           {pomodoro.phase !== "idle" && !focus && tab !== "study" ? <TimerControls pomodoro={pomodoro} compact /> : null}
-          <button type="button" className="icon-button" aria-label="Ask" aria-expanded={chatOpen} onClick={() => setChatOpen(!chatOpen)}><Icon name="chat" /></button>
+          <button type="button" className="search-pill" aria-label="Search" onClick={() => setShowSearch(true)}><SearchGlyph /><span>Search</span></button>
+          {tab !== "chat" ? <button type="button" className={chatMode === "closed" ? "icon-button" : "icon-button on"} aria-label="Ask" aria-expanded={chatMode !== "closed"} onClick={() => setChatMode(chatMode === "closed" ? "bubble" : "closed")}><Icon name="chat" /></button> : null}
           <div className="tool">
             <button type="button" className={choices.moving || choices.lecture || choices.freeMinutes ? "icon-button on" : "icon-button"} aria-label="Where you are" title={shape ? SHAPE_LABELS[shape.shape] ?? shape.shape : "Where you are"} aria-expanded={open === "context"} onClick={() => toggle("context")}>
               <Icon name={choices.lecture ? "lecture" : choices.moving ? "moving" : "desk"} />
@@ -308,7 +382,9 @@ function Studio() {
       {shape?.announce && !focus ? <p className="announce" role="status">{shape.announce}</p> : null}
       <main className={`board tab-${tab}`}>
         {tab === "home" ? <HomeView state={data} courseTitle={title || "Course"} onOpenChapter={openChapter} onPractice={() => go("practice")} onEditMap={() => go("map")} onPlan={() => go("plan")} /> : null}
-        {tab === "book" ? <BookView key={bookFile ?? ""} chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} aside={!narrow ? besidePanel : undefined} onToggleAside={narrow ? undefined : () => setBeside(beside ? null : "canvas")} onSelect={(text, olId) => setSelection({ text, olId })} onMakeApp={makeApp} apps={besideApps.map((app) => ({ id: app.id, title: app.title, glyph: app.glyph }))} onOpenApp={(id) => setBeside(id)} onFile={setBookFile} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} /> : null}
+        {tab === "book" ? <BookView key={bookFile ?? ""} chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} aside={!narrow ? besidePanel : undefined} onToggleAside={narrow ? undefined : () => setBeside(beside ? null : "canvas")} onSelect={(text, olId) => setSelection({ text, olId })} onMakeApp={makeApp} apps={besideApps.map((app) => ({ id: app.id, title: app.title, glyph: app.glyph }))} onOpenApp={(id) => setBeside(id)} onFile={setBookFile} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} outline={outline} target={bookTarget} onGo={openSpot} /> : null}
+        {tab === "materials" ? <div className="sheet-wrap full"><MaterialsView files={files} spot={materialSpot} nonce={spotNonce} onSpot={(spot) => { setMaterialSpot(spot); setSpotNonce((value) => value + 1) }} onBeside={narrow ? undefined : (spot) => { setBesideMaterial(spot); setBeside("material"); setTab("book") }} /></div> : null}
+        {tab === "chat" ? chatPanel("full") : null}
         {tab === "plan" ? <PlanView courseKey={workspace} course={shortTitle} color={theme.colors.accent} state={data} onOpen={openTarget} /> : null}
         {tab === "canvas" ? <div className="sheet-wrap full">{sceneSelect}{canvas}</div> : null}
         {tab === "map" ? <div className="sheet-wrap"><MapView onOpenChapter={openChapter} /></div> : null}
@@ -335,18 +411,8 @@ function Studio() {
           </div>
         </div>
       ) : null}
-      {chatOpen ? (
-        <ChatPanel
-          chat={chat}
-          context={chatContext()}
-          chapterTitle={bookFile ? chapterTitle(bookFile) : undefined}
-          appTitles={Object.fromEntries(apps.map((app) => [app.id, app.title]))}
-          onClearSelection={() => setSelection(null)}
-          onDropApp={(id) => setChatApps(chatApps.filter((entry) => entry !== id))}
-          onOpenApp={setPopupId}
-          onClose={() => setChatOpen(false)}
-        />
-      ) : null}
+      {chatMode !== "closed" && tab !== "chat" ? chatPanel(chatMode) : null}
+      {showSearch ? <SearchPalette outline={outline} files={files} apps={apps.filter((app) => app.status === "kept")} onBook={openSpot} onMaterial={openMaterial} onApp={setPopupId} onAsk={askNow} onClose={() => setShowSearch(false)} /> : null}
       {popupApp ? (
         <AppPopup
           app={popupApp}

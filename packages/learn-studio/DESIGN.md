@@ -9,3 +9,5 @@ These rules apply to the learn studio and follow the repository's `DESIGN.md`. W
 - **Fits the screen.** Content scales to its container: the canvas fits its width, panels resize, and nothing is clipped at any width down to a phone.
 - **Continuity.** You can always get back where you were in one step. The book collapses to a strip beside the canvas and comes back with one click, and pop-ups keep the page underneath.
 - **The sandbox is the product.** Anything the tutor makes (apps, documents, practice, lessons) appears where it belongs: apps made while reading are anchored to that passage, and the rest go on the canvas. Drafts pop up to keep or dismiss, and kept items can be changed or deleted later.
+- **Everything is findable.** One search covers chapters, sections, equations, the text, the original course files and apps. Every place in the book has a number and a path shown above the page, and the original lectures are one step away from the passage that uses them.
+- **Chat is a place, not a widget.** Chat starts small next to its button, grows as the conversation grows, and becomes a full tab. It always offers the way back to where you were.

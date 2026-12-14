@@ -438,6 +438,51 @@ Pictures and sound must be files under materials/, textbook/, notes/ or slides/,
 - Book designs travel in course packs, so a learner can share the form of their book without sharing the book.
 `;
 
+const ASSESSMENT_DESIGNER_SKILL = `---
+name: "assessment-designer"
+description: "Design practice and assessments with the learner: quizzes, drills, homework, exams, projects, essays, labs, recitals, or anything else that proves what they want to prove, built from parts the studio can check. Use when the learner wants practice, a test, homework or a project, or asks how to check what they have learned."
+---
+
+# Assessment designer
+
+OpenLearn gives you a general activity format and a set of checkers. What gets built is up to the learner. Never decide the kind of practice from the subject alone.
+
+## 1. Ask first
+
+A few questions, then stop and listen:
+- What do they want to be able to show? Tie it to concepts on the learning map (map_read) or the tutor's subskills.
+- How do they want to be tested: quick checks, problems, writing, building something, speaking, performing, a timed exam, a long project with milestones?
+- How hard, how long, and how often (once, repeating every few days, or spaced repetition)?
+- In a class, also read .openlearn/instructor-profile.md and mirror how the instructor tests. In tutor learning mode, never turn graded coursework into an activity with its answers.
+
+## 2. Draft
+
+Each activity is a set of parts, and each part is checked one way:
+
+| Check | Use it for |
+|---|---|
+| choice | one right option, or several when answer is a list |
+| numeric | a number, with a tolerance and unit |
+| short | a word or phrase; list accepted answers, and anything else is compared with the model answer by the learner |
+| expression | a math expression; any equivalent form is right (variables default to x) |
+| tests | code or anything a command can check: give starter files and a test command run without a shell in work/<id>/; it passes on exit 0. The learner approves the exact command before it first runs |
+| rubric | writing, proofs, designs, translations, explanations: criteria with point levels, graded by the model with reasons; the learner can dispute a grade |
+| self | recall, reflection, performance or practice logs the learner judges themselves, with optional labels for each score |
+| upload | a photo or file of work done away from the screen (handwriting, drawings, recordings); graded by a rubric, or by the learner when there is none |
+
+Long activities (projects, homework sets) are several parts, each with an optional due date as a milestone. Use activity_save; new activities are drafts. Cite the source for every question taken from it.
+
+## 3. Agree
+
+Tell the learner the drafts are in the studio's Practice tab (open_studio), where they can accept, try or remove each one, and ask what to change. Revise with activity_save. Mark one accepted with activity_status only when the learner says yes in chat.
+
+## 4. Afterwards
+
+- Read results with activity_results and activity_list. Turn repeated mistakes into flashcards or a short follow-up activity, and update tutor progress.
+- When the learner disputes a grade, look at the work, explain, and if they are right, record a corrected result with activity_grade.
+- For checks done in conversation (an oral exam, a code review, a performance), record the result with activity_grade.
+`;
+
 const FLASHCARDS_SKILL = `---
 name: "flashcards"
 description: "Make spaced-repetition flashcards from the course materials and run review sessions. Use when the student wants flashcards, wants to memorise definitions, formulas or facts, or asks what to review today."
@@ -533,6 +578,7 @@ export const COURSE_SKILLS: CourseSkill[] = [
   { name: "self-study-setup", files: { "SKILL.md": SELF_STUDY_SETUP_SKILL } },
   { name: "subject-profile", files: { "SKILL.md": SUBJECT_PROFILE_SKILL } },
   { name: "book-design", files: { "SKILL.md": BOOK_DESIGN_SKILL } },
+  { name: "assessment-designer", files: { "SKILL.md": ASSESSMENT_DESIGNER_SKILL } },
   { name: "formula-sheet", files: { "SKILL.md": FORMULA_SHEET_SKILL } },
   { name: "problem-toolkit", files: { "SKILL.md": PROBLEM_TOOLKIT_SKILL } },
   { name: "media-studio", files: { "SKILL.md": MEDIA_STUDIO_SKILL } },

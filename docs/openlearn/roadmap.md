@@ -20,7 +20,7 @@ never per-subject formats chosen for the learner.
   and learner-designed chapter templates, new book blocks (tables,
   matching, embedded cards, worked examples, code cells, audio,
   dialogues), a general activity format with pluggable checkers
-  (expression, tests, rubric, self, upload, multi-step), and the
+  (expression, tests, rubric, self, upload, multi-part with milestones), and the
   setup, book-design and assessment-designer skills.
 - Depth (S2): speech checking and spoken drills, Plan board pacing for
   self-study, placement re-checks, activity sets in course packs.

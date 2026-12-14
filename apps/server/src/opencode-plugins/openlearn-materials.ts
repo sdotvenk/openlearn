@@ -4,6 +4,7 @@ import { z } from "zod";
 import { appendAgentInstructions, createInstructionSection } from "./agent-instruction-compose.js";
 import { COURSE_MANIFEST_FILENAME, INDEXED_FOLDERS, courseKindSchema, courseOriginSchema, readCourseManifest, setUpCourseWorkspace, type CourseManifest } from "../openlearn/course.js";
 import { indexMaterials, loadIndex, outlineOf, readUnit, saveTranscript, searchIndex } from "../openlearn/materials.js";
+import { activitiesSummaryText, activityObjectSchema, activityStatusSchema, activitySummaries, readActivity, readAttempts, recordAttempt, saveActivity, setActivityStatus, summarize } from "../openlearn/activities.js";
 import { conceptStatusSchema, learningMapObjectSchema, mapSummary, mapView, saveLearningMap, setConceptStatus } from "../openlearn/learning-map.js";
 import { recordActivity } from "../openlearn/preferences.js";
 import { addCards, cardInputSchema, flashcardSummary, listDecks } from "../openlearn/flashcards.js";
@@ -57,7 +58,7 @@ function bounded(text: string): string {
 
 const SELF_STUDY_RULES = `- This is a self-study course: the learner runs it, from a book or other material they brought (usually under materials/books/), toward their own goal and at their own pace. There is no instructor; where the class skills mention the instructor profile, use .openlearn/subject-profile.md and the source's own notation instead.
 - The learning map (.openlearn/map.json, read it with map_read) is the course's spine: units and concepts with prerequisites and citations into the source. If there is no map yet, or no subject profile, follow the self-study-setup skill before teaching.
-- Never choose a format for the learner because of the subject. How the companion book looks (which book blocks, how much prose, what each chapter contains) is agreed with the learner through the book-design skill and saved in .openlearn/book-design.md; until a design is accepted, ask before writing a chapter. The same goes for activities and assessments: ask what the learner wants to prove and how, then draft, and keep only what they accept.
+- Never choose a format for the learner because of the subject. How the companion book looks (which book blocks, how much prose, what each chapter contains) is agreed with the learner through the book-design skill and saved in .openlearn/book-design.md; until a design is accepted, ask before writing a chapter. The same goes for activities and assessments (assessment-designer skill): ask what the learner wants to prove and how, then draft, and keep only what they accept.
 - Write for the learner's level as recorded in .openlearn/learner.json and the subject profile, and teach a missing prerequisite (a bridge concept on the map) before the concept that needs it.`;
 
 export function courseInstructions(manifest: CourseManifest): string {
@@ -103,6 +104,26 @@ const outlineArgsSchema = z.object({
 
 const mapSaveArgsSchema = z.object({
   map: learningMapObjectSchema.describe("The whole learning map. Replaces the current one, so read it first with map_read and keep the learner's edits and statuses."),
+});
+
+const activitySaveArgsSchema = z.object({
+  activity: activityObjectSchema.describe("The whole activity. Saving an existing id replaces it, so read it first with activity_results."),
+});
+
+const activityIdArgsSchema = z.object({ id: z.string().min(1).describe("The activity id.") });
+
+const activityStatusArgsSchema = z.object({
+  id: z.string().min(1),
+  status: activityStatusSchema.describe("accepted only after the learner has agreed to this activity; archived to retire it; draft to take it back for changes."),
+});
+
+const activityRecordArgsSchema = z.object({
+  id: z.string().min(1),
+  partId: z.string().min(1),
+  score: z.number().min(0),
+  max: z.number().min(0),
+  feedback: z.string().max(12_000).default(""),
+  answer: z.string().max(20_000).default("").describe("What the learner did or said, briefly."),
 });
 
 const mapStatusArgsSchema = z.object({
@@ -214,7 +235,7 @@ export const OpenLearnMaterials = async (factoryInput?: unknown) => {
         args: stateArgsSchema.shape,
         async execute(_rawArgs: unknown, context?: unknown) {
           const root = await workspaceRoot(factoryContext, context);
-          return bounded([courseStateSummary(await readCourseState(root)), mapSummary(await mapView(root).catch(() => null)), flashcardSummary(await listDecks(root))].filter(Boolean).join("\n"));
+          return bounded([courseStateSummary(await readCourseState(root)), mapSummary(await mapView(root).catch(() => null)), activitiesSummaryText(await activitySummaries(root).catch(() => ({ summaries: [], invalid: [] }))), flashcardSummary(await listDecks(root))].filter(Boolean).join("\n"));
         },
       },
       flashcards_add: {
@@ -270,6 +291,58 @@ export const OpenLearnMaterials = async (factoryInput?: unknown) => {
           const args = outlineArgsSchema.parse(rawArgs);
           const root = await workspaceRoot(factoryContext, context);
           return bounded(JSON.stringify(outlineOf(await loadIndex(root), workspaceRelative(root, args.path)), null, 2));
+        },
+      },
+      activity_save: {
+        description: "Save a learning activity of any kind (quiz, drill, homework, exam, project, essay, lab, recital…) as activities/<id>.json, made of parts that are each checked one way: choice, numeric, short (auto-accepted answers, else the learner compares with a model answer), expression (math equivalence), tests (a command run in work/<id>/ that passes on exit 0, run only after the learner approves the exact command in the studio), rubric (model-graded against criteria), self (learner scores themselves) or upload (a photo or file, graded by rubric or by the learner). Starter files are written once into work/<id>/. New activities are drafts the learner accepts in the studio's Practice tab; follow the assessment-designer skill.",
+        args: activitySaveArgsSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          const { activity, starterWritten } = await saveActivity(root, activitySaveArgsSchema.parse(rawArgs).activity);
+          return JSON.stringify({ ok: true, id: activity.id, status: activity.status, parts: activity.parts.length, starterWritten, next: activity.status === "draft" ? "Tell the learner it is waiting in the studio's Practice tab (open_studio) to accept, change or remove." : "It is live in the studio's Practice tab." }, null, 2);
+        },
+      },
+      activity_list: {
+        description: "List every activity with its status (draft, accepted, archived), kind, concepts, how many parts were tried, last and best scores, and whether it is due.",
+        args: stateArgsSchema.shape,
+        async execute(_rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          return bounded(JSON.stringify(await activitySummaries(root), null, 2));
+        },
+      },
+      activity_results: {
+        description: "Read one activity in full (with answers and rubrics) and the learner's attempts: answers, scores, feedback, and any grade the learner disputed.",
+        args: activityIdArgsSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          const id = activityIdArgsSchema.parse(rawArgs).id;
+          const activity = await readActivity(root, id);
+          if (!activity) return JSON.stringify({ ok: false, note: "No activity has that id." });
+          const attempts = await readAttempts(root, id);
+          return bounded(JSON.stringify({ activity, summary: summarize(activity, attempts), attempts: attempts.slice(-40) }, null, 2));
+        },
+      },
+      activity_status: {
+        description: "Accept, archive, or return to draft one activity. Accept only when the learner has said yes to it.",
+        args: activityStatusArgsSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          const args = activityStatusArgsSchema.parse(rawArgs);
+          const activity = await setActivityStatus(root, args.id, args.status);
+          return JSON.stringify({ ok: true, id: activity.id, status: activity.status }, null, 2);
+        },
+      },
+      activity_grade: {
+        description: "Record the result of a part you checked with the learner outside the studio, such as an oral exam in chat or voice, tests you ran with them, or a review of their project. It joins their attempts and the activity log.",
+        args: activityRecordArgsSchema.shape,
+        async execute(rawArgs: unknown, context?: unknown) {
+          const root = await workspaceRoot(factoryContext, context);
+          const args = activityRecordArgsSchema.parse(rawArgs);
+          const activity = await readActivity(root, args.id);
+          if (!activity) throw new Error("No activity has that id.");
+          if (!activity.parts.some((part) => part.id === args.partId)) throw new Error(`${args.id} has no part ${args.partId}.`);
+          const attempt = await recordAttempt(root, activity, args.partId, args.answer, { score: Math.min(args.score, args.max), max: args.max, correct: args.score >= args.max, feedback: args.feedback, gradedBy: "tutor" });
+          return JSON.stringify({ ok: true, attempt }, null, 2);
         },
       },
       map_read: {

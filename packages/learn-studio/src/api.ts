@@ -42,8 +42,21 @@ export async function api(path: string, init: ApiInit = {}): Promise<unknown> {
   const data: unknown = text ? JSON.parse(text) : null
   if (!response.ok) {
     const message = data && typeof data === "object" && "message" in data && typeof data.message === "string" ? data.message : `Request failed (${response.status})`
-    throw new Error(message)
+    throw new StudioApiError(message, response.status, data)
   }
+  return data
+}
+
+export class StudioApiError extends Error {
+  constructor(message: string, readonly status: number, readonly data: unknown) {
+    super(message)
+  }
+}
+
+export async function apiUploadFile(path: string, file: File): Promise<unknown> {
+  const response = await fetch(`${base}/api${path}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": file.type || "application/octet-stream", "x-file-name": encodeURIComponent(file.name) }, body: file })
+  const data: unknown = await response.json().catch(() => null)
+  if (!response.ok) throw new StudioApiError(data && typeof data === "object" && "message" in data && typeof data.message === "string" ? data.message : `Upload failed (${response.status})`, response.status, data)
   return data
 }
 

@@ -180,3 +180,62 @@ kbd { font-size: 11px; color: var(--muted); border: 1px solid var(--rule); borde
 .map-meta { margin: 2px 0 0; display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 12px; }
 .map-add { margin-top: 8px; }
 .map-add input { width: 100%; box-sizing: border-box; }
+.practice, .activity { height: 100%; overflow: auto; padding: 16px 24px 48px; box-sizing: border-box; max-width: 60rem; }
+.practice h3 { font-size: 13px; color: var(--muted); margin: 16px 0 6px; }
+.activity-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.activity-list button { width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px 12px; }
+.activity-list .hint { margin-left: auto; }
+.chip.draft { border-color: var(--series-5); color: var(--series-5); }
+.activity-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.activity-head h2 { margin: 0; font-size: 18px; }
+.activity-actions { margin-left: auto; display: flex; gap: 6px; }
+.prose-text { white-space: pre-wrap; line-height: 1.55; font-size: 15px; }
+.inline-text { display: inline; white-space: pre-wrap; }
+.parts { padding-left: 20px; display: grid; gap: 14px; }
+.part { border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+.part textarea { font: inherit; width: 100%; box-sizing: border-box; border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px; background: transparent; color: inherit; }
+.part .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.part .row input { flex: 1; min-width: 12rem; }
+.choices { display: grid; gap: 4px; }
+.scale { display: flex; flex-wrap: wrap; gap: 6px; }
+.result { border-left: 3px solid var(--series-3); padding: 6px 10px; background: color-mix(in srgb, var(--series-3) 7%, transparent); border-radius: 6px; display: grid; gap: 6px; }
+.result.miss { border-left-color: var(--series-2); background: color-mix(in srgb, var(--series-2) 7%, transparent); }
+.criteria { margin: 0; padding-left: 18px; }
+.output { margin: 0; padding: 8px 10px; background: var(--surface); border-radius: 6px; overflow: auto; max-height: 18rem; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+.approval { border: 1px solid var(--series-5); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; }
+.approval p { margin: 0; }
+.model-answer { padding: 6px 10px; background: var(--surface); border-radius: 6px; white-space: pre-wrap; }
+.hint-text { color: var(--muted); white-space: pre-wrap; }
+.rubric summary { cursor: pointer; color: var(--muted); }
+.math-preview { border-left: 2px solid var(--rule); padding: 4px 10px; color: var(--ink); }
+.exam { display: grid; gap: 12px; }
+.exam-bar { position: sticky; top: -16px; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 12px; background: Canvas; border: 1px solid var(--rule); border-radius: 10px; }
+.exam-bar.low { border-color: var(--series-2); }
+.exam-bar.low .exam-clock { color: var(--series-2); }
+.exam-clock { font-size: 20px; font-variant-numeric: tabular-nums; }
+.exam-q { display: flex; gap: 10px; align-items: flex-start; }
+.exam-q > :first-child { flex: 1; }
+.exam-scan, .exam-start, .exam-results { border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+.exam-scan h3, .exam-start h3, .exam-results h3 { margin: 0; }
+.exam-scan .row, .exam-start .row, .exam-results > .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.scale button.picked { background: var(--ink); color: Canvas; }
+.print-exam { display: none; }
+@media print {
+  @page exam { size: portrait; margin: 18mm; }
+  .print-exam, .print-exam * { visibility: visible; }
+  body:has(> .print-exam) > :not(.print-exam) { display: none; }
+  .print-exam { display: block; page: exam; color: #000; font-size: 11.5pt; }
+  .paper-head h1 { font-size: 18pt; margin: 0 0 4pt; }
+  .paper-head p { margin: 0 0 4pt; }
+  .paper-name { margin-top: 10pt !important; }
+  .paper-note { font-style: italic; }
+  .paper-parts { padding-left: 18pt; }
+  .paper-parts > li { break-inside: avoid; margin: 0 0 14pt; }
+  .paper-q { display: flex; gap: 8pt; }
+  .paper-q > :first-child { flex: 1; }
+  .paper-points { white-space: nowrap; }
+  .paper-choices { list-style: none; padding: 0; margin: 6pt 0 0; display: grid; gap: 4pt; }
+  .paper-box { display: inline-block; width: 14pt; height: 14pt; border: 1px solid #000; border-radius: 50%; text-align: center; font-size: 8pt; line-height: 14pt; margin-right: 6pt; }
+  .paper-line { border-bottom: 1px solid #000; height: 22pt; margin-top: 6pt; width: 60%; }
+  .paper-space { border: 1px solid #999; height: 16em; margin-top: 6pt; }
+}

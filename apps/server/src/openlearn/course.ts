@@ -25,6 +25,7 @@ export const COURSE_FOLDERS = [
   "slides",
   "exams",
   "work",
+  "activities",
   ".openlearn/tutor",
 ];
 

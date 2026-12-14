@@ -6,6 +6,7 @@ import { COURSE_MANIFEST_FILENAME, courseManifestSchema, readCourseManifest } fr
 import { addCards, deckSchema } from "./flashcards.js";
 import { indexMaterials } from "./materials.js";
 import { learningMapSchema, shareableMap } from "./learning-map.js";
+import { activitySchema } from "./activities.js";
 import { mediaSchema } from "@openwork/learn-mcp";
 
 export const PACK_FORMAT = "openlearn-pack";
@@ -17,7 +18,7 @@ export const PACK_LIMITS: Required<ZipLimits> = {
   maxTotalUncompressedBytes: 512 * 1024 * 1024,
 };
 
-const ALWAYS = ["textbook", "guides", ".opencode/skills", ".openlearn/flashcards", ".openlearn/media"];
+const ALWAYS = ["textbook", "guides", "activities", ".opencode/skills", ".openlearn/flashcards", ".openlearn/media"];
 const MAP_PACK_PATH = ".openlearn/map.json";
 const ALWAYS_FILES = [".openlearn/instructor-profile.md", ".openlearn/subject-profile.md", ".openlearn/book-design.md", MAP_PACK_PATH];
 const OPTIONAL = { materials: "materials", notes: "notes" } as const;
@@ -116,6 +117,7 @@ export async function importCoursePack(root: string, bytes: Uint8Array): Promise
       if (await readCourseManifest(root).catch(() => null)) continue;
       courseManifestSchema.parse(JSON.parse(new TextDecoder().decode(data)));
     }
+    if (entry.name.startsWith("activities/") && entry.name.endsWith(".json")) activitySchema.parse(JSON.parse(new TextDecoder().decode(data)));
     if (entry.name === MAP_PACK_PATH) learningMapSchema.parse(JSON.parse(new TextDecoder().decode(data)));
     if (entry.name.startsWith(".openlearn/flashcards/") && entry.name.endsWith(".json")) {
       const deck = deckSchema.parse(JSON.parse(new TextDecoder().decode(data)));

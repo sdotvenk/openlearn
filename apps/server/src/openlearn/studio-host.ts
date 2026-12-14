@@ -15,6 +15,8 @@ import { assertMediaId, listMedia, readMedia } from "./media-store.js";
 import { addCards, assertDeckId, cardInputSchema, dueCards, gradeSchema, listDecks, readDeck, reviewCard } from "./flashcards.js";
 import { conceptStatusSchema, mapView, saveLearningMap, setConceptStatus } from "./learning-map.js";
 import { readStudioAsset } from "./assets.js";
+import { MAX_UPLOAD_BYTES, addExamScan, examAnswerSchema, examClock, openSession, readExamSessions, regradeExam, saveExamAnswer, startExam, submitExam, activitySummaries, activityStatusSchema, approveCommand, commandFingerprint, disputeAttempt, gradeObjective, isCommandApproved, publicActivity, readActivity, readAttempts, recordAttempt, runTests, saveUpload, setActivityStatus, summarize, type GradeOutcome, type Activity, type ActivityPart } from "./activities.js";
+import { gradeWithRubric } from "./activity-grading.js";
 import { activityInputSchema, applyLearnerChange, completeHandoff, readCourseState, readLearnerModel, recordDeviceReport, updateLearnerModel } from "./course-state.js";
 import { learnMcpToken } from "./learn-mcp-host.js";
 import { runTransform, transformRequestSchema } from "./transform.js";
@@ -24,8 +26,8 @@ export function studioToken(config: ServerConfig, workspaceId: string): string {
   return createHmac("sha256", learnMcpToken(config, workspaceId)).update("studio").digest("base64url");
 }
 
-export function studioUrl(config: ServerConfig, workspaceId: string, view: { book?: string; canvas?: string; voice?: boolean; media?: string; sources?: boolean } = {}): string {
-  const hash = new URLSearchParams({ t: studioToken(config, workspaceId), ...(view.book ? { book: view.book } : {}), ...(view.canvas ? { canvas: view.canvas } : {}), ...(view.voice ? { voice: "1" } : {}), ...(view.media ? { media: view.media } : {}), ...(view.sources ? { sources: "1" } : {}) });
+export function studioUrl(config: ServerConfig, workspaceId: string, view: { book?: string; canvas?: string; voice?: boolean; media?: string; sources?: boolean; map?: boolean; practice?: string } = {}): string {
+  const hash = new URLSearchParams({ t: studioToken(config, workspaceId), ...(view.book ? { book: view.book } : {}), ...(view.canvas ? { canvas: view.canvas } : {}), ...(view.voice ? { voice: "1" } : {}), ...(view.media ? { media: view.media } : {}), ...(view.sources ? { sources: "1" } : {}), ...(view.map ? { map: "1" } : {}), ...(view.practice ? { practice: view.practice } : {}) });
   return `http://127.0.0.1:${config.port}/openlearn/studio/${encodeURIComponent(workspaceId)}#${hash.toString()}`;
 }
 
@@ -43,6 +45,10 @@ const sessionSchema = z.object({
 });
 const forgetSchema = z.object({ statement: z.string().min(1).max(300) });
 const mapStatusSchema = z.object({ changes: z.array(z.object({ id: z.string().min(1).max(80), status: conceptStatusSchema })).min(1).max(200) });
+const submitSchema = z.object({ answer: z.string().max(20_000).optional(), choices: z.array(z.number().int().min(0).max(20)).max(20).optional(), selfScore: z.number().min(0).max(100).optional() });
+const runSchema = z.object({ approve: z.boolean().default(false) });
+const disputeSchema = z.object({ note: z.string().trim().min(1).max(2_000) });
+const activityStatusBodySchema = z.object({ status: activityStatusSchema });
 const cardsAddSchema = z.object({ deck: z.string().trim().min(1).max(160), cards: z.array(cardInputSchema).min(1).max(100) });
 
 function json(data: unknown, status = 200): Response {
@@ -212,6 +218,138 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     const workspace = await course(ctx);
     const input = parse(cardsAddSchema, await body(ctx));
     return json(await guard(() => addCards(workspace.path, input.deck, input.cards)), 201);
+  });
+  const activityPart = async (workspace: WorkspaceInfo, ctx: RequestContext): Promise<{ activity: Activity; part: ActivityPart }> => {
+    const activity = await guard(() => readActivity(workspace.path, ctx.params.id ?? ""));
+    if (!activity) throw new ApiError(404, "no_activity", "That activity does not exist.");
+    const part = activity.parts.find((entry) => entry.id === ctx.params.part);
+    if (!part) throw new ApiError(404, "no_part", "That part does not exist.");
+    if (activity.status === "archived") throw new ApiError(409, "archived", "This activity is archived. Restore it to practice.");
+    if (activity.exam && openSession(await readExamSessions(workspace.path, activity.id))) throw new ApiError(409, "exam_in_progress", "This exam is in progress. Answers are graded when you submit it.");
+    return { activity, part };
+  };
+  const finishExpiredExam = async (workspace: WorkspaceInfo, activity: Activity, signal: AbortSignal) => {
+    const open = openSession(await readExamSessions(workspace.path, activity.id));
+    if (!open || !activity.exam || Date.now() <= Date.parse(open.deadline) + activity.exam.graceSeconds * 1000) return;
+    await submitExam(workspace.path, activity, (part, work) => gradeWithRubric(config, workspace, activity, part, work, signal));
+  };
+  const activityResponse = async (workspace: WorkspaceInfo, activity: Activity) => {
+    const [attempts, sessions] = await Promise.all([readAttempts(workspace.path, activity.id), activity.exam ? readExamSessions(workspace.path, activity.id) : Promise.resolve([])]);
+    const exam = sessions.at(-1);
+    return { activity: publicActivity(activity), attempts, summary: summarize(activity, attempts), ...(exam ? { exam: { ...exam, clock: examClock(activity, exam) } } : {}) };
+  };
+  const examActivity = async (workspace: WorkspaceInfo, ctx: RequestContext): Promise<Activity> => {
+    const activity = await guard(() => readActivity(workspace.path, ctx.params.id ?? ""));
+    if (!activity) throw new ApiError(404, "no_activity", "That activity does not exist.");
+    if (!activity.exam) throw new ApiError(400, "not_exam", "This activity is not a timed exam.");
+    return activity;
+  };
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/activities", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => activitySummaries(workspace.path)));
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/activities/:id", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const activity = await guard(() => readActivity(workspace.path, ctx.params.id ?? ""));
+    if (!activity) throw new ApiError(404, "no_activity", "That activity does not exist.");
+    await guard(() => finishExpiredExam(workspace, activity, ctx.request.signal));
+    return json(await activityResponse(workspace, activity));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/activities/:id/exam/start", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const activity = await examActivity(workspace, ctx);
+    if (activity.status !== "accepted") throw new ApiError(409, "not_accepted", "Accept this exam before starting it.");
+    await guard(() => startExam(workspace.path, activity));
+    return json(await activityResponse(workspace, activity), 201);
+  });
+  addRoute(routes, "PUT", "/openlearn/studio/:ws/api/activities/:id/exam/answers/:part", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const activity = await examActivity(workspace, ctx);
+    const input = parse(examAnswerSchema.omit({ file: true }), await body(ctx));
+    const session = await guard(() => saveExamAnswer(workspace.path, activity, ctx.params.part ?? "", input));
+    return json({ savedAt: new Date().toISOString(), clock: examClock(activity, session) });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/activities/:id/exam/upload", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const activity = await examActivity(workspace, ctx);
+    const partId = new URL(ctx.request.url).searchParams.get("part") ?? "";
+    const declared = Number(ctx.request.headers.get("content-length") ?? "0");
+    if (declared > MAX_UPLOAD_BYTES) throw new ApiError(413, "upload_too_large", "That file is larger than 20 MB.");
+    const open = openSession(await readExamSessions(workspace.path, activity.id));
+    if (!open) throw new ApiError(409, "not_started", "Start the exam first.");
+    const bytes = new Uint8Array(await ctx.request.arrayBuffer());
+    const file = await guard(() => saveUpload(workspace.path, activity.id, decodeURIComponent(ctx.request.headers.get("x-file-name") ?? "upload"), bytes));
+    await guard(() => (partId ? saveExamAnswer(workspace.path, activity, partId, { file }) : addExamScan(workspace.path, activity, file)));
+    return json(await activityResponse(workspace, activity), 201);
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/activities/:id/exam/submit", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const activity = await examActivity(workspace, ctx);
+    await guard(() => submitExam(workspace.path, activity, (part, work) => gradeWithRubric(config, workspace, activity, part, work, ctx.request.signal)));
+    return json(await activityResponse(workspace, activity));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/activities/:id/exam/regrade", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const activity = await examActivity(workspace, ctx);
+    await guard(() => regradeExam(workspace.path, activity, (part, work) => gradeWithRubric(config, workspace, activity, part, work, ctx.request.signal)));
+    return json(await activityResponse(workspace, activity));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/activities/:id/status", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(activityStatusBodySchema, await body(ctx));
+    const activity = await guard(() => setActivityStatus(workspace.path, ctx.params.id ?? "", input.status));
+    return json(await activityResponse(workspace, activity));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/activities/:id/parts/:part/submit", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const { activity, part } = await activityPart(workspace, ctx);
+    const input = parse(submitSchema, await body(ctx));
+    const outcome = await guard(async (): Promise<GradeOutcome> => {
+      if (part.check.kind !== "rubric") return gradeObjective(part, input);
+      if (!input.answer?.trim()) throw new Error("Write your answer first.");
+      return { grade: await gradeWithRubric(config, workspace, activity, part, { answer: input.answer }, ctx.request.signal) };
+    });
+    if ("needs" in outcome) return json({ needs: outcome.needs, modelAnswer: outcome.modelAnswer, max: outcome.max });
+    const finished = outcome.grade;
+    const answer = input.answer ?? (input.choices ? input.choices.map((index) => (part.check.kind === "choice" ? part.check.choices[index] ?? String(index) : String(index))).join("; ") : "");
+    const attempt = await recordAttempt(workspace.path, activity, part.id, answer, finished);
+    return json({ attempt, ...(await activityResponse(workspace, activity)) }, 201);
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/activities/:id/parts/:part/run", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const { activity, part } = await activityPart(workspace, ctx);
+    const check = part.check;
+    if (check.kind !== "tests") throw new ApiError(400, "not_tests", "This part has no tests to run.");
+    const input = parse(runSchema, await body(ctx));
+    const fingerprint = commandFingerprint(activity.id, check);
+    if (!(await isCommandApproved(workspace.path, fingerprint))) {
+      if (!input.approve) return json({ needsApproval: true, command: check.command, folder: ["work", activity.id, check.cwd].filter(Boolean).join("/") }, 409);
+      await approveCommand(workspace.path, fingerprint);
+    }
+    const result = await guard(() => runTests(workspace.path, activity.id, check));
+    const attempt = await recordAttempt(workspace.path, activity, part.id, check.command.join(" "), { score: result.passed ? 1 : 0, max: 1, correct: result.passed, feedback: result.output || (result.passed ? "All tests passed." : "The tests failed."), gradedBy: "tests" });
+    return json({ result, attempt, ...(await activityResponse(workspace, activity)) }, 201);
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/activities/:id/parts/:part/upload", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const { activity, part } = await activityPart(workspace, ctx);
+    const check = part.check;
+    if (check.kind !== "upload" && check.kind !== "rubric") throw new ApiError(400, "not_upload", "This part does not take an upload.");
+    const declared = Number(ctx.request.headers.get("content-length") ?? "0");
+    if (declared > MAX_UPLOAD_BYTES) throw new ApiError(413, "upload_too_large", "That file is larger than 20 MB.");
+    const bytes = new Uint8Array(await ctx.request.arrayBuffer());
+    const file = await guard(() => saveUpload(workspace.path, activity.id, decodeURIComponent(ctx.request.headers.get("x-file-name") ?? "upload"), bytes));
+    if (check.kind === "upload" && !check.criteria.length) return json({ needs: "self", file, max: check.max }, 201);
+    const grade = await guard(() => gradeWithRubric(config, workspace, activity, part, { file }, ctx.request.signal));
+    const attempt = await recordAttempt(workspace.path, activity, part.id, file, grade);
+    return json({ file, attempt, ...(await activityResponse(workspace, activity)) }, 201);
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/activities/:id/attempts/:attempt/dispute", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(disputeSchema, await body(ctx));
+    const attempt = await guard(() => disputeAttempt(workspace.path, ctx.params.id ?? "", ctx.params.attempt ?? "", input.note));
+    await recordActivity(workspace.path, { surface: "web", kind: "other", summary: `Disputed a grade on ${ctx.params.id ?? "an activity"}: ${input.note}`.slice(0, 600) });
+    return json(attempt);
   });
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/study", "none", async (ctx) => {
     const workspace = await course(ctx);

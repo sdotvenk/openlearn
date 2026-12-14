@@ -1,6 +1,6 @@
 # Self-learning: turn any book or material into a course
 
-Status: S1 is being built in two parts. Part 1 (the book side: self-study start, EPUB and HTML reading, the learning map, book blocks and the setup, book-design and subject-profile skills) is in this branch. Part 2 (the activity format and checkers) comes next.
+Status: S1 is being built in two parts. Part 1 (the book side: self-study start, EPUB and HTML reading, the learning map, book blocks and the setup, book-design and subject-profile skills) is in this branch. Part 2 (the activity format, checkers, Practice tab and assessment-designer skill) is built on top of it.
 
 ## Goal
 
@@ -168,18 +168,25 @@ per assessment type, OpenLearn defines one general **activity** format
 and a small set of **checkers**, and lets the agents and the learner
 compose them.
 
-An activity is a file under `activities/` (Markdown with a JSON header)
-with:
+An activity is a JSON file, `activities/<id>.json`, with:
 
 - `kind`: a free-form label (quiz, drill, homework, exam, project, essay,
   lab, recital, conversation, build log, anything);
 - the prompt and any starter files;
 - `concepts`: which map concepts it gives evidence for;
-- `check`: how it is judged, using one or more checkers below;
-- `rubric`: criteria and levels, when judgment is involved;
+- `parts`: each with its own prompt, hint, explanation, optional milestone
+  date, and `check`: how it is judged, using one of the checkers below
+  (a rubric check carries its criteria and levels);
+- `starter`: files written once into `work/<id>/`;
 - `schedule`: once, recurring, or spaced repetition;
 - `origin`: drafted by the tutor, written by the learner, or imported
-  from a pack.
+  from a pack;
+- `status`: draft (proposed), accepted, or archived. Only the learner's
+  yes makes an activity accepted.
+
+Attempts live in `.openlearn/attempts/` and never travel in course packs.
+A test command runs only after the learner has approved that exact
+command for that activity in the studio.
 
 Checkers are the general tools, and each one is a capability OpenLearn
 ships rather than content:
@@ -193,7 +200,21 @@ ships rather than content:
 | `self` | The learner grades themselves, as flashcards do now | Recall, reflection, practice logs |
 | `speech` | Transcribes what the learner said with the device's speech recognition and checks it | Spoken recall, pronunciation, conversation practice |
 | `upload` | Reads a photo or file of the learner's work through the existing transcription path, then hands it to another checker | Handwritten math, drawings, physical work |
-| `steps` | A multi-part activity with milestones, each with its own checker | Homework sets, multi-week projects |
+| multi-part | Every activity is a list of parts, each with its own checker and an optional milestone date | Homework sets, multi-week projects |
+
+**Timed exams.** Any activity becomes a timed exam with an `exam`
+setting: a time limit, optional instructions, a grace period, and whether
+one scan of the whole paper is accepted. The parts can mix every checker,
+so a single exam can hold online multiple choice next to written answers
+on paper. Answers save as the learner goes, into `.openlearn/exams/`, and
+stop changing once time and grace run out. The exam submits itself at
+zero. Written parts can be typed with LaTeX math, uploaded per question,
+or answered on paper and covered by one whole-exam scan; the grader is
+told which question number to find in the scan. Objective parts grade at
+once; written parts go to the rubric grader and can be graded again if no
+model was available; parts that need the learner, such as a self-compare
+or a test run, wait in the results. The studio prints a typeset paper copy
+of the same exam.
 
 **Co-building.** A new `assessment-designer` skill runs a short
 conversation: what the learner wants to prove, how they want to be
@@ -249,9 +270,9 @@ and activities differ, not because OpenLearn has a mode for each.
    `ol-callout`, `ol-figure`, `ol-code`, and `ol-audio` and
    `ol-dialogue` playing through the device's voices (recording and
    checking speech comes in S2).
-6. The activity format, an `activity` view in the studio and learn MCP,
-   and the checkers `expression`, `tests`, `rubric`, `self`, `upload`
-   and `steps` alongside the existing quiz checkers.
+6. The activity format, a Practice tab in the studio, and the checkers
+   `choice`, `numeric`, `short`, `expression`, `tests`, `rubric`, `self`
+   and `upload`, with multi-part activities and milestones.
 7. Skills: `self-study-setup`, `assessment-designer`, `subject-profile`.
 
 **S2: depth**

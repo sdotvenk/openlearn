@@ -4,10 +4,10 @@ import { z } from "zod"
 import { apiDownload, apiParsed } from "./api.js"
 
 const sectionSchema = z.object({ olId: z.string(), level: z.union([z.literal(2), z.literal(3)]), number: z.string(), title: z.string() })
-const equationSchema = z.object({ olId: z.string(), tex: z.string(), number: z.string(), section: z.string() })
-const outlineChapterSchema = z.object({ file: z.string(), number: z.number(), title: z.string(), sections: z.array(sectionSchema), equations: z.array(equationSchema) })
+const entrySchema = z.object({ olId: z.string(), number: z.string(), label: z.string(), tex: z.string().optional(), section: z.string() })
+const outlineChapterSchema = z.object({ file: z.string(), number: z.number(), title: z.string(), sections: z.array(sectionSchema), indexes: z.array(z.object({ name: z.string(), entries: z.array(entrySchema) })) })
 const outlineSchema = z.object({ chapters: z.array(outlineChapterSchema) })
-const bookHitSchema = z.object({ kind: z.enum(["chapter", "section", "equation", "passage"]), file: z.string(), olId: z.string(), chapter: z.string(), number: z.string(), title: z.string(), snippet: z.string(), tex: z.string().optional() })
+const bookHitSchema = z.object({ kind: z.enum(["chapter", "section", "entry", "passage"]), file: z.string(), olId: z.string(), chapter: z.string(), number: z.string(), title: z.string(), snippet: z.string(), index: z.string().optional(), label: z.string().optional(), tex: z.string().optional() })
 const materialHitSchema = z.object({ path: z.string(), locator: z.string(), label: z.string(), snippet: z.string() })
 const searchSchema = z.object({ book: z.array(bookHitSchema), materials: z.array(materialHitSchema) })
 const materialFileSchema = z.object({ path: z.string(), name: z.string(), folder: z.string(), kind: z.enum(["pdf", "slides", "document", "image", "text"]), units: z.array(z.object({ locator: z.string(), label: z.string() })), note: z.string().optional() })
@@ -73,11 +73,14 @@ export function SearchPalette(props: { outline: OutlineChapter[]; files: Materia
   if (!lower) {
     for (const chapter of props.outline) rows.push({ key: `c${chapter.file}`, group: "Chapters", run: () => props.onBook({ file: chapter.file }), body: <><span className="hit-n">{chapter.number}</span><span className="hit-title">{chapter.title}</span></> })
   }
-  for (const hit of result?.book.filter((entry) => entry.kind !== "equation" && entry.kind !== "passage") ?? []) {
+  for (const hit of result?.book.filter((entry) => entry.kind === "chapter" || entry.kind === "section") ?? []) {
     rows.push({ key: `b${hit.file}${hit.olId}`, group: "Book", run: () => props.onBook({ file: hit.file, olId: hit.olId || undefined }), body: <><span className="hit-n">{hit.number}</span><span className="hit-title">{hit.title}</span>{hit.kind === "section" ? <span className="hit-where">{hit.chapter}</span> : null}</> })
   }
-  for (const hit of result?.book.filter((entry) => entry.kind === "equation") ?? []) {
-    rows.push({ key: `e${hit.file}${hit.olId}`, group: "Equations", run: () => props.onBook({ file: hit.file, olId: hit.olId }), body: <><span className="hit-n">{hit.number}</span><span className="hit-tex">{hit.tex ? <Tex tex={hit.tex} /> : null}</span><span className="hit-where">{hit.title}</span></> })
+  const entries = result?.book.filter((entry) => entry.kind === "entry") ?? []
+  for (const name of [...new Set(entries.map((entry) => entry.index ?? ""))]) {
+    for (const hit of entries.filter((entry) => entry.index === name)) {
+      rows.push({ key: `e${hit.file}${hit.olId}`, group: name, run: () => props.onBook({ file: hit.file, olId: hit.olId }), body: <><span className="hit-n">{hit.number}</span><span className="hit-tex">{hit.tex ? <Tex tex={hit.tex} /> : hit.label}</span><span className="hit-where">{hit.title}</span></> })
+    }
   }
   for (const hit of result?.book.filter((entry) => entry.kind === "passage").slice(0, 6) ?? []) {
     rows.push({ key: `p${hit.file}${hit.olId}`, group: "In the text", run: () => props.onBook({ file: hit.file, olId: hit.olId }), body: <><span className="hit-n">{hit.number}</span><span className="hit-snippet">{hit.snippet}</span></> })
@@ -137,35 +140,19 @@ export function SearchPalette(props: { outline: OutlineChapter[]; files: Materia
   )
 }
 
-export function Contents(props: { outline: OutlineChapter[]; file: string; current?: string; onGo: (spot: Spot) => void; onCollapse: () => void }) {
-  const [mode, setMode] = useState<"sections" | "equations">("sections")
+export function Contents(props: { outline: OutlineChapter[]; file: string; current?: string; mapOpen: boolean; onMap: () => void; onGo: (spot: Spot) => void; onCollapse: () => void }) {
   const active = useRef<HTMLButtonElement>(null)
   useEffect(() => { active.current?.scrollIntoView({ block: "nearest" }) }, [props.current, props.file])
   return (
     <nav className="contents" aria-label="Contents">
       <div className="contents-head">
-        <div className="seg small" role="tablist">
-          <button type="button" role="tab" aria-selected={mode === "sections"} onClick={() => setMode("sections")}>Contents</button>
-          <button type="button" role="tab" aria-selected={mode === "equations"} onClick={() => setMode("equations")}>Equations</button>
-        </div>
+        <span className="contents-title">Contents</span>
+        <button type="button" className={props.mapOpen ? "icon-only on" : "icon-only"} aria-pressed={props.mapOpen} aria-label="Map" title="Map" onClick={props.onMap}><svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2.2" /><circle cx="19" cy="5" r="2.2" /><circle cx="19" cy="12" r="2.2" /><circle cx="19" cy="19" r="2.2" /><path d="M7 12h10M7.2 11c4-1 4-6 9.6-6M7.2 13c4 1 4 6 9.6 6" /></svg></button>
         <button type="button" className="icon-only" aria-label="Hide contents" title="Hide contents" onClick={props.onCollapse}><svg className="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
       </div>
       <div className="contents-list">
         {props.outline.map((chapter) => {
           const here = chapter.file === props.file
-          if (mode === "equations") {
-            if (!chapter.equations.length) return null
-            return (
-              <div key={chapter.file} className="toc-chapter">
-                <p className="toc-group"><span className="toc-n">{chapter.number}</span>{chapter.title}</p>
-                {chapter.equations.map((equation) => (
-                  <button key={`${equation.olId}${equation.number}`} type="button" className="toc-eq" title={equation.section} onClick={() => props.onGo({ file: chapter.file, olId: equation.olId })}>
-                    <span className="toc-n">{equation.number}</span><span className="toc-tex"><Tex tex={equation.tex} /></span>
-                  </button>
-                ))}
-              </div>
-            )
-          }
           return (
             <div key={chapter.file} className={here ? "toc-chapter here" : "toc-chapter"}>
               <button type="button" ref={here && !props.current ? active : undefined} className={here ? "toc-row chapter active" : "toc-row chapter"} aria-current={here ? "page" : undefined} onClick={() => props.onGo({ file: chapter.file })}>

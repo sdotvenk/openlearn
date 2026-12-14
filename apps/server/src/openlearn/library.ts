@@ -7,16 +7,18 @@ import { MATERIALS_DIR } from "./course.js";
 import { IMAGE_EXTENSIONS, loadIndex, outlineOf, readUnit, searchIndex, tokenize } from "./materials.js";
 
 export type BookSection = { olId: string; level: 2 | 3; number: string; title: string };
-export type BookEquation = { olId: string; tex: string; number: string; section: string };
-export type BookChapter = { file: string; number: number; title: string; sections: BookSection[]; equations: BookEquation[] };
-type Block = { file: string; chapter: string; olId: string; tag: string; text: string; section: string; sectionNumber: string; tex: string[] };
+export type IndexEntry = { olId: string; number: string; label: string; tex?: string; section: string };
+export type BookIndex = { name: string; entries: IndexEntry[] };
+export type BookChapter = { file: string; number: number; title: string; sections: BookSection[]; indexes: BookIndex[] };
+type Block = { file: string; chapter: string; olId: string; tag: string; text: string; section: string; sectionNumber: string; index?: string; entry?: IndexEntry };
 
-export type BookHit = { kind: "chapter" | "section" | "equation" | "passage"; file: string; olId: string; chapter: string; number: string; title: string; snippet: string; tex?: string };
+export type BookHit = { kind: "chapter" | "section" | "entry" | "passage"; file: string; olId: string; chapter: string; number: string; title: string; snippet: string; index?: string; label?: string; tex?: string };
 export type MaterialHit = { path: string; locator: string; label: string; snippet: string };
 export type MaterialFile = { path: string; name: string; folder: string; kind: "pdf" | "slides" | "document" | "image" | "text"; units: { locator: string; label: string }[]; note?: string };
 
 const BLOCK_OPEN = /<([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*\bdata-ol-id=["']([A-Za-z0-9_-]{1,80})["'][^>]*>/g;
-const DISPLAY_TEX = /\\\[([\s\S]+?)\\\]|\$\$([\s\S]+?)\$\$/g;
+const TEX = /\\\[([\s\S]+?)\\\]|\$\$([\s\S]+?)\$\$|\\\(([\s\S]+?)\\\)/;
+const ATTRIBUTE = (name: string) => new RegExp(`\\b${name}=(?:"([^"]{1,80})"|'([^']{1,80})')`);
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: "\"", "#39": "'", apos: "'", nbsp: " " };
 const MAX_PAGE_CACHE = 48;
 const pageCache = new Map<string, Uint8Array>();
@@ -29,10 +31,16 @@ function plain(fragment: string): string {
   return decode(fragment.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
 }
 
-function chapterBlocks(file: string, chapter: string, number: number, html: string): { blocks: Block[]; sections: BookSection[]; equations: BookEquation[] } {
+function attribute(tag: string, name: string): string | undefined {
+  const match = ATTRIBUTE(name).exec(tag);
+  const value = decode(match?.[1] ?? match?.[2] ?? "").trim();
+  return value || undefined;
+}
+
+function chapterBlocks(file: string, chapter: string, number: number, html: string): { blocks: Block[]; sections: BookSection[]; indexes: BookIndex[] } {
   const blocks: Block[] = [];
   const sections: BookSection[] = [];
-  const equations: BookEquation[] = [];
+  const indexes: BookIndex[] = [];
   let major = 0;
   let minor = 0;
   let section = chapter;
@@ -57,11 +65,24 @@ function chapterBlocks(file: string, chapter: string, number: number, html: stri
       section = text;
       sections.push({ olId, level: tag === "h2" ? 2 : 3, number: sectionNumber, title: text });
     }
-    const tex = [...decode(inner.replace(/<[^>]+>/g, "")).matchAll(DISPLAY_TEX)].map((match) => (match[1] ?? match[2] ?? "").trim()).filter(Boolean);
-    for (const formula of tex) equations.push({ olId, tex: formula, number: `(${number}.${equations.length + 1})`, section });
-    blocks.push({ file, chapter, olId, tag, text, section, sectionNumber, tex });
+    const name = attribute(open[0], "data-ol-index");
+    if (!name) {
+      blocks.push({ file, chapter, olId, tag, text, section, sectionNumber });
+      continue;
+    }
+    let list = indexes.find((entry) => entry.name === name);
+    if (!list) {
+      list = { name, entries: [] };
+      indexes.push(list);
+    }
+    const math = TEX.exec(decode(inner.replace(/<[^>]+>/g, "")));
+    const tex = (math?.[1] ?? math?.[2] ?? math?.[3] ?? "").trim();
+    const label = attribute(open[0], "data-ol-label") ?? (tex ? "" : text.slice(0, 120));
+    const entry: IndexEntry = { olId, number: `${number}.${list.entries.length + 1}`, label, ...(tex && !attribute(open[0], "data-ol-label") ? { tex } : {}), section };
+    list.entries.push(entry);
+    blocks.push({ file, chapter, olId, tag, text, section, sectionNumber, index: name, entry });
   }
-  return { blocks, sections, equations };
+  return { blocks, sections, indexes };
 }
 
 async function readBook(root: string): Promise<{ chapters: BookChapter[]; blocks: Block[] }> {
@@ -71,7 +92,7 @@ async function readBook(root: string): Promise<{ chapters: BookChapter[]; blocks
   for (const [index, entry] of listed.entries()) {
     const html = await readChapter(root, entry.file).catch(() => "");
     const parsed = chapterBlocks(entry.file, entry.title, index + 1, html);
-    chapters.push({ file: entry.file, number: index + 1, title: entry.title, sections: parsed.sections, equations: parsed.equations });
+    chapters.push({ file: entry.file, number: index + 1, title: entry.title, sections: parsed.sections, indexes: parsed.indexes });
     blocks.push(...parsed.blocks);
   }
   return { chapters, blocks };
@@ -116,13 +137,11 @@ export async function searchCourse(root: string, query: string): Promise<{ book:
       if (score) hits.push({ kind: "section", file: block.file, olId: block.olId, chapter: block.chapter, number: block.sectionNumber, title: block.text, snippet: "", score: score * 3 });
       continue;
     }
-    if (block.tex.length) {
+    if (block.index && block.entry) {
       const before = blocks.at(position - 1);
-      const context = `${block.section} ${before?.file === block.file ? before.text : ""} ${block.text}`;
+      const context = `${block.index} ${block.section} ${block.entry.label} ${before?.file === block.file ? before.text : ""} ${block.text}`;
       const score = scoreOf(context, terms, phrase);
-      const chapter = chapters.find((entry) => entry.file === block.file);
-      const equation = chapter?.equations.find((entry) => entry.olId === block.olId);
-      if (score) hits.push({ kind: "equation", file: block.file, olId: block.olId, chapter: block.chapter, number: equation?.number ?? block.sectionNumber, title: block.section, snippet: snippet(before?.file === block.file ? before.text : block.text, terms), tex: block.tex[0], score: score * 2 });
+      if (score) hits.push({ kind: "entry", file: block.file, olId: block.olId, chapter: block.chapter, number: block.entry.number, title: block.section, index: block.index, label: block.entry.label, ...(block.entry.tex ? { tex: block.entry.tex } : {}), snippet: snippet(block.text, terms), score: score * 2 });
       continue;
     }
     const score = scoreOf(`${block.section} ${block.text}`, terms, phrase);

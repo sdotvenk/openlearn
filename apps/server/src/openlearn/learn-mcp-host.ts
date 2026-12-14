@@ -11,6 +11,7 @@ import { installCourseSkills, readCourseManifest } from "./course.js";
 import { assertSceneId, readScene, waitForStudentEvent, writeScene } from "./canvas-store.js";
 import { studioUrl } from "./studio-host.js";
 import { saveMedia } from "./media-store.js";
+import { appInputSchema, readAppState, saveApp } from "./app-store.js";
 import { exportCoursePack, importCoursePack } from "./course-pack.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join, relative, isAbsolute } from "node:path";
@@ -98,7 +99,7 @@ const CANVAS_PROGRAM_GUIDE = `Write a short JavaScript program (top-level await 
 - await tools.canvas.await({ kind: "answer" | "strokes" | "selection" | "any", target?, prompt?, timeoutSeconds? }) -> the student's event or null
 - await tools.canvas.say({ text, speak? })
 - await tools.check.numeric({ answer, expected, tolerance? }) and tools.check.equivalent({ answer, expected, variables? }) -> { right }
-Objects all have id, x, y (and optional w, h, group, layer) plus by type: text {text, size?, emphasis?}; math {latex}; shape {shape: "rect"|"ellipse", label?, tone?}; arrow {x2, y2, label?}; ink {points}; view {spec: a show_graph/show_diagram/show_steps/show_quiz/show_progress spec with its kind}; web {html: a sandboxed page with no network}; input {prompt, answer: "text"|"number"|"choice"|"ink", choices?}; excerpt {path, citation, text}.
+Objects all have id, x, y (and optional w, h, group, layer) plus by type: text {text, size?, emphasis?}; math {latex}; shape {shape: "rect"|"ellipse", label?, tone?}; arrow {x2, y2, label?}; ink {points}; view {spec: a show_graph/show_diagram/show_steps/show_quiz/show_progress spec with its kind}; web {html: a sandboxed page with no network}; input {prompt, answer: "text"|"number"|"choice"|"ink", choices?}; excerpt {path, citation, text}; app {appId: a course app from app_save, running live}.
 The program has no files, network or processes. Pose a problem, await the student, check, respond and loop in one program instead of many calls. Never give away graded answers in tutor mode.`;
 
 function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: WorkspaceInfo): void {
@@ -106,7 +107,7 @@ function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: Wo
   mcp.registerTool("open_studio", {
     title: "Open the course studio",
     description: "Get the link to the student's studio for this course: the living textbook (with highlight-to-explain), the learning map, practice activities, the shared canvas and the voice tutor. Give the link to the student when they want to read the book, work on the canvas or talk through the course hands-free.",
-    inputSchema: { book: z.string().max(130).optional().describe("A chapter file under textbook/ to open, such as 03-limits.html."), canvas: z.string().max(64).optional().describe("A canvas id to open."), voice: z.boolean().optional().describe("Open the voice tutor, for a phone or when the student is on the move."), media: z.string().max(64).optional().describe("A saved lesson id to open in the Media tab."), map: z.boolean().optional().describe("Open the learning map."), practice: z.string().max(80).optional().describe("An activity id to open in the Practice tab, or \"all\" for the list.") },
+    inputSchema: { book: z.string().max(130).optional().describe("A chapter file under textbook/ to open, such as 03-limits.html."), canvas: z.string().max(64).optional().describe("A canvas id to open."), voice: z.boolean().optional().describe("Open the voice tutor, for a phone or when the student is on the move."), media: z.string().max(64).optional().describe("A saved lesson id to open in the Media tab."), map: z.boolean().optional().describe("Open the learning map."), practice: z.string().max(80).optional().describe("An activity id to open in the Practice tab, or \"all\" for the list."), app: z.string().max(48).optional().describe("A course app id to open.") },
     annotations: { readOnlyHint: true },
   }, async (args) => ({ content: [{ type: "text", text: studioUrl(config, workspace.id, args) }] }));
 
@@ -163,6 +164,28 @@ function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: Wo
     if (!result.ok) return { isError: true, content: [{ type: "text", text: `Fix these and save again:\n${result.problems.join("\n")}` }] };
     return { content: [{ type: "text", text: JSON.stringify({ id: result.media.id, scenes: result.media.scenes.length, studio: studioUrl(config, workspace.id, { media: result.media.id }) }, null, 2) }] };
   });
+
+  mcp.registerTool("app_save", {
+    title: "Save a course app",
+    description: `Build an interactive app from this course's material: a simulator, a drill, a sorter, an explorable diagram, a lab notebook. It appears as an icon in the studio's switcher and can open beside the book page. Write one self-contained HTML page with inline scripts and styles and no network. Use the studio's theme variables (--paper, --card, --ink, --muted, --rule, --board, --chalk, --hl, --tile-a, --tile-b, --font-ui, --font-read) so it matches the room. The page talks to the studio only through window.openlearn:
+- openlearn.context -> { chapter, selection, concept } and openlearn.onContext(fn) when the student reads or selects something else
+- await openlearn.load() -> the value this app saved last time, or null; await openlearn.save(value) keeps a JSON value (results, answers, progress) that you can read back with app_state
+- openlearn.openChapter(file) opens a chapter in the book
+- await openlearn.runPython(code) runs Python in the browser (Pyodide; numpy, pandas, matplotlib and other pure-Python or Pyodide packages load from their imports) and returns { stdout, stderr, result, error, images }, where images are base64 PNGs of any matplotlib figures. Use it for notebook-style cells and exercises; it needs no permission. Each app has its own interpreter, and variables persist between calls.
+- await openlearn.exec(command, { stdin, timeoutSeconds }) runs a program on the student's computer, such as ["python3", "train.py"] or ["g++", "main.cpp"], in work/<app id>/, and returns { exitCode, stdout, stderr, timedOut }. The student approves each distinct command once, so prefer runPython and use exec only for what needs their own toolchain, kernel, GPU or files.
+Saving with an existing id replaces that app. Cite the materials it draws on inside the page.`,
+    inputSchema: { app: appInputSchema },
+  }, async (args) => {
+    const app = await saveApp(workspace.path, args.app);
+    return { content: [{ type: "text", text: JSON.stringify({ id: app.id, studio: studioUrl(config, workspace.id, { app: app.id }) }, null, 2) }] };
+  });
+
+  mcp.registerTool("app_state", {
+    title: "Read a course app's saved state",
+    description: "Read what a course app saved through openlearn.save: the student's answers, results or progress, so the next turn can build on them instead of asking again.",
+    inputSchema: { id: z.string().max(48) },
+    annotations: { readOnlyHint: true },
+  }, async (args) => ({ content: [{ type: "text", text: JSON.stringify(await readAppState(workspace.path, args.id)) }] }));
 
   mcp.registerTool("canvas_run", {
     title: "Run a canvas program",

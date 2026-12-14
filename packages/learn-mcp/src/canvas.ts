@@ -30,6 +30,7 @@ export const canvasObjectSchema = z.discriminatedUnion("type", [
   z.object({ ...placement, type: z.literal("web"), html: z.string().max(200_000).describe("A self-contained page: HTML, SVG, canvas or WebGL. Runs sandboxed with no network.") }),
   z.object({ ...placement, type: z.literal("input"), prompt: z.string().max(1200), answer: z.enum(["text", "number", "choice", "ink"]).default("text"), choices: z.array(z.string().max(300)).max(8).default([]) }),
   z.object({ ...placement, type: z.literal("excerpt"), path: z.string().max(300), citation: z.string().max(300), text: z.string().max(4000) }),
+  z.object({ ...placement, type: z.literal("app"), appId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/).describe("A course app saved with app_save, running live on the canvas.") }),
 ])
 
 export type CanvasObject = z.infer<typeof canvasObjectSchema>

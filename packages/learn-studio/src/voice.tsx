@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { z } from "zod"
 import { apiParsed } from "./api.js"
+import { ModelChip } from "./models.js"
 import { deviceId } from "./context.js"
 
 const voiceReplySchema = z.object({ reply: z.string(), threadId: z.string() })
@@ -113,30 +114,67 @@ export function VoiceView(props: { sound: boolean; moving: boolean; onSaved: () 
     setTurns([])
   }
 
-  const label = { idle: "Tap to talk", listening: "Listening… tap to stop", thinking: "Thinking…", speaking: "Speaking… tap to stop" }[status]
+  const label = { idle: "Tap to talk", listening: "Listening", thinking: "Thinking", speaking: "Speaking" }[status]
+  const empty = turns.length === 0 && !interim
+  const mic = (
+    <button
+      type="button"
+      className={`mic ${status}`}
+      aria-label={status === "listening" || status === "speaking" ? "Stop" : "Talk"}
+      disabled={status === "thinking" || !canListen.current}
+      onClick={() => (status === "listening" || status === "speaking" ? stop() : listen())}
+    >
+      {status === "listening" || status === "speaking"
+        ? <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" /></svg>
+        : <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>}
+    </button>
+  )
+  const stopIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" /></svg>
+  const micIcon = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>
+  const sendIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+  const active = status === "listening" || status === "speaking"
   return (
-    <section className="voice" aria-label="Voice tutor">
-      <div className="voice-log" aria-live="polite">
-        {turns.length === 0 ? <p className="hint">Ask about the course, or say "quiz me on this week" or "give me a two-minute recap".</p> : null}
-        {turns.map((turn, index) => <p key={index} className={`turn ${turn.who}`}>{turn.text}</p>)}
-        {interim ? <p className="turn student interim">{interim}</p> : null}
+    <section className={empty ? "voice chat mode-full is-empty" : "voice chat mode-full"} aria-label="Voice tutor">
+      <div className="chat-head">
+        <div className="chat-title">
+          <h2>Voice</h2>
+          <ModelChip />
+        </div>
+        <span className="push" />
+        <label className={handsFree ? "pill-toggle on" : "pill-toggle"}><input type="checkbox" checked={handsFree} onChange={(event) => setHandsFree(event.target.checked)} />Hands-free</label>
+        {turns.length ? <button type="button" className="ghost" onClick={restart}>New conversation</button> : null}
       </div>
-      {error ? <p className="voice-error" role="alert">{error}</p> : null}
-      <div className="voice-controls">
-        <button
-          type="button"
-          className={`mic ${status}`}
-          disabled={status === "thinking" || !canListen.current}
-          onClick={() => (status === "listening" || status === "speaking" ? stop() : listen())}
-        >
-          {label}
-        </button>
-        <form onSubmit={(event) => { event.preventDefault(); send(typed); setTyped("") }}>
-          <input aria-label="Type instead" placeholder={canListen.current ? "Or type here" : "Type your question"} value={typed} onChange={(event) => setTyped(event.target.value)} disabled={status === "thinking"} />
-        </form>
-        <div className="voice-options">
-          <label><input type="checkbox" checked={handsFree} onChange={(event) => setHandsFree(event.target.checked)} /> Hands-free</label>
-          {turns.length ? <button type="button" onClick={restart}>New conversation</button> : null}
+      {empty ? null : (
+        <div className="chat-log" aria-live="polite">
+          <div className="chat-column">
+            {turns.map((turn, index) => <div key={index} className={`chat-turn ${turn.who}`}><p>{turn.text}</p></div>)}
+            {interim ? <div className="chat-turn student interim"><p>{interim}</p></div> : null}
+            {status === "thinking" ? <div className="chat-turn tutor"><span className="typing" aria-label="Working"><span /><span /><span /></span></div> : null}
+          </div>
+        </div>
+      )}
+      <div className="chat-foot">
+        <div className="chat-column">
+          {empty ? (
+            <div className="voice-hero">
+              {mic}
+              <p className="voice-status">{label}</p>
+            </div>
+          ) : null}
+          {error ? <p className="voice-error" role="alert">{error}</p> : null}
+          <form className="chat-input" onSubmit={(event) => { event.preventDefault(); if (typed.trim()) { send(typed); setTyped("") } }}>
+            <div className="chat-input-row">
+              <input className="voice-type" aria-label="Type instead" placeholder={canListen.current ? "Talk, or type here" : "Type your question"} value={typed} onChange={(event) => setTyped(event.target.value)} disabled={status === "thinking"} />
+              {typed.trim() || empty || !canListen.current
+                ? <button type="submit" className="send" aria-label="Send" disabled={!typed.trim() || status === "thinking"}>{sendIcon}</button>
+                : <button type="button" className={`send voice-mic ${status}`} aria-label={active ? "Stop" : "Talk"} disabled={status === "thinking"} onClick={() => (active ? stop() : listen())}>{active ? stopIcon : micIcon}</button>}
+            </div>
+          </form>
+          {empty ? (
+            <div className="chat-suggest">
+              {["Quiz me on this week", "Give me a two-minute recap", "What should I study next?"].map((entry) => <button key={entry} type="button" disabled={status === "thinking"} onClick={() => send(entry)}>{entry}</button>)}
+            </div>
+          ) : null}
         </div>
       </div>
     </section>

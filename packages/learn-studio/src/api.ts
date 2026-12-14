@@ -99,3 +99,7 @@ export async function apiAssetDataUrl(path: string): Promise<string> {
     reader.readAsDataURL(blob)
   })
 }
+
+export function runtimeUrl(file: string): string {
+  return `${base.replace(/\/studio\/[^/]+$/, "")}/runtime/${file}`
+}

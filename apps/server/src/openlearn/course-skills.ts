@@ -320,8 +320,9 @@ Each chapter is one self-contained HTML page: textbook/<nn>-<topic-slug>.html. T
    - Math as LaTeX in \\( … \\) or \\[ … \\].
    - The book blocks (ol-table, ol-match, ol-cards, ol-example, ol-callout, ol-figure, ol-code, ol-audio, ol-dialogue), described in the book-design skill. Use the ones the book design names; ask before adding a kind of block the learner has not chosen.
 6. Mark where each passage came from with data-ol-source: "lecture" (from course material), "generated" (your own explanation), "kept" (the student kept it from a highlight or the canvas; never remove these), or "student" (the student wrote it; never change these).
-7. End each chapter the way the book design says. Without a design (in a class), end with a short check (an <ol-quiz>). Always link to the next chapter.
-8. Call materials_index for textbook/ so the chapter becomes searchable, then call open_studio with the chapter and give the student the link.
+7. Mark entries the learner will want to look up again with data-ol-index="<list name>", such as Equations in a physics course, Vocabulary or Conjugations in a language course, Cases in a law course, or Key dates in a history course. Pick lists that fit the subject and what the learner asks for, keep each name the same across chapters, and add data-ol-label="<short label>" when the entry's own text is long. The studio lists each one beside the contents and in search.
+8. End each chapter the way the book design says. Without a design (in a class), end with a short check (an <ol-quiz>). Always link to the next chapter.
+9. Call materials_index for textbook/ so the chapter becomes searchable, then call open_studio with the chapter and give the student the link.
 
 ## Growing the book
 

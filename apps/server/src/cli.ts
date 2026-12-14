@@ -28,6 +28,8 @@ import { keepOpenworkRuntimeConfigFileFresh, writeOpenworkRuntimeConfigFile } fr
 import { migrateOpenworkCloudMcpRuntimeConfig } from "./cloud-mcp-health.js";
 import { migrateWorkspaceRuntimeConfigToEngineGlobal } from "./runtime-opencode-config-store.js";
 import { resolveOpencodeModelsUrl } from "./opencode-models-url.js";
+import { isCourseWorkspace } from "./openlearn/course.js";
+import { studioUrl } from "./openlearn/studio-host.js";
 import { startWorkerActivityHeartbeat } from "./worker-activity-heartbeat.js";
 import {
   checkForUpdate,
@@ -283,6 +285,11 @@ if (config.workspaces.length === 0) {
   logger.log("info", "No workspaces configured. Add --workspace or update server.json.");
 } else {
   logger.log("info", `Workspaces: ${config.workspaces.length}`);
+  if (process.env.OPENWORK_DEV_MODE === "1") {
+    for (const workspace of config.workspaces) {
+      if (isCourseWorkspace(workspace.path)) logger.log("info", `Studio for ${workspace.name}: ${studioUrl(config, workspace.id)}`);
+    }
+  }
 }
 
 if (args.verbose) {

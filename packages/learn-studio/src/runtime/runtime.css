@@ -64,3 +64,6 @@ ol-callout { display: block; margin: 16px 0; padding: 10px 14px; border-left: 4p
 .ol-callout-exception .ol-callout-head, .ol-callout-mistake .ol-callout-head, .ol-callout-warning .ol-callout-head { color: var(--series-2); }
 .ol-callout-tip, .ol-callout-example { border-left-color: var(--series-3); background: color-mix(in srgb, var(--series-3) 6%, transparent); }
 .ol-callout-tip .ol-callout-head, .ol-callout-example .ol-callout-head { color: var(--series-3); }
+[data-ol-id] { scroll-margin-top: 24px; }
+@keyframes ol-flash { 0%, 40% { background: color-mix(in srgb, var(--accent, #f5c84c) 28%, transparent); } 100% { background: transparent; } }
+.ol-flash { animation: ol-flash 1.8s ease-out; border-radius: 6px; }

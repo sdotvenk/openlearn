@@ -184,16 +184,16 @@ function useVisible<T extends Element>(): [RefObject<T | null>, boolean] {
   return [ref, seen]
 }
 
-function PageImage(props: { path: string; page: number }) {
+export function PageImage(props: { path: string; page: number; endpoint?: string }) {
   const [ref, seen] = useVisible<HTMLDivElement>()
   const [url, setUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (!seen) return
     let made = ""
-    apiDownload(`/materials/page?${new URLSearchParams({ path: props.path, page: String(props.page) }).toString()}`).then(({ blob }) => { made = URL.createObjectURL(blob); setUrl(made) }, () => setFailed(true))
+    apiDownload(`${props.endpoint ?? "/materials/page"}?${new URLSearchParams({ path: props.path, page: String(props.page) }).toString()}`).then(({ blob }) => { made = URL.createObjectURL(blob); setUrl(made) }, () => setFailed(true))
     return () => { if (made) URL.revokeObjectURL(made) }
-  }, [seen, props.path, props.page])
+  }, [seen, props.path, props.page, props.endpoint])
   return <div ref={ref} className={url ? "m-page" : "m-page loading"}>{url ? <img src={url} alt={`Page ${props.page}`} /> : failed ? <span className="dim">Page {props.page}</span> : null}</div>
 }
 

@@ -182,10 +182,12 @@ function Review({ deckId, onDone }: { deckId: string; onDone: () => void }) {
   return (
     <div className="review">
       <div className="review-head">
+        <button type="button" className="ghost" onClick={onDone}>‹ Decks</button>
         <strong>{deck.title}</strong>
-        <span className="hint">{finished ? "Done" : `${index + 1} of ${deck.due.length} due`}</span>
-        <button type="button" onClick={onDone}>Back to decks</button>
+        <span className="push" />
+        <span className="hint">{finished ? "Done" : `${index + 1} of ${deck.due.length}`}</span>
       </div>
+      <div className="review-progress" aria-hidden="true"><span style={{ width: `${deck.due.length ? Math.round(((finished ? deck.due.length : index) / deck.due.length) * 100) : 100}%` }} /></div>
       {finished ? (
         <div className="card-face">
           <p>{tally.total ? `You remembered ${tally.right} of ${tally.total}.` : "Nothing is due in this deck right now."}</p>
@@ -193,7 +195,7 @@ function Review({ deckId, onDone }: { deckId: string; onDone: () => void }) {
         </div>
       ) : card ? (
         <>
-          <div className="card-face" aria-live="polite">
+          <div className={shown ? "card-face shown" : "card-face"} aria-live="polite" onClick={() => setShown(true)}>
             <p className="front"><MathText text={card.front} /></p>
             {shown ? (
               <>
@@ -232,8 +234,12 @@ export function StudyView({ pomodoro, onFocus }: { pomodoro: Pomodoro; onFocus: 
               <ul className="decks">
                 {decks.map((deck) => (
                   <li key={deck.id}>
-                    <span><strong>{deck.title}</strong> <span className="hint">{deck.cards} cards</span></span>
-                    <button type="button" disabled={deck.due === 0} onClick={() => setReviewing(deck.id)}>{deck.due ? `Review ${deck.due} due` : "Nothing due"}</button>
+                    <button type="button" className="deck" disabled={deck.due === 0} onClick={() => setReviewing(deck.id)}>
+                      <span className="deck-stack" aria-hidden="true"><span /><span /><span /></span>
+                      <strong>{deck.title}</strong>
+                      <span className="deck-due"><b>{deck.due}</b> due</span>
+                      <span className="hint">{deck.cards} cards</span>
+                    </button>
                   </li>
                 ))}
               </ul>

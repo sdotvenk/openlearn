@@ -1,22 +1,36 @@
 import { lstat, mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { listActivities } from "./activities.js";
+import { FILE_TYPES, pdfPageCount, pdfPagePng } from "./library.js";
 
 export const CODE_DIR = "work";
 const SKIP = new Set(["node_modules", ".git", "__pycache__", ".venv", "venv", "dist", "build", "target", ".pytest_cache", ".mypy_cache"]);
 const MAX_FILES = 600;
 const MAX_FILE_BYTES = 400 * 1024;
-const BINARY = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".zip", ".gz", ".class", ".o", ".so", ".dll", ".exe", ".pyc", ".jar", ".wasm"]);
+const HIDDEN = new Set([".class", ".o", ".so", ".dll", ".exe", ".pyc", ".jar", ".wasm", ".DS_Store"]);
+const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"]);
+const OTHER = new Set([".zip", ".gz", ".tar", ".docx", ".pptx", ".xlsx", ".mp3", ".mp4", ".wav", ".mov"]);
+const MAX_ASSET_BYTES = 32 * 1024 * 1024;
 
-export type CodeFile = { path: string; size: number };
+export type CodeKind = "text" | "pdf" | "image" | "other";
+
+export function codeKind(path: string): CodeKind {
+  const extension = extname(path).toLowerCase();
+  if (extension === ".pdf") return "pdf";
+  if (IMAGES.has(extension)) return "image";
+  if (OTHER.has(extension)) return "other";
+  return "text";
+}
+
+export type CodeFile = { path: string; size: number; kind: CodeKind };
 export type CodeTest = { partId: string; title: string; command: string };
 export type CodeProject = { folder: string; title: string; activityId?: string; tests: CodeTest[]; files: CodeFile[] };
 
-function plainPath(path: string): string {
+function plainPath(path: string, kind: CodeKind = "text"): string {
   const trimmed = path.trim().replace(/^\.\//, "");
   if (!trimmed || trimmed.includes("\0") || trimmed.includes("\\") || isAbsolute(trimmed) || trimmed.split("/").some((part) => part === ".." || part === "")) throw new Error("Give a plain path inside work/, such as work/hw3/solution.py.");
   if (!trimmed.startsWith(`${CODE_DIR}/`)) throw new Error("Code files live under work/.");
-  if (BINARY.has(extname(trimmed).toLowerCase())) throw new Error("That file is not text.");
+  if (HIDDEN.has(extname(trimmed).toLowerCase()) || codeKind(trimmed) !== kind) throw new Error(kind === "text" ? "That file is not text." : `That file is not ${kind === "pdf" ? "a PDF" : "an image"}.`);
   return trimmed;
 }
 
@@ -39,9 +53,9 @@ async function walk(root: string, folder: string, out: CodeFile[]): Promise<void
     if (entry.name.startsWith(".") || SKIP.has(entry.name)) continue;
     const path = `${folder}/${entry.name}`;
     if (entry.isDirectory()) await walk(root, path, out);
-    else if (entry.isFile() && !BINARY.has(extname(entry.name).toLowerCase())) {
+    else if (entry.isFile() && !HIDDEN.has(extname(entry.name).toLowerCase())) {
       const info = await lstat(join(root, ...path.split("/")));
-      out.push({ path, size: info.size });
+      out.push({ path, size: info.size, kind: codeKind(path) });
     }
     if (out.length >= MAX_FILES) return;
   }
@@ -78,4 +92,29 @@ export async function writeCode(root: string, path: string, content: string): Pr
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, content, "utf8");
   return { path: clean, size: Buffer.byteLength(content) };
+}
+
+async function readBytes(root: string, path: string, kind: CodeKind): Promise<{ path: string; bytes: Uint8Array }> {
+  const clean = plainPath(path, kind);
+  const target = await inside(root, clean);
+  const info = await lstat(target);
+  if (!info.isFile()) throw new Error(`${clean} is not a file.`);
+  if (info.size > MAX_ASSET_BYTES) throw new Error(`${clean} is larger than 32 MB.`);
+  return { path: clean, bytes: new Uint8Array(await readFile(target)) };
+}
+
+export async function codeImage(root: string, path: string): Promise<{ bytes: Uint8Array; type: string }> {
+  const file = await readBytes(root, path, "image");
+  const extension = extname(file.path).toLowerCase();
+  return { bytes: file.bytes, type: extension === ".svg" ? "image/svg+xml" : FILE_TYPES[extension] ?? "application/octet-stream" };
+}
+
+export async function codePdf(root: string, path: string): Promise<{ path: string; pages: number }> {
+  const file = await readBytes(root, path, "pdf");
+  return { path: file.path, pages: await pdfPageCount(file.bytes) };
+}
+
+export async function codePdfPage(root: string, path: string, page: number): Promise<Uint8Array> {
+  const file = await readBytes(root, path, "pdf");
+  return pdfPagePng(file.bytes, file.path, page);
 }

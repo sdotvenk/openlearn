@@ -113,30 +113,49 @@ export function VoiceView(props: { sound: boolean; moving: boolean; onSaved: () 
     setTurns([])
   }
 
-  const label = { idle: "Tap to talk", listening: "Listening… tap to stop", thinking: "Thinking…", speaking: "Speaking… tap to stop" }[status]
+  const label = { idle: "Tap to talk", listening: "Listening", thinking: "Thinking", speaking: "Speaking" }[status]
+  const empty = turns.length === 0 && !interim
+  const mic = (
+    <button
+      type="button"
+      className={`mic ${status}`}
+      aria-label={status === "listening" || status === "speaking" ? "Stop" : "Talk"}
+      disabled={status === "thinking" || !canListen.current}
+      onClick={() => (status === "listening" || status === "speaking" ? stop() : listen())}
+    >
+      {status === "listening" || status === "speaking"
+        ? <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" /></svg>
+        : <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>}
+    </button>
+  )
   return (
-    <section className="voice" aria-label="Voice tutor">
-      <div className="voice-log" aria-live="polite">
-        {turns.length === 0 ? <p className="hint">Ask about the course, or say "quiz me on this week" or "give me a two-minute recap".</p> : null}
-        {turns.map((turn, index) => <p key={index} className={`turn ${turn.who}`}>{turn.text}</p>)}
-        {interim ? <p className="turn student interim">{interim}</p> : null}
-      </div>
+    <section className={empty ? "voice is-empty" : "voice"} aria-label="Voice tutor">
+      {empty ? (
+        <div className="voice-hero">
+          {mic}
+          <p className="voice-status">{label}</p>
+          <div className="chat-suggest">
+            {["Quiz me on this week", "Give me a two-minute recap", "What should I study next?"].map((entry) => <button key={entry} type="button" disabled={status === "thinking"} onClick={() => send(entry)}>{entry}</button>)}
+          </div>
+        </div>
+      ) : (
+        <div className="voice-log" aria-live="polite">
+          <div className="voice-column">
+            {turns.map((turn, index) => <p key={index} className={`turn ${turn.who}`}>{turn.text}</p>)}
+            {interim ? <p className="turn student interim">{interim}</p> : null}
+            {status === "thinking" ? <span className="typing" aria-label="Working"><span /><span /><span /></span> : null}
+          </div>
+        </div>
+      )}
       {error ? <p className="voice-error" role="alert">{error}</p> : null}
       <div className="voice-controls">
-        <button
-          type="button"
-          className={`mic ${status}`}
-          disabled={status === "thinking" || !canListen.current}
-          onClick={() => (status === "listening" || status === "speaking" ? stop() : listen())}
-        >
-          {label}
-        </button>
-        <form onSubmit={(event) => { event.preventDefault(); send(typed); setTyped("") }}>
-          <input aria-label="Type instead" placeholder={canListen.current ? "Or type here" : "Type your question"} value={typed} onChange={(event) => setTyped(event.target.value)} disabled={status === "thinking"} />
-        </form>
-        <div className="voice-options">
-          <label><input type="checkbox" checked={handsFree} onChange={(event) => setHandsFree(event.target.checked)} /> Hands-free</label>
-          {turns.length ? <button type="button" onClick={restart}>New conversation</button> : null}
+        <div className="voice-column voice-bar">
+          {empty ? null : mic}
+          <form onSubmit={(event) => { event.preventDefault(); if (typed.trim()) { send(typed); setTyped("") } }}>
+            <input aria-label="Type instead" placeholder={canListen.current ? "Or type" : "Type your question"} value={typed} onChange={(event) => setTyped(event.target.value)} disabled={status === "thinking"} />
+          </form>
+          <label className={handsFree ? "pill-toggle on" : "pill-toggle"}><input type="checkbox" checked={handsFree} onChange={(event) => setHandsFree(event.target.checked)} />Hands-free</label>
+          {turns.length ? <button type="button" className="icon-only" aria-label="New conversation" title="New conversation" onClick={restart}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" /></svg></button> : null}
         </div>
       </div>
     </section>

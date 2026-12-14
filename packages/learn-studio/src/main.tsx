@@ -300,6 +300,12 @@ function Studio() {
   const popupApp = apps.find((app) => app.id === popupId)
   const host = { variables: theme.variables, context: appContext, openChapter, revision: (id: string) => apps.find((app) => app.id === id)?.updatedAt ?? "" }
   const chapterTitle = (file: string) => data.chapters.find((chapter) => chapter.file === file)?.title ?? file
+  const nextDeadline = data.state.upcoming[0]
+  const suggestions = [
+    "Quiz me on this week",
+    nextDeadline ? `Help me plan for ${nextDeadline.title}` : "Give me a two-minute recap",
+    data.chapters[0] ? `Make flashcards for ${data.chapters[data.chapters.length > 1 ? 1 : 0]?.title ?? ""}` : "Make me flashcards",
+  ]
   const chatPanel = (mode: "bubble" | "panel" | "full") => (
     <ChatPanel
       chat={chat}
@@ -316,6 +322,7 @@ function Studio() {
       onExpand={expandChat}
       onShrink={shrinkChat}
       onClose={() => setChatMode("closed")}
+      suggestions={suggestions}
     />
   )
   return (

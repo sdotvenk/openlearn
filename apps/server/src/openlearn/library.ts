@@ -198,7 +198,10 @@ export async function materialUnit(root: string, path: string, locator: string):
 
 export async function materialPage(root: string, path: string, page: number): Promise<Uint8Array> {
   if (kindOf(path) !== "pdf") throw new Error("Only PDF pages can be shown as pictures.");
-  const bytes = await materialBytes(root, path);
+  return pdfPagePng(await materialBytes(root, path), path, page);
+}
+
+export async function pdfPagePng(bytes: Uint8Array, path: string, page: number): Promise<Uint8Array> {
   const key = `${path}:${bytes.byteLength}:${page}`;
   const cached = pageCache.get(key);
   if (cached) return cached;
@@ -215,7 +218,11 @@ export async function materialPage(root: string, path: string, page: number): Pr
   return png;
 }
 
-const FILE_TYPES: Record<string, string> = { ".pdf": "application/pdf", ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".md": "text/markdown", ".txt": "text/plain", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
+export function pdfPageCount(bytes: Uint8Array): Promise<number> {
+  return withPdfDocument(bytes, async (document) => document.info.pageCount);
+}
+
+export const FILE_TYPES: Record<string, string> = { ".pdf": "application/pdf", ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".md": "text/markdown", ".txt": "text/plain", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
 
 export async function materialFile(root: string, path: string): Promise<{ bytes: Uint8Array; type: string; name: string }> {
   return { bytes: await materialBytes(root, path), type: FILE_TYPES[extname(path).toLowerCase()] ?? "application/octet-stream", name: path.split("/").at(-1) ?? "file" };

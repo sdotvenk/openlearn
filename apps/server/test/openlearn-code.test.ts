@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { saveActivity } from "../src/openlearn/activities.js";
-import { listCode, readCode, writeCode } from "../src/openlearn/code-store.js";
+import { codeImage, listCode, readCode, writeCode } from "../src/openlearn/code-store.js";
 
 async function course(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "openlearn-code-"));
@@ -17,6 +17,8 @@ async function course(): Promise<string> {
   });
   await mkdir(join(root, "work", "lru-cache", "__pycache__"), { recursive: true });
   await writeFile(join(root, "work", "lru-cache", "__pycache__", "cache.cpython.pyc"), "x");
+  await mkdir(join(root, "work", "lru-cache", "docs"), { recursive: true });
+  await writeFile(join(root, "work", "lru-cache", "docs", "diagram.png"), "png");
   await mkdir(join(root, "work", "scratch"), { recursive: true });
   await writeFile(join(root, "work", "scratch", "notes.md"), "# notes\n");
   return root;
@@ -30,7 +32,7 @@ test("code projects list files under work/ and the activity's tests", async () =
   assert.equal(lru?.title, "An LRU cache");
   assert.equal(lru?.activityId, "lru-cache");
   assert.deepEqual(lru?.tests, [{ partId: "tests", title: "Make the tests pass.", command: "python3 -m pytest -q" }]);
-  assert.deepEqual(lru?.files.map((file) => file.path), ["work/lru-cache/cache.py", "work/lru-cache/tests/test_cache.py"]);
+  assert.deepEqual(lru?.files.map((file) => [file.path, file.kind]), [["work/lru-cache/cache.py", "text"], ["work/lru-cache/docs/diagram.png", "image"], ["work/lru-cache/tests/test_cache.py", "text"]]);
   assert.equal(projects[1]?.activityId, undefined);
 });
 
@@ -44,7 +46,9 @@ test("code files read and write only inside work/", async () => {
   await assert.rejects(readCode(root, "activities/lru-cache.json"), /under work/);
   await assert.rejects(readCode(root, "work/../activities/lru-cache.json"), /plain path/);
   await assert.rejects(writeCode(root, "/etc/passwd", ""), /plain path/);
-  await assert.rejects(readCode(root, "work/lru-cache/__pycache__/cache.cpython.pyc"), /not text/);
+  await assert.rejects(readCode(root, "work/lru-cache/docs/diagram.png"), /not text/);
+  assert.equal((await codeImage(root, "work/lru-cache/docs/diagram.png")).type, "image/png");
+  await assert.rejects(codeImage(root, "work/lru-cache/cache.py"), /not an image/);
   const outside = await mkdtemp(join(tmpdir(), "openlearn-outside-"));
   await writeFile(join(outside, "secret.txt"), "secret");
   await symlink(outside, join(root, "work", "escape"));

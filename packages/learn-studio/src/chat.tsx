@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { z } from "zod"
 import { apiParsed } from "./api.js"
 import { appSummarySchema, deleteApp, HostedApp, keepApp, type AppSummary } from "./apps.js"
@@ -76,6 +76,7 @@ export type ChatMode = "bubble" | "panel" | "full"
 
 const CLOSE = <svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
 const EXPAND = <svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" /></svg>
+const SEND = <svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
 const SHRINK = <svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7" /></svg>
 
 function InlineApp(props: { app: AppSummary; current?: AppSummary; onOpen: () => void; onChanged: () => void }) {
@@ -99,7 +100,7 @@ function InlineApp(props: { app: AppSummary; current?: AppSummary; onOpen: () =>
   )
 }
 
-export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatContext; chapterTitle?: string; appTitles: Record<string, string>; apps: AppSummary[]; onClearSelection: () => void; onClearCode?: () => void; onDropApp: (id: string) => void; onOpenApp: (id: string) => void; onAppsChanged: () => void; onExpand: () => void; onShrink: () => void; onClose: () => void }) {
+export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatContext; chapterTitle?: string; appTitles: Record<string, string>; apps: AppSummary[]; onClearSelection: () => void; onClearCode?: () => void; onDropApp: (id: string) => void; onOpenApp: (id: string) => void; onAppsChanged: () => void; onExpand: () => void; onShrink: () => void; onClose: () => void; suggestions?: string[] }) {
   const [text, setText] = useState("")
   const log = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -112,8 +113,16 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
   }
   const full = props.mode === "full"
   const empty = !props.chat.messages.length
+  const hasContext = Boolean((props.context.chapter && props.chapterTitle) || props.context.selection || props.context.code || props.context.apps.length)
+  const placeholder = props.context.code ? "Ask about these lines" : props.context.selection ? "Ask about this passage" : "Ask anything"
+  useLayoutEffect(() => {
+    const box = input.current
+    if (!box) return
+    box.style.height = "auto"
+    box.style.height = `${Math.min(box.scrollHeight, 200)}px`
+  }, [text, props.mode])
   return (
-    <section className={`chat sheet mode-${props.mode}${empty ? " empty" : ""}`} aria-label="Chat">
+    <section className={`chat sheet mode-${props.mode}${empty ? " is-empty" : ""}`} aria-label="Chat">
       <div className="chat-head">
         <h2>Ask</h2>
         <span className="push" />
@@ -139,16 +148,25 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
       </div>
       <div className="chat-foot">
         <div className="chat-column">
-          <div className="chat-context">
-            {props.context.chapter && props.chapterTitle ? <span className="ctx">{props.chapterTitle}</span> : null}
-            {props.context.selection ? <span className="ctx">“{excerpt(props.context.selection, 40)}”<button type="button" aria-label="Remove" onClick={props.onClearSelection}>×</button></span> : null}
-            {props.context.code ? <span className="ctx code">{props.context.code.path.split("/").pop()}:{props.context.code.from === props.context.code.to ? props.context.code.from : `${props.context.code.from}–${props.context.code.to}`}{props.onClearCode ? <button type="button" aria-label="Remove" onClick={props.onClearCode}>×</button> : null}</span> : null}
-            {props.context.apps.map((id) => <span key={id} className="ctx app">{props.appTitles[id] ?? id}<button type="button" aria-label="Remove" onClick={() => props.onDropApp(id)}>×</button></span>)}
-          </div>
-          <form className="chat-input" onSubmit={(event) => { event.preventDefault(); submit() }}>
-            <textarea ref={input} aria-label="Message" rows={full ? 3 : 2} value={text} placeholder="Make me…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); submit() } if (event.key === "Escape" && !full) props.onClose() }} />
-            <button type="submit" className="primary" disabled={!text.trim() || props.chat.busy} aria-label="Send">↑</button>
+          <form className="chat-input" onSubmit={(event) => { event.preventDefault(); submit() }} onClick={() => input.current?.focus()}>
+            {hasContext ? (
+              <div className="chat-context">
+                {props.context.chapter && props.chapterTitle ? <span className="ctx">{props.chapterTitle}</span> : null}
+                {props.context.selection ? <span className="ctx">“{excerpt(props.context.selection, 40)}”<button type="button" aria-label="Remove" onClick={props.onClearSelection}>×</button></span> : null}
+                {props.context.code ? <span className="ctx code">{props.context.code.path.split("/").pop()}:{props.context.code.from === props.context.code.to ? props.context.code.from : `${props.context.code.from}–${props.context.code.to}`}{props.onClearCode ? <button type="button" aria-label="Remove" onClick={props.onClearCode}>×</button> : null}</span> : null}
+                {props.context.apps.map((id) => <span key={id} className="ctx app">{props.appTitles[id] ?? id}<button type="button" aria-label="Remove" onClick={() => props.onDropApp(id)}>×</button></span>)}
+              </div>
+            ) : null}
+            <div className="chat-input-row">
+              <textarea ref={input} aria-label="Message" rows={1} value={text} placeholder={placeholder} onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); submit() } if (event.key === "Escape" && !full) props.onClose() }} />
+              <button type="submit" className="send" disabled={!text.trim() || props.chat.busy} aria-label="Send">{SEND}</button>
+            </div>
           </form>
+          {full && empty && props.suggestions?.length ? (
+            <div className="chat-suggest">
+              {props.suggestions.map((entry) => <button key={entry} type="button" onClick={() => props.chat.send(entry, props.context)}>{entry}</button>)}
+            </div>
+          ) : null}
         </div>
       </div>
     </section>

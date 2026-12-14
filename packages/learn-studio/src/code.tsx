@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { z } from "zod"
 import { EditorState, type Extension } from "@codemirror/state"
 import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, drawSelection } from "@codemirror/view"
@@ -7,9 +7,11 @@ import { HighlightStyle, bracketMatching, indentOnInput, syntaxHighlighting } fr
 import { python } from "@codemirror/lang-python"
 import { javascript } from "@codemirror/lang-javascript"
 import { tags } from "@lezer/highlight"
-import { api, apiParsed, StudioApiError } from "./api.js"
+import { api, apiDownload, apiParsed, StudioApiError } from "./api.js"
+import { PageImage } from "./library.js"
 
-const fileSchema = z.object({ path: z.string(), size: z.number() })
+const fileSchema = z.object({ path: z.string(), size: z.number(), kind: z.enum(["text", "pdf", "image", "other"]) })
+const pdfSchema = z.object({ path: z.string(), pages: z.number() })
 const testSchema = z.object({ partId: z.string(), title: z.string(), command: z.string() })
 const projectSchema = z.object({ folder: z.string(), title: z.string(), activityId: z.string().optional(), tests: z.array(testSchema), files: z.array(fileSchema) })
 const projectsSchema = z.object({ projects: z.array(projectSchema) })
@@ -64,31 +66,97 @@ function message(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
 }
 
-function Tree(props: { project: CodeProject; open: string | null; onOpen: (path: string) => void }) {
-  const rows = useMemo(() => props.project.files.map((file) => {
-    const inner = file.path.slice(props.project.folder.length + 1)
-    return { path: file.path, depth: inner.split("/").length - 1, name: baseName(inner), folder: inner.includes("/") ? inner.slice(0, inner.lastIndexOf("/")) : "" }
-  }), [props.project])
-  let lastFolder = ""
+type TreeNode = { name: string; path: string; folder: boolean; kind: CodeProject["files"][number]["kind"]; children: TreeNode[] }
+
+function buildTree(project: CodeProject): TreeNode[] {
+  const root: TreeNode = { name: "", path: project.folder, folder: true, kind: "other", children: [] }
+  for (const file of project.files) {
+    const parts = file.path.slice(project.folder.length + 1).split("/")
+    let node = root
+    parts.forEach((part, index) => {
+      const last = index === parts.length - 1
+      const path = `${node.path}/${part}`
+      let child = node.children.find((entry) => entry.name === part && entry.folder === !last)
+      if (!child) {
+        child = { name: part, path, folder: !last, kind: last ? file.kind : "other", children: [] }
+        node.children.push(child)
+      }
+      node = child
+    })
+  }
+  const sort = (nodes: TreeNode[]): TreeNode[] => nodes.sort((left, right) => Number(right.folder) - Number(left.folder) || left.name.localeCompare(right.name, undefined, { numeric: true })).map((node) => ({ ...node, children: sort(node.children) }))
+  return sort(root.children)
+}
+
+const FILE_ICON: Record<string, ReactNode> = {
+  text: <path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" />,
+  pdf: <path d="M6 3h8l4 4v14H6zM14 3v4h4M8.5 16.5h7M8.5 12.5h4" />,
+  image: <path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01" />,
+  other: <path d="M6 3h8l4 4v14H6zM14 3v4h4" />,
+}
+
+function TreeRows(props: { nodes: TreeNode[]; depth: number; open: string | null; closed: Set<string>; onToggle: (path: string) => void; onOpen: (path: string, kind: TreeNode["kind"]) => void }) {
   return (
-    <ul className="code-tree">
-      {rows.flatMap((row) => {
-        const items = []
-        if (row.folder && row.folder !== lastFolder) items.push(<li key={`${row.path}:dir`} className="code-dir" style={{ paddingLeft: `${(row.depth - 1) * 14 + 12}px` }}>{row.folder.split("/").pop()}/</li>)
-        lastFolder = row.folder
-        items.push(
-          <li key={row.path}>
-            <button type="button" className={props.open === row.path ? "code-file on" : "code-file"} style={{ paddingLeft: `${row.depth * 14 + 12}px` }} onClick={() => props.onOpen(row.path)}>{row.name}</button>
-          </li>,
-        )
-        return items
-      })}
-    </ul>
+    <>
+      {props.nodes.map((node) => node.folder ? (
+        <li key={node.path} role="treeitem" aria-expanded={!props.closed.has(node.path)}>
+          <button type="button" className="code-file code-dir" style={{ paddingLeft: `${props.depth * 14 + 8}px` }} onClick={() => props.onToggle(node.path)}>
+            <svg className={props.closed.has(node.path) ? "caret" : "caret open"} width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            {node.name}
+          </button>
+          {props.closed.has(node.path) ? null : <ul role="group"><TreeRows {...props} nodes={node.children} depth={props.depth + 1} /></ul>}
+        </li>
+      ) : (
+        <li key={node.path} role="treeitem" aria-selected={props.open === node.path}>
+          <button type="button" className={`${props.open === node.path ? "code-file on" : "code-file"} kind-${node.kind}`} style={{ paddingLeft: `${props.depth * 14 + 22}px` }} disabled={node.kind === "other"} title={node.kind === "other" ? "This file can't be shown here" : undefined} onClick={() => props.onOpen(node.path, node.kind)}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{FILE_ICON[node.kind]}</svg>
+            {node.name}
+          </button>
+        </li>
+      ))}
+    </>
   )
 }
 
+function Tree(props: { project: CodeProject; open: string | null; onOpen: (path: string) => void }) {
+  const nodes = useMemo(() => buildTree(props.project), [props.project])
+  const [closed, setClosed] = useState<Set<string>>(() => {
+    const deep = new Set<string>()
+    const walk = (list: TreeNode[], depth: number) => list.forEach((node) => { if (node.folder) { if (depth > 0 && !props.open?.startsWith(`${node.path}/`)) deep.add(node.path); walk(node.children, depth + 1) } })
+    walk(nodes, 0)
+    return deep
+  })
+  const toggle = (path: string) => setClosed((current) => { const next = new Set(current); if (next.has(path)) next.delete(path); else next.add(path); return next })
+  return <ul className="code-tree" role="tree"><TreeRows nodes={nodes} depth={0} open={props.open} closed={closed} onToggle={toggle} onOpen={(path) => props.onOpen(path)} /></ul>
+}
+
+function PdfView(props: { path: string }) {
+  const [pages, setPages] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    setPages(null)
+    setError(null)
+    apiParsed(pdfSchema, `/code/pdf?path=${encodeURIComponent(props.path)}`).then((result) => setPages(result.pages), (cause: unknown) => setError(message(cause)))
+  }, [props.path])
+  if (error) return <p className="error code-error">{error}</p>
+  return <div className="code-doc m-scroll">{pages === null ? <div className="m-page loading" /> : Array.from({ length: pages }, (_, index) => <PageImage key={index} path={props.path} page={index + 1} endpoint="/code/pdf/page" />)}</div>
+}
+
+function ImageView(props: { path: string }) {
+  const [url, setUrl] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let made = ""
+    setUrl(null)
+    apiDownload(`/code/image?path=${encodeURIComponent(props.path)}`).then(({ blob }) => { made = URL.createObjectURL(blob); setUrl(made) }, (cause: unknown) => setError(message(cause)))
+    return () => { if (made) URL.revokeObjectURL(made) }
+  }, [props.path])
+  if (error) return <p className="error code-error">{error}</p>
+  return <div className="code-doc code-image">{url ? <img src={url} alt={baseName(props.path)} /> : null}</div>
+}
+
 export function CodeView(props: { projects: CodeProject[]; initial?: string; onAsk: (text: string, code: CodeSelection) => void; onAttach: (code: CodeSelection) => void }) {
-  const first = props.initial ?? props.projects[0]?.files.find((file) => !file.path.includes("/test"))?.path ?? props.projects[0]?.files[0]?.path ?? null
+  const first = props.initial ?? props.projects[0]?.files.find((file) => file.kind === "text" && !/(^|\/)(test|README)/i.test(file.path.split("/").pop() ?? ""))?.path ?? props.projects[0]?.files[0]?.path ?? null
   const [path, setPath] = useState<string | null>(first)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -102,6 +170,7 @@ export function CodeView(props: { projects: CodeProject[]; initial?: string; onA
   pathRef.current = path
 
   const project = props.projects.find((entry) => path?.startsWith(`${entry.folder}/`)) ?? props.projects[0]
+  const kind = props.projects.flatMap((entry) => entry.files).find((file) => file.path === path)?.kind ?? "text"
 
   const save = () => {
     const current = view.current
@@ -114,7 +183,7 @@ export function CodeView(props: { projects: CodeProject[]; initial?: string; onA
   saveRef.current = save
 
   useEffect(() => {
-    if (!path || !host.current) return
+    if (!path || !host.current || kind !== "text") { setPick(null); return }
     let cancelled = false
     setError(null)
     setPick(null)
@@ -146,7 +215,7 @@ export function CodeView(props: { projects: CodeProject[]; initial?: string; onA
       })
     }, (cause: unknown) => { if (!cancelled) setError(message(cause)) })
     return () => { cancelled = true }
-  }, [path])
+  }, [path, kind])
 
   useEffect(() => () => view.current?.destroy(), [])
   useEffect(() => {
@@ -182,7 +251,7 @@ export function CodeView(props: { projects: CodeProject[]; initial?: string; onA
         {props.projects.map((entry) => (
           <section key={entry.folder} className="code-project">
             <h3>{entry.title}</h3>
-            <Tree project={entry} open={path} onOpen={setPath} />
+            <Tree project={entry} open={path} onOpen={(next) => { if (dirty) save(); setPath(next) }} />
           </section>
         ))}
       </aside>
@@ -191,14 +260,16 @@ export function CodeView(props: { projects: CodeProject[]; initial?: string; onA
           <span className="code-path">{path ? path.slice((project?.folder.length ?? -1) + 1) : ""}</span>
           {dirty ? <span className="code-dirty" aria-label="Unsaved" title="Unsaved" /> : null}
           <span className="push" />
-          <button type="button" disabled={!dirty} onClick={save}>Save</button>
+          {kind === "text" ? <button type="button" disabled={!dirty} onClick={save}>Save</button> : null}
           {project?.activityId && project.tests.length ? project.tests.map((test) => (
             <button key={test.partId} type="button" className="primary" disabled={running} title={test.command} onClick={() => run(project.activityId ?? "", test.partId, test.title, false)}>
               <svg className="icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z" /></svg>{project.tests.length > 1 ? test.title : "Run tests"}
             </button>
           )) : null}
         </div>
-        <div className="code-editor" ref={host}>
+        {kind === "pdf" && path ? <PdfView path={path} /> : null}
+        {kind === "image" && path ? <ImageView path={path} /> : null}
+        <div className="code-editor" ref={host} hidden={kind !== "text"}>
           {pick ? (
             <div className="code-pick" style={{ left: `${Math.max(8, pick.x)}px`, top: `${pick.y}px` }} role="menu">
               <button type="button" role="menuitem" onMouseDown={(event) => event.preventDefault()} onClick={() => askAbout("Explain this code.")}>Explain</button>

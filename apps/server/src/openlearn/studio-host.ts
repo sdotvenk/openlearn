@@ -14,7 +14,7 @@ import { addFolder, pollOneNote, removeFolder, removeOneNote, setCanvas, sources
 import { assertMediaId, listMedia, readMedia } from "./media-store.js";
 import { assertAppId, deleteApp, keepApp, listApps, readApp, readAppState, writeAppState } from "./app-store.js";
 import { chatTurnSchema, runChatTurn } from "./chat.js";
-import { listCode, readCode, writeCode } from "./code-store.js";
+import { codeImage, codePdf, codePdfPage, listCode, readCode, writeCode } from "./code-store.js";
 import { bookOutline, listMaterials, materialFile, materialPage, materialUnit, searchCourse } from "./library.js";
 import { addCards, assertDeckId, cardInputSchema, dueCards, gradeSchema, listDecks, readDeck, reviewCard } from "./flashcards.js";
 import { conceptStatusSchema, mapView, saveLearningMap, setConceptStatus } from "./learning-map.js";
@@ -236,6 +236,23 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/code/file", "none", async (ctx) => {
     const workspace = await course(ctx);
     return json(await guard(() => readCode(workspace.path, new URL(ctx.request.url).searchParams.get("path") ?? "")));
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/code/image", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const image = await guard(() => codeImage(workspace.path, new URL(ctx.request.url).searchParams.get("path") ?? ""));
+    return new Response(new Uint8Array(image.bytes), { headers: { "content-type": image.type, "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" } });
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/code/pdf", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => codePdf(workspace.path, new URL(ctx.request.url).searchParams.get("path") ?? "")));
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/code/pdf/page", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const params = new URL(ctx.request.url).searchParams;
+    const page = Number(params.get("page") ?? "1");
+    if (!Number.isInteger(page) || page < 1 || page > 5000) throw new ApiError(400, "invalid_page", "Give a page number.");
+    const png = await guard(() => codePdfPage(workspace.path, params.get("path") ?? "", page));
+    return new Response(new Uint8Array(png), { headers: { "content-type": "image/png", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
   });
   addRoute(routes, "PUT", "/openlearn/studio/:ws/api/code/file", "none", async (ctx) => {
     const workspace = await course(ctx);

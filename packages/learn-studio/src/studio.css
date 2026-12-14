@@ -1147,3 +1147,8 @@ button.code-dir { font-family: var(--font-mono); font-size: 13px; color: var(--i
 .chat.mode-full .chat-input textarea, .voice .chat-input input.voice-type { padding: 8px 0; min-height: 40px; box-sizing: border-box; }
 .chat.mode-bubble .model-chip { max-width: 150px; }
 .chat .ghost { border-color: var(--rule); color: var(--muted); }
+.chat-title { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.chat-title .model-chip { margin-left: 0; }
+.chat-head h2 { line-height: 1.2; }
+.model-chip { font-size: 13.5px; line-height: 1.2; }
+.model-menu { left: -6px; }

@@ -136,8 +136,10 @@ export function VoiceView(props: { sound: boolean; moving: boolean; onSaved: () 
   return (
     <section className={empty ? "voice chat mode-full is-empty" : "voice chat mode-full"} aria-label="Voice tutor">
       <div className="chat-head">
-        <h2>Voice</h2>
-        <ModelChip />
+        <div className="chat-title">
+          <h2>Voice</h2>
+          <ModelChip />
+        </div>
         <span className="push" />
         <label className={handsFree ? "pill-toggle on" : "pill-toggle"}><input type="checkbox" checked={handsFree} onChange={(event) => setHandsFree(event.target.checked)} />Hands-free</label>
         {turns.length ? <button type="button" className="ghost" onClick={restart}>New conversation</button> : null}

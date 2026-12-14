@@ -125,8 +125,10 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
   return (
     <section className={`chat sheet mode-${props.mode}${empty ? " is-empty" : ""}`} aria-label="Chat">
       <div className="chat-head">
-        <h2>Ask</h2>
-        <ModelChip />
+        <div className="chat-title">
+          <h2>Ask</h2>
+          <ModelChip />
+        </div>
         <span className="push" />
         {full && !empty ? <button type="button" className="ghost" onClick={props.chat.reset}>New chat</button> : null}
         {full ? <button type="button" className="icon-only" aria-label="Back" title="Back" onClick={props.onShrink}>{SHRINK}</button> : <button type="button" className="icon-only" aria-label="Full screen" title="Full screen" onClick={props.onExpand}>{EXPAND}</button>}

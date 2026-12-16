@@ -2859,6 +2859,7 @@ export default {
   "session_management.archived_count_one": "Archived ({count})",
   "session_management.archived_count_other": "Archived ({count})",
   "session_management.move_to_group": "Move to group",
+  "session_management.make_course": "Make this a course",
   "session_management.no_group": "No group",
   "session_management.no_groups_yet": "No groups yet",
   "session_management.new_group": "New group...",

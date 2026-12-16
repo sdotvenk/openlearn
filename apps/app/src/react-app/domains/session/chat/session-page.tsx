@@ -218,6 +218,7 @@ export type SessionPageSidebarProps = {
   onOpenRenameWorkspace: (workspaceId: string) => void;
   onRevealWorkspace: (workspaceId: string) => void;
   onOpenStudio?: (workspaceId: string) => void;
+  onMakeCourse?: (sessionId: string, workspaceId: string, title: string) => void;
   onRetryWorkspace: (workspaceId: string) => Promise<unknown> | void;
   onForgetWorkspace: (workspaceId: string) => void;
   onOpenCreateWorkspace: () => void;
@@ -2054,6 +2055,7 @@ export function SessionPage(props: SessionPageProps) {
           onOpenRenameWorkspace={props.sidebar.onOpenRenameWorkspace}
           onRevealWorkspace={props.sidebar.onRevealWorkspace}
           onOpenStudio={props.sidebar.onOpenStudio}
+          onMakeCourse={props.sidebar.onMakeCourse}
           onForgetWorkspace={props.sidebar.onForgetWorkspace}
           onOpenCreateWorkspace={props.sidebar.onOpenCreateWorkspace}
           onOpenSessionSearch={props.sidebar.onOpenSessionSearch}

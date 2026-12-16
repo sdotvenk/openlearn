@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ApiError } from "../errors.js";
 import { readCourseManifest } from "../openlearn/course.js";
+import { courseFromChat, courseFromChatSchema } from "../openlearn/course-from-chat.js";
 import { recordActivity } from "../openlearn/preferences.js";
 import { studioToken } from "../openlearn/studio-host.js";
 import {
@@ -59,6 +60,19 @@ export function registerOpenLearnRoutes(options: RegisterOpenLearnRoutesOptions)
     await courseRoot(ctx);
     const id = ctx.params.id ?? "";
     return jsonResponse({ path: `/openlearn/studio/${encodeURIComponent(id)}`, hash: new URLSearchParams({ t: studioToken(config, id) }).toString() });
+  });
+
+  addRoute(routes, "POST", "/workspace/:id/openlearn/course-from-chat", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspaceWithoutBootstrap(config, ctx.params.id ?? "");
+    const input = parseBody(courseFromChatSchema, await readJsonBody(ctx.request));
+    try {
+      return jsonResponse(await courseFromChat(config, workspace, input, ctx.request.signal), 201);
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new ApiError(400, "course_from_chat_failed", error instanceof Error ? error.message : String(error));
+    }
   });
 
   addRoute(routes, "GET", "/workspace/:id/openlearn/state", "client", async (ctx) => {

@@ -37,6 +37,7 @@ const desktopFreePreferencesSchema = z.object({ enabled: z.boolean(), available:
 export type DesktopFreePreferences = z.infer<typeof desktopFreePreferencesSchema>;
 const desktopFreeAnalyticsSchema = z.object({ enabled: z.boolean() });
 const openLearnStudioLinkSchema = z.object({ path: z.string().startsWith("/openlearn/studio/"), hash: z.string() });
+const openLearnCourseFromChatSchema = z.object({ folder: z.string(), copied: z.array(z.string()) });
 const fileSendGrantsSchema = z.object({
   enabled: z.boolean(),
   grants: z.array(z.object({ id: z.string(), kind: z.string(), account: z.string(), directory: z.string(), createdAt: z.string() })),
@@ -1752,6 +1753,8 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
       parseEngineV2PreviewStatus(await requestJson<unknown>(baseUrl, "/experimental/engine-v2-preview/force", {
         token, hostToken, method: "POST", body: policy, timeoutMs: timeouts.config,
       })),
+    openLearnCourseFromChat: async (workspaceId: string, input: { sessionId: string; title: string; folder: string }): Promise<{ folder: string; copied: string[] }> =>
+      openLearnCourseFromChatSchema.parse(await requestJson<unknown>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/openlearn/course-from-chat`, { token, hostToken, method: "POST", body: input, timeoutMs: timeouts.config })),
     openLearnStudioUrl: async (workspaceId: string): Promise<string> => {
       const link = openLearnStudioLinkSchema.parse(await requestJson<unknown>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/openlearn/studio`, { token, hostToken, timeoutMs: timeouts.config }));
       return `${baseUrl.replace(/\/+$/, "")}${link.path}#${link.hash}`;

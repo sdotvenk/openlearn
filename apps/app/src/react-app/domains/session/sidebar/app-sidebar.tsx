@@ -446,6 +446,7 @@ function useSessionMenuActions({
     onCloseSplit: isInSplit ? closeSplitView : undefined,
     ...returnToParentMenuProps(returnEligibility, ctx.onReturnSideChatToParent ? () => ctx.onReturnSideChatToParent?.(workspaceId, sessionId) : undefined),
     onRename: ctx.onOpenRenameSession ? () => ctx.onOpenRenameSession?.(sessionId, workspaceId) : undefined,
+    onMakeCourse: ctx.onMakeCourse && !isArchived ? () => ctx.onMakeCourse?.(sessionId, workspaceId, getDisplaySessionTitle(sessionTitle)) : undefined,
     onArchive: ctx.onArchiveSession && !ctx.archiveDisabledReason ? () => ctx.onArchiveSession?.(sessionId, !isArchived, workspaceId) : undefined,
     onDelete: ctx.onOpenDeleteSession ? () => ctx.onOpenDeleteSession?.(sessionId, workspaceId) : undefined,
   });
@@ -728,6 +729,7 @@ export type AppSidebarProps = {
   onOpenRenameWorkspace: (workspaceId: string) => void;
   onRevealWorkspace: (workspaceId: string) => void;
   onOpenStudio?: (workspaceId: string) => void;
+  onMakeCourse?: (sessionId: string, workspaceId: string, title: string) => void;
   onForgetWorkspace: (workspaceId: string) => void;
   onOpenCreateWorkspace: () => void;
   automationsActive?: boolean;
@@ -898,6 +900,7 @@ export function AppSidebar(props: AppSidebarProps) {
     onOpenRenameWorkspace: props.onOpenRenameWorkspace,
     onRevealWorkspace: props.onRevealWorkspace,
     onOpenStudio: props.onOpenStudio,
+    onMakeCourse: props.onMakeCourse,
     onForgetWorkspace: props.onForgetWorkspace,
     expandWorkspace,
     toggleWorkspaceExpanded,

@@ -51,6 +51,7 @@ export type SidebarContextValue = {
   onOpenRenameWorkspace: (workspaceId: string) => void;
   onRevealWorkspace: (workspaceId: string) => void;
   onOpenStudio?: (workspaceId: string) => void;
+  onMakeCourse?: (sessionId: string, workspaceId: string, title: string) => void;
   onForgetWorkspace: (workspaceId: string) => void;
   expandWorkspace: (workspaceId: string) => void;
   toggleWorkspaceExpanded: (workspaceId: string) => void;

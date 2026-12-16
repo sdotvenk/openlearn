@@ -4137,6 +4137,23 @@ export function SessionRoute() {
     }, applyCreatedConversationComputer);
   }, [endpointForWorkspace, handleCreateWorkspace, handleOpenCreateWorkspace, navigate, newTaskAgent, newTaskModel, publishCreatedConversation, sessionDraftScope, sessionProviderAuthStore, workspacesRef]);
 
+  const handleMakeCourse = useCallback(async (sessionId: string, workspaceId: string, title: string) => {
+    const workspace = workspacesRef.current.find((item) => item.id === workspaceId);
+    const path = workspace?.path?.trim();
+    if (!client || !path) return;
+    const name = title.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "New course";
+    const parent = path.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]+$/, "");
+    try {
+      const folder = await joinDesktopPath(parent, name).catch(() => `${parent}/${name}`);
+      await client.openLearnCourseFromChat(workspaceId, { sessionId, title: name, folder });
+      await handleCreateWorkspace("course", folder, { projectLabel: name });
+      const courseId = workspacesRef.current.find((item) => item.path?.trim() === folder)?.id;
+      if (courseId) platform.openLink(`${await client.openLearnStudioUrl(courseId)}&layout=adaptive`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    }
+  }, [client, handleCreateWorkspace, platform, workspacesRef]);
+
   const createWorkspaceControlAction = useMemo<OpenworkControlAction>(() => ({
     id: "workspace.create",
     label: "Create a local workspace",
@@ -4518,6 +4535,9 @@ export function SessionRoute() {
         onOpenRenameWorkspace: handleOpenRenameWorkspace,
         onRevealWorkspace: (id) => void handleRevealWorkspace(id),
         onOpenStudio: (id) => void handleOpenStudio(id),
+        onMakeCourse: workspaces.length && canCreateWorkspaces() ? (sessionId, workspaceId, title) => {
+          if (workspacesRef.current.find((item) => item.id === workspaceId)?.preset !== "course") void handleMakeCourse(sessionId, workspaceId, title);
+        } : undefined,
         onRetryWorkspace: (workspaceId) => reloadWorkspaceSessions(workspaceId),
         onForgetWorkspace: (id) => void handleForgetWorkspace(id),
         onOpenCreateWorkspace: handleOpenCreateWorkspace,

@@ -220,6 +220,7 @@ function useListening(onFinal: (text: string) => void) {
 }
 
 export type DockItem = { id: Section; label: string }
+export type DockPin = { key: string; label: string; icon: ReactNode; active: boolean }
 
 export function Dock(props: {
   current: Section
@@ -235,6 +236,11 @@ export function Dock(props: {
   onClearPick?: () => void
   narrow: boolean
   focusNonce: number
+  pins: DockPin[]
+  onPin: (key: string, anchor: HTMLElement) => void
+  onTitle: (anchor: HTMLElement) => void
+  titleOpen: boolean
+  currentPinned: boolean
 }) {
   const [text, setText] = useState("")
   const [role, setRoleState] = useState<Role>(() => {
@@ -257,7 +263,8 @@ export function Dock(props: {
     props.onSend(text.trim(), role)
     setText("")
   }
-  const others = props.recent.filter((item) => item.id !== props.current).slice(0, props.narrow ? 0 : 3)
+  const pinnedSections = new Set(props.pins.map((pin) => pin.key))
+  const others = props.recent.filter((item) => item.id !== props.current && !pinnedSections.has(`section:${item.id}`)).slice(0, props.narrow ? 0 : Math.max(0, 3 - props.pins.length))
   return (
     <div className="dock-wrap">
       <nav className="dock" aria-label="Studio">
@@ -265,10 +272,12 @@ export function Dock(props: {
         {props.narrow ? null : (
           <div className="dock-now">
             <span className="dock-stack" role="tablist" aria-label="Open">
-              <button type="button" role="tab" aria-selected="true" className="now-icon active" aria-label={props.title} title={props.title}><Icon name={props.current} /></button>
+              {props.pins.map((pin) => <button key={pin.key} type="button" role="tab" aria-selected={pin.active} className={pin.active ? "now-icon pinned active" : "now-icon pinned"} aria-label={pin.label} title={pin.label} onClick={(event) => props.onPin(pin.key, event.currentTarget)}>{pin.icon}</button>)}
+              {props.pins.length ? <i className="dock-stack-rule" aria-hidden="true" /> : null}
+              {props.pins.some((pin) => pin.active) ? null : <button type="button" role="tab" aria-selected="true" className="now-icon active" aria-label={props.title} title={props.title}><Icon name={props.current} /></button>}
               {others.map((item) => <button key={item.id} type="button" role="tab" aria-selected="false" className="now-icon" aria-label={item.label} title={item.label} onClick={() => props.onGo(item.id)}><Icon name={item.id} /></button>)}
             </span>
-            <span className="dock-title">{props.title}</span>
+            <button type="button" className="dock-title" aria-haspopup="menu" aria-expanded={props.titleOpen} onClick={(event) => props.onTitle(event.currentTarget)}>{props.currentPinned ? <Icon name="pin" /> : null}<span>{props.title}</span></button>
           </div>
         )}
         <form className={`dock-ask${voice.listening ? " listening" : ""}`} onSubmit={(event) => { event.preventDefault(); submit() }}>

@@ -23,6 +23,11 @@ function artifactOf(node: OntologyNode): HomeArtifact {
   return { id: node.id, artifact: typeof node.detail.artifact === "string" ? node.detail.artifact : "file", title: node.title, detail: node.detail, updatedAt: node.updatedAt };
 }
 
+export async function courseArtifacts(root: string, now = new Date()): Promise<HomeArtifact[]> {
+  await syncOntology(root, now);
+  return (await readNodes(root, "artifact")).map(artifactOf).filter((artifact) => MADE_KINDS.has(artifact.artifact)).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+}
+
 export async function courseHome(root: string, now = new Date()): Promise<CourseHome> {
   await syncOntology(root, now);
   const [view, recent, rules, artifacts, sources, graph, conceptNodes] = await Promise.all([

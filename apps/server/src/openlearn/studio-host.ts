@@ -6,7 +6,8 @@ import { ApiError } from "../errors.js";
 import { addRoute, type RequestContext, type Route } from "../routes/registry.js";
 import type { ServerConfig, WorkspaceInfo } from "../types.js";
 import { assertChapterFile, keepInBook, listChapters, readChapter } from "./book.js";
-import { listScenes, readScene, recordStudentEvent, assertSceneId } from "./canvas-store.js";
+import { editScene, listScenes, readScene, recordStudentEvent, assertSceneId } from "./canvas-store.js";
+import { readPins, writePins } from "./pins.js";
 import { readCourseManifest } from "./course.js";
 import { recordActivity } from "./preferences.js";
 import { PACK_LIMITS, exportCoursePack, importCoursePack } from "./course-pack.js";
@@ -31,7 +32,7 @@ import { activityInputSchema, applyLearnerChange, completeHandoff, readCourseSta
 import { learnMcpToken } from "./learn-mcp-host.js";
 import { runTransform, transformRequestSchema } from "./transform.js";
 import { runVoiceTurn, voiceTurnSchema } from "./voice.js";
-import { courseHome, readArtifactFile } from "./course-home.js";
+import { courseArtifacts, courseHome, readArtifactFile } from "./course-home.js";
 import { addRule, listRules, removeRule, ruleTextSchema } from "./ontology.js";
 import { detectToolchain } from "./toolchain.js";
 
@@ -574,6 +575,24 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     const workspace = await course(ctx);
     const value = await body(ctx);
     return json(await guard(() => recordStudentEvent(workspace.path, ctx.params.scene ?? "", value)), 201);
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/canvas/:scene/edit", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const value = await body(ctx);
+    return json(await guard(() => editScene(workspace.path, ctx.params.scene ?? "", value)));
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/pins", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json({ pins: await readPins(workspace.path) });
+  });
+  addRoute(routes, "PUT", "/openlearn/studio/:ws/api/pins", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const value = await body(ctx);
+    return json({ pins: await guard(() => writePins(workspace.path, value)) });
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/artifacts", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json({ artifacts: await guard(() => courseArtifacts(workspace.path)) });
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/handoffs/:id/done", "none", async (ctx) => {
     const workspace = await course(ctx);

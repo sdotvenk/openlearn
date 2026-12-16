@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
 export type Section = "home" | "chat" | "book" | "materials" | "code" | "plan" | "practice" | "study" | "canvas" | "media" | "sources" | "voice" | "map"
-export type IconName = Section | "more" | "chat" | "apps" | "theme" | "desk" | "lecture" | "moving" | "sound" | "inbox" | "sun" | "moon" | "close" | "search" | "send" | "mic" | "plus" | "layout" | "deck" | "file" | "play"
+export type IconName = Section | "more" | "pin" | "split" | "full" | "onboard" | "chat" | "apps" | "theme" | "desk" | "lecture" | "moving" | "sound" | "inbox" | "sun" | "moon" | "close" | "search" | "send" | "mic" | "plus" | "layout" | "deck" | "file" | "play"
 
 export const ICONS: Record<IconName, ReactNode> = {
   home: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
@@ -25,6 +25,10 @@ export const ICONS: Record<IconName, ReactNode> = {
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" /></>,
   moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  pin: <path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v7" />,
+  split: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M12 4v16" /></>,
+  full: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  onboard: <><rect x="3" y="4" width="18" height="16" rx="2" /><rect x="12" y="11" width="6" height="6" rx="1" /></>,
   chat: <path d="M4 5h16v11H9l-5 4z" />,
   code: <path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14" />,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>,

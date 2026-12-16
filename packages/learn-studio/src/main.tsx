@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Icon, type Section } from "./icons.js"
-import { AdaptiveHome, Dock, SectionsMenu, useLayout, type DockItem, type MadeItem, type MenuEntry } from "./adaptive.js"
-import { ArtifactOpenContext, ArtifactViewer } from "./artifacts.js"
+import { AdaptiveHome, Dock, SectionsMenu, useLayout, type DockItem, type DockPin, type MadeItem, type MenuEntry } from "./adaptive.js"
+import { ArtifactFile, ArtifactOpenContext, ArtifactViewer, artifactIcon, fileKind } from "./artifacts.js"
+import { ArtifactBrowser, OpenMenu, SplitView, canPlace, parseKey, placeItem, sectionKey, useArtifacts, usePins, type OpenMode, type WindowKey } from "./windows.js"
 import type { CanvasPick, Role } from "./chat.js"
 import { createRoot } from "react-dom/client"
+import { z } from "zod"
 import "@openwork/learn-mcp/view/theme.css"
 import "katex/dist/katex.min.css"
 import "./studio.css"
@@ -26,6 +28,8 @@ import { AppHostContext, HostedApp, useApps, type AppSummary } from "./apps.js"
 import { AppLibrary, AppPopup, ChatPanel, useChat } from "./chat.js"
 import { CodeView, useCode, type CodeSelection } from "./code.js"
 import { MaterialsView, MaterialViewer, SearchPalette, SearchGlyph, useMaterials, useOutline, type MaterialSpot, type Spot } from "./library.js"
+
+const placedSchema = z.object({ added: z.object({ id: z.string() }).passthrough().optional() }).passthrough()
 
 const SHAPE_LABELS: Record<string, string> = { standard: "Standard", desk: "Desk session", voice: "Voice", glance: "Quick check", companion: "Lecture companion", "wind-down": "Wind-down" }
 const REPORT_EVERY_MS = 5 * 60_000
@@ -108,6 +112,13 @@ function Studio() {
   const [viewing, setViewing] = useState<string | null>(null)
   const [focus, setFocus] = useState(false)
   const [beside, setBeside] = useState<string | null>(launch.get("beside"))
+  const [stage, setStage] = useState<WindowKey | null>(null)
+  const [side, setSide] = useState<WindowKey | null>(null)
+  const [openFor, setOpenFor] = useState<{ key: WindowKey; left: number; current: boolean } | null>(null)
+  const [showArtifacts, setShowArtifacts] = useState(false)
+  const [contentRevision, setContentRevision] = useState(0)
+  const [reveal, setReveal] = useState<string | undefined>(undefined)
+  const { pins, toggle: togglePin } = usePins()
   const [practiceKey, setPracticeKey] = useState<string | undefined>(launch.get("practice") ?? undefined)
   const pomodoro = usePomodoro(sound)
   const narrow = useNarrow()
@@ -130,6 +141,12 @@ function Studio() {
     setHomeRevision((value) => value + 1)
   })
   const toggle = (which: "course" | "context" | "inbox") => setOpen(open === which ? null : which)
+  const artifacts = useArtifacts(homeRevision + (showArtifacts ? 1 : 0))
+  const wasBusy = useRef(false)
+  useEffect(() => {
+    if (wasBusy.current && !chat.busy) { setContentRevision((value) => value + 1); setHomeRevision((value) => value + 1) }
+    wasBusy.current = chat.busy
+  }, [chat.busy])
 
   useEffect(() => installFonts(), [])
   useEffect(() => {
@@ -158,6 +175,7 @@ function Studio() {
 
   useEffect(() => { setRecent((current) => [tab, ...current.filter((entry) => entry !== tab)].slice(0, 6)) }, [tab])
   const go = (next: Tab) => {
+    setStage(null)
     if (next === "chat" && tab !== "chat") { setChatBack(tab); setChatMode("closed") }
     setTab(next)
     setShowMore(false)
@@ -306,9 +324,80 @@ function Studio() {
     setCanvasPick(null)
   }
   const dockTitle = tab === "book" && bookFile ? chapterTitle(bookFile) : tab === "canvas" ? data.scenes.find((scene) => scene.id === sceneId)?.title ?? LABELS.canvas : tab === "home" ? shortTitle : LABELS[tab]
+  const isTab = (value: string): value is Tab => value in LABELS
+  const windowLabel = (key: WindowKey): string => {
+    const parsed = parseKey(key)
+    if (!parsed) return key
+    if (parsed.kind === "section") return isTab(parsed.section) ? (parsed.section === "book" ? "Textbook" : LABELS[parsed.section]) : parsed.section
+    if (parsed.kind === "app") return apps.find((app) => app.id === parsed.id)?.title ?? parsed.id
+    if (parsed.kind === "canvas") return data.scenes.find((scene) => scene.id === parsed.target)?.title ?? "Canvas"
+    return artifacts?.find((item) => item.id === key)?.title ?? parsed.target.split("/").pop() ?? parsed.target
+  }
+  const windowIcon = (key: WindowKey): ReactNode => {
+    const parsed = parseKey(key)
+    if (!parsed) return <Icon name="file" />
+    if (parsed.kind === "section") return isTab(parsed.section) ? <Icon name={parsed.section} /> : <Icon name="file" />
+    if (parsed.kind === "app") return <span className="app-glyph">{apps.find((app) => app.id === parsed.id)?.glyph ?? "▢"}</span>
+    return <Icon name={artifactIcon(parsed.kind, parsed.kind === "file" ? fileKind(parsed.target) : undefined)} />
+  }
+  const currentKey: WindowKey = stage ?? sectionKey(tab)
+  const openWindow = (key: WindowKey, mode: OpenMode) => {
+    const parsed = parseKey(key)
+    if (!parsed) return
+    setShowArtifacts(false)
+    if (mode === "canvas") {
+      const item = placeItem(key)
+      if (!item) return
+      void apiParsed(placedSchema, `/canvas/${sceneId}/edit`, { body: { kind: "place", item, name: windowLabel(key) } }).then((result) => {
+        setReveal(result.added?.id)
+        setSceneRevision((value) => value + 1)
+        if (side === key) setSide(null)
+        if (side !== sectionKey("canvas")) go("canvas")
+      })
+      return
+    }
+    if (mode === "split" && !narrow) {
+      if (key === currentKey) go(tab === "home" ? "canvas" : "home")
+      setSide(key)
+      return
+    }
+    if (side === key) setSide(null)
+    if (parsed.kind === "section" && isTab(parsed.section)) { go(parsed.section); return }
+    if (parsed.kind === "canvas") { setSceneId(parsed.target); go("canvas"); return }
+    setStage(key)
+  }
+  const windowBody = (key: WindowKey, inSide: boolean): ReactNode => {
+    const parsed = parseKey(key)
+    if (!parsed) return null
+    if (parsed.kind === "app") return <div className="window-app"><HostedApp key={parsed.id} id={parsed.id} /></div>
+    if (parsed.kind === "file") return <div className="window-file">{fileKind(parsed.target) === "document" ? <ArtifactFile path={parsed.target} /> : <ArtifactFile path={parsed.target} controls />}</div>
+    if (parsed.kind === "media") return <div className="sheet-wrap"><MediaView key={parsed.target} initial={parsed.target} sound={sound} /></div>
+    if (parsed.kind === "deck") return <div className="sheet-wrap"><StudyView pomodoro={pomodoro} onFocus={enterFocus} /></div>
+    if (parsed.kind === "canvas") return <div className="sheet-wrap full canvas-wrap-a"><CanvasView key={`${parsed.target}:${sceneRevision}`} sceneId={parsed.target} chapters={data.chapters} sound={sound} penDefault={false} bare appTitle={(id) => apps.find((app) => app.id === id)?.title} onAsk={(pick, question) => askFromDock(question, "tutor", pick)} /></div>
+    if (parsed.kind !== "section" || !inSide) return null
+    switch (parsed.section) {
+      case "book": return <BookView key="side-book" chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} onSelect={(text, olId) => setSelection({ text, olId })} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} courseTitle={title || "Course"} reading={reading} onReading={setReading} revision={contentRevision} />
+      case "canvas": return <div className="sheet-wrap full canvas-wrap-a"><CanvasView key={`side-${sceneId}:${sceneRevision}`} sceneId={sceneId} chapters={data.chapters} sound={sound} penDefault={false} bare appTitle={(id) => apps.find((app) => app.id === id)?.title} onAsk={(pick, question) => askFromDock(question, "tutor", pick)} /></div>
+      case "plan": return <PlanView courseKey={workspace} course={shortTitle} color={theme.colors.accent} state={data} onOpen={openTarget} />
+      case "practice": return <div className="sheet-wrap"><PracticeView /></div>
+      case "media": return <div className="sheet-wrap"><MediaView sound={sound} /></div>
+      case "study": return <div className="sheet-wrap"><StudyView pomodoro={pomodoro} onFocus={enterFocus} /></div>
+      case "map": return <div className="sheet-wrap"><MapView onOpenChapter={openChapter} /></div>
+      case "sources": return <div className="sheet-wrap"><div className="pad"><SourcesView /></div></div>
+      case "materials": return <div className="sheet-wrap full"><MaterialsView files={files} spot={materialSpot} nonce={spotNonce} onSpot={(spot) => { setMaterialSpot(spot); setSpotNonce((value) => value + 1) }} /></div>
+      default: return null
+    }
+  }
+  const showOpenMenu = (key: WindowKey, anchor: HTMLElement, current: boolean) => {
+    if (openFor?.key === key && openFor.current === current) { setOpenFor(null); return }
+    const rect = anchor.getBoundingClientRect()
+    setOpenFor({ key, left: Math.max(8, Math.min(window.innerWidth - 248, rect.left)), current })
+  }
+  const dockPins: DockPin[] = pins.map((key) => ({ key, label: windowLabel(key), icon: windowIcon(key), active: key === currentKey }))
   const menuSections: MenuEntry[] = SWITCHER.filter(shown).concat(["sources", "map"]).map((entry) => ({ id: entry, label: LABELS[entry], icon: entry, active: tab === entry, onPick: () => { go(entry); setDockMenu(false) } }))
   const menuTools: MenuEntry[] = [
     { id: "search", label: "Search", icon: "search", onPick: () => { setDockMenu(false); setShowSearch(true) } },
+    { id: "artifacts", label: "Artifacts", icon: "deck", onPick: () => { setDockMenu(false); setShowArtifacts(true) } },
     { id: "apps", label: "Apps", icon: "apps", onPick: () => { setDockMenu(false); setShowLibrary(true) } },
     { id: "theme", label: "Theme", icon: theme.phase === "night" ? "moon" : "sun", onPick: () => { setDockMenu(false); setShowTheme(true) } },
     { id: "layout", label: "Classic layout", icon: "layout", onPick: () => { setDockMenu(false); setLayout("classic") } },
@@ -332,6 +421,25 @@ function Studio() {
       suggestions={suggestions}
       composer={!adaptive}
     />
+  )
+  const mainContent = stage ? windowBody(stage, false) : (
+    <>
+        {tab === "home" && adaptive ? <AdaptiveHome title={title || "Course"} revision={homeRevision} onConcept={(concept) => concept.chapter ? openChapter(concept.chapter) : askFromDock(`Teach me ${concept.title}`, "tutor")} onRead={openChapter} onPractice={(concept) => askFromDock(`Give me a few practice problems on ${concept.title}`, "ta")} onAsk={(text) => askFromDock(text, "tutor")} onOpen={openMade} onSource={(path) => openMaterial({ path })} onCanvas={() => go("canvas")} onNewThread={() => { chat.reset(); setChatMode("closed"); setFocusNonce((value) => value + 1) }} /> : null}
+        {tab === "home" && !adaptive ? <HomeView state={data} courseTitle={title || "Course"} onOpenChapter={openChapter} onPractice={() => go("practice")} onEditMap={() => go("map")} onPlan={() => go("plan")} /> : null}
+        {tab === "book" ? <BookView key={bookFile ?? ""} chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} aside={!narrow && beside ? besidePanel : undefined} onToggleAside={narrow ? undefined : () => setBeside(beside ? null : "canvas")} onSelect={(text, olId) => setSelection({ text, olId })} onMakeApp={makeApp} apps={besideApps.map((app) => ({ id: app.id, title: app.title, glyph: app.glyph }))} onOpenApp={(id) => setBeside(id)} onFile={setBookFile} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} outline={outline} target={bookTarget} onGo={openSpot} courseTitle={title || "Course"} asideDock={besideTabs} reading={reading} onReading={setReading} /> : null}
+        {tab === "materials" ? <div className="sheet-wrap full"><MaterialsView files={files} spot={materialSpot} nonce={spotNonce} onSpot={(spot) => { setMaterialSpot(spot); setSpotNonce((value) => value + 1) }} onBeside={narrow ? undefined : (spot) => { setBesideMaterial(spot); setBeside("material"); setTab("book") }} /></div> : null}
+        {tab === "code" && codeProjects ? <div className="sheet-wrap full"><CodeView projects={codeProjects} initial={launch.get("code") ?? undefined} onAsk={(text, code) => { setCodePick(code); setChatMode(chatMode === "closed" ? "bubble" : chatMode); chat.send(text, { apps: [], code }) }} onAttach={(code) => { setCodePick(code); setChatMode(chatMode === "closed" ? "bubble" : chatMode) }} /></div> : null}
+        {tab === "chat" ? chatPanel("full") : null}
+        {tab === "plan" ? <PlanView courseKey={workspace} course={shortTitle} color={theme.colors.accent} state={data} onOpen={openTarget} /> : null}
+        {tab === "canvas" && !adaptive ? <div className="sheet-wrap full">{sceneSelect}{canvas}</div> : null}
+        {tab === "canvas" && adaptive ? <div className="sheet-wrap full canvas-wrap-a">{sceneSelect}<CanvasView key={`${sceneId}:${sceneRevision}`} sceneId={sceneId} chapters={data.chapters} sound={sound} penDefault={shape?.shape === "desk"} reveal={reveal} bare appTitle={(id) => apps.find((app) => app.id === id)?.title} onAsk={(pick, question) => askFromDock(question, "tutor", pick)} /></div> : null}
+        {tab === "map" ? <div className="sheet-wrap"><MapView onOpenChapter={openChapter} /></div> : null}
+        {tab === "practice" ? <div className="sheet-wrap"><PracticeView key={practiceKey ?? ""} initial={practiceKey} /></div> : null}
+        {tab === "sources" ? <div className="sheet-wrap"><div className="pad"><SourcesView /></div></div> : null}
+        {tab === "media" ? <div className="sheet-wrap"><MediaView key={mediaId ?? ""} initial={mediaId} sound={sound} /></div> : null}
+        {tab === "study" ? <div className="sheet-wrap"><StudyView pomodoro={pomodoro} onFocus={enterFocus} /></div> : null}
+        {tab === "voice" ? <div className="sheet-wrap voice-wrap"><VoiceView sound={sound} moving={choices.moving} onSaved={() => void reportContext(choices).then((result) => setHandoffs(result.handoffs), () => undefined)} /></div> : null}
+    </>
   )
   return (
     <AppHostContext.Provider value={host}>
@@ -413,22 +521,8 @@ function Studio() {
         </div>
       </header>}
       {shape?.announce && !focus ? <p className="announce" role="status">{shape.announce}</p> : null}
-      <main className={`board tab-${tab}`}>
-        {tab === "home" && adaptive ? <AdaptiveHome title={title || "Course"} revision={homeRevision} onConcept={(concept) => concept.chapter ? openChapter(concept.chapter) : askFromDock(`Teach me ${concept.title}`, "tutor")} onRead={openChapter} onPractice={(concept) => askFromDock(`Give me a few practice problems on ${concept.title}`, "ta")} onAsk={(text) => askFromDock(text, "tutor")} onOpen={openMade} onSource={(path) => openMaterial({ path })} onCanvas={() => go("canvas")} onNewThread={() => { chat.reset(); setChatMode("closed"); setFocusNonce((value) => value + 1) }} /> : null}
-        {tab === "home" && !adaptive ? <HomeView state={data} courseTitle={title || "Course"} onOpenChapter={openChapter} onPractice={() => go("practice")} onEditMap={() => go("map")} onPlan={() => go("plan")} /> : null}
-        {tab === "book" ? <BookView key={bookFile ?? ""} chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} aside={!narrow && beside ? besidePanel : undefined} onToggleAside={narrow ? undefined : () => setBeside(beside ? null : "canvas")} onSelect={(text, olId) => setSelection({ text, olId })} onMakeApp={makeApp} apps={besideApps.map((app) => ({ id: app.id, title: app.title, glyph: app.glyph }))} onOpenApp={(id) => setBeside(id)} onFile={setBookFile} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} outline={outline} target={bookTarget} onGo={openSpot} courseTitle={title || "Course"} asideDock={besideTabs} reading={reading} onReading={setReading} /> : null}
-        {tab === "materials" ? <div className="sheet-wrap full"><MaterialsView files={files} spot={materialSpot} nonce={spotNonce} onSpot={(spot) => { setMaterialSpot(spot); setSpotNonce((value) => value + 1) }} onBeside={narrow ? undefined : (spot) => { setBesideMaterial(spot); setBeside("material"); setTab("book") }} /></div> : null}
-        {tab === "code" && codeProjects ? <div className="sheet-wrap full"><CodeView projects={codeProjects} initial={launch.get("code") ?? undefined} onAsk={(text, code) => { setCodePick(code); setChatMode(chatMode === "closed" ? "bubble" : chatMode); chat.send(text, { apps: [], code }) }} onAttach={(code) => { setCodePick(code); setChatMode(chatMode === "closed" ? "bubble" : chatMode) }} /></div> : null}
-        {tab === "chat" ? chatPanel("full") : null}
-        {tab === "plan" ? <PlanView courseKey={workspace} course={shortTitle} color={theme.colors.accent} state={data} onOpen={openTarget} /> : null}
-        {tab === "canvas" && !adaptive ? <div className="sheet-wrap full">{sceneSelect}{canvas}</div> : null}
-        {tab === "canvas" && adaptive ? <div className="sheet-wrap full canvas-wrap-a">{sceneSelect}<CanvasView key={`${sceneId}:${sceneRevision}`} sceneId={sceneId} chapters={data.chapters} sound={sound} penDefault={shape?.shape === "desk"} bare appTitle={(id) => apps.find((app) => app.id === id)?.title} onAsk={(pick, question) => askFromDock(question, "tutor", pick)} /></div> : null}
-        {tab === "map" ? <div className="sheet-wrap"><MapView onOpenChapter={openChapter} /></div> : null}
-        {tab === "practice" ? <div className="sheet-wrap"><PracticeView key={practiceKey ?? ""} initial={practiceKey} /></div> : null}
-        {tab === "sources" ? <div className="sheet-wrap"><div className="pad"><SourcesView /></div></div> : null}
-        {tab === "media" ? <div className="sheet-wrap"><MediaView key={mediaId ?? ""} initial={mediaId} sound={sound} /></div> : null}
-        {tab === "study" ? <div className="sheet-wrap"><StudyView pomodoro={pomodoro} onFocus={enterFocus} /></div> : null}
-        {tab === "voice" ? <div className="sheet-wrap voice-wrap"><VoiceView sound={sound} moving={choices.moving} onSaved={() => void reportContext(choices).then((result) => setHandoffs(result.handoffs), () => undefined)} /></div> : null}
+      <main className={`board tab-${stage ? "window" : tab}${adaptive && side && !narrow ? " has-split" : ""}`}>
+        {adaptive && side && !narrow ? <SplitView main={mainContent} side={windowBody(side, true)} title={windowLabel(side)} pinned={pins.includes(side)} onPin={() => togglePin(side)} onFull={() => openWindow(side, "full")} onClose={() => setSide(null)} /> : mainContent}
       </main>
       {narrow && !focus && !adaptive ? (
         <nav className="phone-tabs" aria-label="Sections">
@@ -452,9 +546,11 @@ function Studio() {
       {adaptive && !focus ? (
         <>
           {dockMenu ? <SectionsMenu sections={menuSections} tools={menuTools} onClose={() => setDockMenu(false)} /> : null}
-          <Dock current={tab} recent={recent.map((entry): DockItem => ({ id: entry, label: LABELS[entry] }))} title={dockTitle} menuOpen={dockMenu} onMenu={() => setDockMenu(!dockMenu)} onGo={go} onSend={(text, role) => askFromDock(text, role, canvasPick ?? undefined)} busy={chat.busy} placeholder={canvasPick ? `Ask about ${canvasPick.label}` : tab === "book" && selection ? "Ask about this passage" : "Ask or say anything"} pickLabel={canvasPick?.label} onClearPick={() => setCanvasPick(null)} narrow={narrow} focusNonce={focusNonce} />
+          <Dock current={tab} recent={recent.map((entry): DockItem => ({ id: entry, label: LABELS[entry] }))} title={stage ? windowLabel(stage) : dockTitle} menuOpen={dockMenu} onMenu={() => setDockMenu(!dockMenu)} onGo={go} onSend={(text, role) => askFromDock(text, role, canvasPick ?? undefined)} busy={chat.busy} placeholder={canvasPick ? `Ask about ${canvasPick.label}` : tab === "book" && selection ? "Ask about this passage" : "Ask or say anything"} pickLabel={canvasPick?.label} onClearPick={() => setCanvasPick(null)} narrow={narrow} focusNonce={focusNonce} pins={dockPins} onPin={(key, anchor) => showOpenMenu(key, anchor, false)} onTitle={(anchor) => showOpenMenu(currentKey, anchor, true)} titleOpen={openFor?.current === true} currentPinned={pins.includes(currentKey)} />
+          {openFor ? <div className="open-menu-wrap" style={{ left: openFor.left }}><OpenMenu title={windowLabel(openFor.key)} anchor=".dock-title, .now-icon.pinned" current={openFor.current || openFor.key === currentKey} pinned={pins.includes(openFor.key)} canSplit={!narrow && openFor.key !== side && !openFor.current} canCanvas={canPlace(openFor.key)} onOpen={(mode) => openWindow(openFor.key, mode)} onPin={() => togglePin(openFor.key)} onClose={() => setOpenFor(null)} /></div> : null}
         </>
       ) : null}
+      {showArtifacts ? <ArtifactBrowser items={artifacts && data.chapters.length ? [{ id: "section:book", artifact: "book", title: "Textbook", detail: {}, updatedAt: artifacts.find((item) => item.artifact === "chapter")?.updatedAt ?? "" }, ...artifacts] : artifacts} pins={pins} narrow={narrow} onOpen={(key, mode) => openWindow(key, mode)} onPin={togglePin} onClose={() => setShowArtifacts(false)} /> : null}
       {viewing ? <ArtifactViewer path={viewing} onClose={() => setViewing(null)} /> : null}
       {showSearch ? <SearchPalette outline={outline} files={files} apps={apps.filter((app) => app.status === "kept")} onBook={openSpot} onMaterial={openMaterial} onApp={setPopupId} onAsk={askNow} onClose={() => setShowSearch(false)} /> : null}
       {popupApp ? (

@@ -22,6 +22,7 @@ export function fileKind(path: string): FileKind {
 }
 
 export function artifactIcon(kind: string, type?: string): IconName {
+  if (kind === "book") return "book"
   if (kind === "app") return "apps"
   if (kind === "media") return "media"
   if (kind === "deck") return "deck"

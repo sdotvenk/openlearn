@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { appendFile, mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { applyCanvasOps, sceneSchema, studentEventSchema, type Scene, type StudentEvent, type StudentEventInput } from "@openwork/learn-mcp";
+import { z } from "zod";
+import { DEFAULT_SIZE, LAYOUT_GAP, applyCanvasOps, boxOf, canvasObjectSchema, sceneSchema, studentEventSchema, type CanvasObject, type Scene, type StudentEvent, type StudentEventInput } from "@openwork/learn-mcp";
 import { OPENLEARN_DIR } from "./course.js";
 
 const CANVAS_DIR = join(OPENLEARN_DIR, "canvas");
@@ -130,4 +131,61 @@ export async function waitForStudentEvent(
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
   return null;
+}
+
+export const sceneEditSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("dismiss"), id: z.string().max(64) }),
+  z.object({ kind: z.literal("restore"), object: canvasObjectSchema }),
+  z.object({ kind: z.literal("place"), item: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("app"), appId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/) }),
+    z.object({ type: z.literal("artifact"), ref: z.string().regex(/^(media|deck|file):[^\0]{1,300}$/) }),
+  ]), name: z.string().trim().min(1).max(80).optional() }),
+  z.object({ kind: z.literal("move"), id: z.string().max(64), x: z.number().finite(), y: z.number().finite(), w: z.number().finite().positive().optional(), h: z.number().finite().positive().optional() }),
+]);
+
+export type SceneEdit = z.infer<typeof sceneEditSchema>;
+
+function freeSpot(scene: Scene, size: { w: number; h: number }): { x: number; y: number } {
+  const boxes = scene.objects.filter((object) => object.type !== "ink" && object.type !== "arrow").map(boxOf);
+  if (!boxes.length) return { x: LAYOUT_GAP, y: LAYOUT_GAP };
+  const right = Math.max(...boxes.map((box) => box.x + box.w));
+  const top = Math.min(...boxes.map((box) => box.y));
+  if (right + LAYOUT_GAP + size.w <= 1600) return { x: right + LAYOUT_GAP, y: top };
+  return { x: LAYOUT_GAP, y: Math.max(...boxes.map((box) => box.y + box.h)) + LAYOUT_GAP };
+}
+
+export async function editScene(root: string, sceneId: string, raw: unknown): Promise<{ scene: Scene; removed?: CanvasObject; added?: CanvasObject }> {
+  const edit = sceneEditSchema.parse(raw);
+  const scene = await readScene(root, assertSceneId(sceneId));
+  if (edit.kind === "dismiss") {
+    const removed = scene.objects.find((object) => object.id === edit.id);
+    if (!removed) throw new Error("That is no longer on the canvas.");
+    const applied = applyCanvasOps(scene, [{ op: "remove", id: edit.id }]);
+    if (applied.errors.length) throw new Error(applied.errors.join(" "));
+    await writeScene(root, applied.scene);
+    return { scene: applied.scene, removed };
+  }
+  if (edit.kind === "restore") {
+    const applied = applyCanvasOps(scene, [{ op: "add", object: edit.object }]);
+    if (applied.errors.length) throw new Error(applied.errors.join(" "));
+    await writeScene(root, applied.scene);
+    return { scene: applied.scene, added: edit.object };
+  }
+  if (edit.kind === "move") {
+    const applied = applyCanvasOps(scene, [{ op: "update", id: edit.id, set: { x: Math.round(edit.x), y: Math.round(edit.y), ...(edit.w ? { w: Math.round(edit.w) } : {}), ...(edit.h ? { h: Math.round(edit.h) } : {}) } }]);
+    if (applied.errors.length) throw new Error(applied.errors.join(" "));
+    await writeScene(root, applied.scene);
+    return { scene: applied.scene };
+  }
+  const size = DEFAULT_SIZE[edit.item.type];
+  const spot = freeSpot(scene, size);
+  const suffix = randomUUID().slice(0, 6);
+  const base = { x: spot.x, y: spot.y, w: size.w, h: size.h, owner: "student", ...(edit.name ? { name: edit.name } : {}) };
+  const object = canvasObjectSchema.parse(edit.item.type === "app"
+    ? { ...base, id: `pin-${edit.item.appId}-${suffix}`.slice(0, 64), type: "app", appId: edit.item.appId }
+    : { ...base, id: `pin-${suffix}`, type: "artifact", ref: edit.item.ref });
+  const applied = applyCanvasOps(scene, [{ op: "add", object }]);
+  if (applied.errors.length) throw new Error(applied.errors.join(" "));
+  await writeScene(root, applied.scene);
+  return { scene: applied.scene, added: object };
 }

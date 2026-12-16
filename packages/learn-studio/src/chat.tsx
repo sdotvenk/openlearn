@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { z } from "zod"
 import { apiParsed } from "./api.js"
 import { ModelChip } from "./models.js"
-import { appSummarySchema, deleteApp, HostedApp, keepApp, type AppSummary } from "./apps.js"
+import { appSummarySchema, deleteApp, resetApp, HostedApp, keepApp, type AppSummary } from "./apps.js"
 
 const replySchema = z.object({ reply: z.string(), threadId: z.string(), apps: z.array(appSummarySchema) })
 
@@ -220,12 +220,14 @@ export function AppPopup(props: { app: AppSummary; onKept: () => void; onDismiss
 
 export function AppLibrary(props: { apps: AppSummary[]; chapterTitle: (file: string) => string; onOpen: (id: string) => void; onChange: (id: string) => void; onDeleted: () => void; onClose: () => void }) {
   const kept = props.apps.filter((app) => app.status === "kept")
+  const course = kept.filter((app) => app.origin.kind === "course")
   const book = kept.filter((app) => app.origin.kind === "book")
   const canvas = kept.filter((app) => app.origin.kind === "canvas")
   const row = (app: AppSummary) => (
     <li key={app.id} className="library-row">
       <button type="button" className="library-open" onClick={() => props.onOpen(app.id)}><span className="app-glyph">{app.glyph}</span><span>{app.title}{app.origin.kind === "book" ? <span className="dim"> · {props.chapterTitle(app.origin.file)}</span> : null}</span></button>
       <button type="button" onClick={() => props.onChange(app.id)}>Change</button>
+      {app.recipe ? <button type="button" onClick={() => void resetApp(app.id).then(props.onDeleted)}>Reset</button> : null}
       <button type="button" onClick={() => void deleteApp(app.id).then(props.onDeleted)}>Delete</button>
     </li>
   )
@@ -233,6 +235,7 @@ export function AppLibrary(props: { apps: AppSummary[]; chapterTitle: (file: str
     <div className="theme-scrim" role="presentation" onClick={props.onClose}>
       <section className="sheet library" role="dialog" aria-label="Apps" onClick={(event) => event.stopPropagation()}>
         <div className="theme-head"><h2>Apps</h2><button type="button" className="ghost" onClick={props.onClose}>Close</button></div>
+        {course.length ? <><p className="mini-head">Course</p><ul>{course.map(row)}</ul></> : null}
         {book.length ? <><p className="mini-head">In the book</p><ul>{book.map(row)}</ul></> : null}
         {canvas.length ? <><p className="mini-head">On the canvas</p><ul>{canvas.map(row)}</ul></> : null}
         {!kept.length ? <p className="dim">None yet</p> : null}

@@ -2,15 +2,15 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Icon, type Section } from "./icons.js"
 import { AdaptiveHome, Dock, SectionsMenu, useLayout, type DockItem, type DockPin, type MadeItem, type MenuEntry } from "./adaptive.js"
 import { ArtifactFile, ArtifactOpenContext, ArtifactViewer, artifactIcon, fileKind } from "./artifacts.js"
-import { ArtifactBrowser, OpenMenu, SplitView, canPlace, parseKey, placeItem, sectionKey, useArtifacts, usePins, type OpenMode, type WindowKey } from "./windows.js"
+import { ArtifactBrowser, OpenMenu, SplitView, appKey, canPlace, parseKey, placeItem, sectionKey, useArtifacts, usePins, type OpenMode, type WindowKey } from "./windows.js"
 import type { CanvasPick, Role } from "./chat.js"
 import { createRoot } from "react-dom/client"
 import { z } from "zod"
 import "@openwork/learn-mcp/view/theme.css"
 import "katex/dist/katex.min.css"
 import "./studio.css"
-import { api, apiParsed, launch, learnerSchema, studioStateSchema, type Handoff, type Shape, type StudioState } from "./api.js"
-import { BookView } from "./book.js"
+import { api, apiAssetDataUrl, apiParsed, launch, learnerSchema, studioStateSchema, type Handoff, type Shape, type StudioState } from "./api.js"
+import { BookView, chapterDocument } from "./book.js"
 import { CanvasView } from "./canvas.js"
 import { VoiceView } from "./voice.js"
 import { MediaView } from "./media.js"
@@ -24,12 +24,14 @@ import { reportContext, type ContextChoices } from "./context.js"
 import { PHASE_AMOUNT, chapterThemeCss, cssVariables, installFonts, resolveColors, useTheme } from "./theme.js"
 import { ThemeStudio } from "./theme-studio.js"
 import { useReading } from "./reading.js"
-import { AppHostContext, HostedApp, useApps, type AppSummary } from "./apps.js"
+import { AppHostContext, HostedApp, useApps, type AppSummary, type CourseOp } from "./apps.js"
 import { AppLibrary, AppPopup, ChatPanel, useChat } from "./chat.js"
 import { CodeView, useCode, type CodeSelection } from "./code.js"
-import { MaterialsView, MaterialViewer, SearchPalette, SearchGlyph, useMaterials, useOutline, type MaterialSpot, type Spot } from "./library.js"
+import { MaterialsView, MaterialViewer, SearchPalette, SearchGlyph, outlineSchema, useMaterials, useOutline, type MaterialSpot, type Spot } from "./library.js"
 
 const placedSchema = z.object({ added: z.object({ id: z.string() }).passthrough().optional() }).passthrough()
+
+const STARTER_APPS: Partial<Record<string, string>> = { book: "textbook", study: "flashcards" }
 
 const SHAPE_LABELS: Record<string, string> = { standard: "Standard", desk: "Desk session", voice: "Voice", glance: "Quick check", companion: "Lecture companion", "wind-down": "Wind-down" }
 const REPORT_EVERY_MS = 5 * 60_000
@@ -144,7 +146,7 @@ function Studio() {
   const artifacts = useArtifacts(homeRevision + (showArtifacts ? 1 : 0))
   const wasBusy = useRef(false)
   useEffect(() => {
-    if (wasBusy.current && !chat.busy) { setContentRevision((value) => value + 1); setHomeRevision((value) => value + 1) }
+    if (wasBusy.current && !chat.busy) { setContentRevision((value) => value + 1); setHomeRevision((value) => value + 1); setOutlineRevision((value) => value + 1) }
     wasBusy.current = chat.busy
   }, [chat.busy])
 
@@ -174,8 +176,12 @@ function Studio() {
   const bookCss = useMemo(() => chapterThemeCss(cssVariables(resolveColors(theme.choice, PHASE_AMOUNT[theme.phase]), PHASE_AMOUNT[theme.phase], theme.choice.fonts)), [JSON.stringify(theme.choice), theme.phase])
 
   useEffect(() => { setRecent((current) => [tab, ...current.filter((entry) => entry !== tab)].slice(0, 6)) }, [tab])
+  const starterFor = (section: Tab): WindowKey | null => {
+    const id = STARTER_APPS[section]
+    return adaptive && id && apps.some((app) => app.id === id && app.status === "kept") ? appKey(id) : null
+  }
   const go = (next: Tab) => {
-    setStage(null)
+    setStage(starterFor(next))
     if (next === "chat" && tab !== "chat") { setChatBack(tab); setChatMode("closed") }
     setTab(next)
     setShowMore(false)
@@ -193,7 +199,7 @@ function Studio() {
   }
 
   const refresh = () => apiParsed(studioStateSchema, "/state").then((next) => { setData(next); setOutlineRevision((value) => value + 1) }, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
-  useEffect(() => { void refresh() }, [])
+  useEffect(() => { void refresh().then(() => refreshApps()) }, [])
 
   useEffect(() => {
     let stopped = false
@@ -225,7 +231,7 @@ function Studio() {
   }
   const markDone = (id: string) => void api(`/handoffs/${id}/done`, { body: {} }).then(() => setHandoffs((current) => current.filter((entry) => entry.id !== id)))
   const forget = (statement: string) => void apiParsed(learnerSchema, "/forget", { body: { statement } }).then(() => refresh())
-  const openChapter = (file: string) => { setBookFile(file); setTab("book") }
+  const openChapter = (file: string) => { setBookFile(file); go("book") }
   const openSpot = (spot: Spot) => {
     setBookFile(spot.file)
     setBookTarget({ olId: spot.olId, nonce: bookTarget.nonce + 1 })
@@ -297,7 +303,24 @@ function Studio() {
   ) : null
 
   const popupApp = apps.find((app) => app.id === popupId)
-  const host = { variables: theme.variables, context: appContext, openChapter, revision: (id: string) => apps.find((app) => app.id === id)?.updatedAt ?? "" }
+  const courseData = async (op: CourseOp, args: Record<string, unknown>): Promise<unknown> => {
+    const text = (key: string) => z.string().min(1).max(300).parse(args[key])
+    if (op === "chapters") {
+      const fresh = await apiParsed(outlineSchema, "/outline").then((result) => result.chapters, () => [])
+      return fresh.length ? fresh.map((chapter) => ({ file: chapter.file, number: chapter.number, title: chapter.title, sections: chapter.sections })) : data.chapters.map((chapter, index) => ({ file: chapter.file, number: index + 1, title: chapter.title, sections: [] }))
+    }
+    if (op === "chapterDocument") {
+      const file = text("file")
+      const result = await apiParsed(z.object({ html: z.string() }), `/book/${encodeURIComponent(file)}`)
+      return chapterDocument(result.html, bookCss)
+    }
+    if (op === "asset") return apiAssetDataUrl(text("path"))
+    if (op === "decks") return api("/study")
+    if (op === "due") return api(`/flashcards/${encodeURIComponent(text("deck"))}/due`)
+    if (op === "review") return api(`/flashcards/${encodeURIComponent(text("deck"))}/review`, { body: { cardId: text("cardId"), grade: z.enum(["again", "hard", "good", "easy"]).parse(args.grade) } })
+    return api("/flashcards/add", { body: { deck: text("deck"), cards: args.cards } })
+  }
+  const host = { variables: theme.variables, context: appContext, openChapter, revision: (id: string) => apps.find((app) => app.id === id)?.updatedAt ?? "", course: courseData, courseRevision: contentRevision, onAsk: (text: string) => askFromDock(text, "tutor") }
   const chapterTitle = (file: string) => data.chapters.find((chapter) => chapter.file === file)?.title ?? file
   const nextDeadline = data.state.upcoming[0]
   const suggestions = [
@@ -341,7 +364,12 @@ function Studio() {
     return <Icon name={artifactIcon(parsed.kind, parsed.kind === "file" ? fileKind(parsed.target) : undefined)} />
   }
   const currentKey: WindowKey = stage ?? sectionKey(tab)
-  const openWindow = (key: WindowKey, mode: OpenMode) => {
+  const resolveKey = (key: WindowKey): WindowKey => {
+    const parsed = parseKey(key)
+    return parsed?.kind === "section" && isTab(parsed.section) ? starterFor(parsed.section) ?? key : key
+  }
+  const openWindow = (raw: WindowKey, mode: OpenMode) => {
+    const key = resolveKey(raw)
     const parsed = parseKey(key)
     if (!parsed) return
     setShowArtifacts(false)
@@ -363,11 +391,13 @@ function Studio() {
     }
     if (side === key) setSide(null)
     if (parsed.kind === "section" && isTab(parsed.section)) { go(parsed.section); return }
+    const starter = Object.entries(STARTER_APPS).find(([, id]) => parsed.kind === "app" && id === parsed.id)?.[0]
+    if (starter && isTab(starter)) { go(starter); return }
     if (parsed.kind === "canvas") { setSceneId(parsed.target); go("canvas"); return }
     setStage(key)
   }
-  const windowBody = (key: WindowKey, inSide: boolean): ReactNode => {
-    const parsed = parseKey(key)
+  const windowBody = (raw: WindowKey, inSide: boolean): ReactNode => {
+    const parsed = parseKey(resolveKey(raw))
     if (!parsed) return null
     if (parsed.kind === "app") return <div className="window-app"><HostedApp key={parsed.id} id={parsed.id} /></div>
     if (parsed.kind === "file") return <div className="window-file">{fileKind(parsed.target) === "document" ? <ArtifactFile path={parsed.target} /> : <ArtifactFile path={parsed.target} controls />}</div>

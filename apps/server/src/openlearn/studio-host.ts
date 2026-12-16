@@ -14,7 +14,7 @@ import { PACK_LIMITS, exportCoursePack, importCoursePack } from "./course-pack.j
 import { externalFetch } from "../server-fetch.js";
 import { addFolder, pollOneNote, removeFolder, removeOneNote, setCanvas, sourcesStatus, startOneNote, syncSources } from "./sources/index.js";
 import { assertMediaId, listMedia, readMedia } from "./media-store.js";
-import { assertAppId, deleteApp, keepApp, listApps, readApp, readAppState, writeAppState } from "./app-store.js";
+import { assertAppId, deleteApp, ensureStarterApps, resetStarterApp, keepApp, listApps, readApp, readAppState, writeAppState } from "./app-store.js";
 import { chatTurnSchema, runChatTurn } from "./chat.js";
 import { courseModels, setCourseModel } from "./course-models.js";
 import { codeImage, codeNotebook, codePdf, codePdfPage, listCode, readCode, writeCode } from "./code-store.js";
@@ -121,6 +121,7 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
   });
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/state", "none", async (ctx) => {
     const workspace = await course(ctx);
+    await ensureStarterApps(workspace.path).catch(() => []);
     const [state, chapters, scenes, manifest] = await Promise.all([readCourseState(workspace.path), listChapters(workspace.path), listScenes(workspace.path), readCourseManifest(workspace.path)]);
     return json({ course: manifest, state, chapters, scenes });
   });
@@ -256,6 +257,11 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/apps/:id/keep", "none", async (ctx) => {
     const workspace = await course(ctx);
     const app = await guard(() => keepApp(workspace.path, assertAppId(ctx.params.id ?? "")));
+    return json({ app: { ...app, html: undefined } });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/apps/:id/reset", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const app = await guard(() => resetStarterApp(workspace.path, assertAppId(ctx.params.id ?? "")));
     return json({ app: { ...app, html: undefined } });
   });
   addRoute(routes, "DELETE", "/openlearn/studio/:ws/api/apps/:id", "none", async (ctx) => {

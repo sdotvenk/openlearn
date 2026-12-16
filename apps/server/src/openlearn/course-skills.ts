@@ -1,3 +1,5 @@
+import { RECIPES_SKILL, recipeSkillFiles } from "./recipes.js";
+
 export type CourseSkill = {
   name: string;
   files: Record<string, string>;
@@ -580,6 +582,7 @@ Gradescope has no public API, so the student downloads graded submissions (Grade
 `;
 
 export const COURSE_SKILLS: CourseSkill[] = [
+  { name: RECIPES_SKILL, files: recipeSkillFiles() },
   { name: "socratic-tutor", files: { "SKILL.md": SOCRATIC_TUTOR_SKILL, "LICENSE.md": SOCRATIC_TUTOR_LICENSE } },
   { name: "instructor-profile", files: { "SKILL.md": INSTRUCTOR_PROFILE_SKILL } },
   { name: "professor", files: { "SKILL.md": PROFESSOR_SKILL } },

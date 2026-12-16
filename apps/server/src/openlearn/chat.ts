@@ -40,6 +40,7 @@ export type ChatTurn = z.infer<typeof chatTurnSchema>;
 const CHAT_RULES = [
   "This is the chat inside the student's course studio. The studio shows the book, the canvas, practice, flashcards, the plan and course apps, and whatever you make appears there.",
   "The studio is a sandbox: when the student asks for something to see, try or play with, build it as a course app with app_save. It can be anything a single sandboxed page can do: simulators, plots, drills, games, diagrams, notebooks. Save new apps as status draft; the student keeps or dismisses them.",
+  "Start every new app from the closest recipe in .opencode/skills/app-recipes, and keep its bridge calls and style rules. The textbook and flashcards are apps too: change them with app_save under their ids when the student asks.",
   "Set each app's origin: kind book with the chapter file and passage id when the student was reading or selected a passage, otherwise kind canvas.",
   "To change an app, save it again with the same id. To combine apps, save one new app with all of their functionality and tell the student which ones it replaces.",
   "Documents, notes, flashcards, practice and lessons go where they belong in the course, using the course tools. Say in one short line what you made and where it is.",

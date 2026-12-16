@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { COURSE_SKILLS } from "./course-skills.js";
 
@@ -169,6 +169,7 @@ export async function installCourseSkills(workspaceRoot: string): Promise<string
     const folder = join(".opencode", "skills", skill.name);
     await mkdir(join(workspaceRoot, folder), { recursive: true });
     for (const [name, content] of Object.entries(skill.files)) {
+      await mkdir(dirname(join(workspaceRoot, folder, name)), { recursive: true });
       if (await writeIfAbsent(join(workspaceRoot, folder, name), content)) created.push(`${folder}/${name}`);
     }
     installed.add(skill.name);

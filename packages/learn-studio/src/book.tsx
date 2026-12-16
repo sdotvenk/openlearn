@@ -27,7 +27,7 @@ export function chapterDocument(html: string, themeCss = ""): string {
   const style = themeCss ? `<style data-openlearn-theme>${themeCss.replace(/<\/style/gi, "<\\/style")}</style>` : ""
   const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${SANDBOX_CSP}"><meta name="viewport" content="width=device-width, initial-scale=1">${style}`
   const runtime = `<script>${bookRuntimeSource.replace(/<(!--|\/?script)/gi, (_match, tag: string) => `\\x3C${tag}`)}</script>`
-  const withHead = /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, (_match, attributes: string) => `<head${attributes}>${head}`) : `<!doctype html><html><head>${head}</head><body>${html}</body></html>`
+  const withHead = /<head(\s[^>]*)?>/i.test(html) ? html.replace(/<head(\s[^>]*)?>/i, (_match, attributes: string | undefined) => `<head${attributes ?? ""}>${head}`) : `<!doctype html><html><head>${head}</head><body>${html}</body></html>`
   return /<\/body>/i.test(withHead) ? withHead.replace(/<\/body>/i, () => `${runtime}</body>`) : `${withHead}${runtime}`
 }
 

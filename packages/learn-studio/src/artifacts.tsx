@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useState } from "react"
 import { apiDownload } from "./api.js"
 import { Icon, type IconName } from "./icons.js"
 
-/** Things the agent made: media lessons, flashcard decks and files it rendered under artifacts/. */
 export type ArtifactRef = { kind: "media" | "deck" | "file"; target: string }
 
 export function parseArtifactRef(ref: string): ArtifactRef | null {
@@ -68,7 +67,6 @@ function pretty(target: string): string {
   return name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").replace(/^./, (letter) => letter.toUpperCase())
 }
 
-/** How an artifact looks on the canvas. */
 export function ArtifactBody(props: { refId: string }) {
   const open = useContext(ArtifactOpenContext)
   const ref = parseArtifactRef(props.refId)

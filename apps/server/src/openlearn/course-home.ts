@@ -23,7 +23,6 @@ function artifactOf(node: OntologyNode): HomeArtifact {
   return { id: node.id, artifact: typeof node.detail.artifact === "string" ? node.detail.artifact : "file", title: node.title, detail: node.detail, updatedAt: node.updatedAt };
 }
 
-/** What the home screen shows: the path through the concepts, where to pick up, and everything made so far. */
 export async function courseHome(root: string, now = new Date()): Promise<CourseHome> {
   await syncOntology(root, now);
   const [view, recent, rules, artifacts, sources, graph, conceptNodes] = await Promise.all([
@@ -68,7 +67,6 @@ const MIME: Record<string, string> = {
   pdf: "application/pdf", md: "text/plain; charset=utf-8", txt: "text/plain; charset=utf-8",
 };
 
-/** Reads a file the agent rendered under artifacts/. Pages and SVG are served as plain text so they cannot run in the studio. */
 export async function readArtifactFile(root: string, path: string): Promise<{ bytes: Uint8Array; type: string; kind: string }> {
   if (!path.startsWith(`${ARTIFACTS_DIR}/`) || path.includes("\0")) throw new Error(`${JSON.stringify(path)} is not under ${ARTIFACTS_DIR}/.`);
   const realRoot = await realpath(root);

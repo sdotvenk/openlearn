@@ -9,7 +9,6 @@ export type Layout = "classic" | "adaptive"
 
 const layoutKey = (course: string) => `openlearn.layout.${course}`
 
-/** The adaptive shell is chosen per course and stays chosen; #layout=adaptive or classic in the link sets it too. */
 export function useLayout(course: string): [Layout, (layout: Layout) => void] {
   const [layout, setLayout] = useState<Layout>(() => {
     const asked = launch.get("layout")
@@ -181,6 +180,7 @@ export function AdaptiveHome(props: {
 }
 
 const ROLE_LABELS: Record<Role, string> = { tutor: "Tutor", professor: "Professor", ta: "TA" }
+const ROLES: Role[] = ["tutor", "professor", "ta"]
 
 type Recognition = StudioSpeechRecognition
 
@@ -277,7 +277,7 @@ export function Dock(props: {
             <button type="button" className="role-button" aria-haspopup="menu" aria-expanded={roleOpen} onClick={() => setRoleOpen(!roleOpen)}>{ROLE_LABELS[role]}</button>
             {roleOpen ? (
               <span className="role-menu sheet" role="menu">
-                {(Object.keys(ROLE_LABELS) as Role[]).map((entry) => <button key={entry} type="button" role="menuitemradio" aria-checked={entry === role} className="menu-row" onClick={() => { setRole(entry); setRoleOpen(false) }}>{ROLE_LABELS[entry]}</button>)}
+                {ROLES.map((entry) => <button key={entry} type="button" role="menuitemradio" aria-checked={entry === role} className="menu-row" onClick={() => { setRole(entry); setRoleOpen(false) }}>{ROLE_LABELS[entry]}</button>)}
               </span>
             ) : null}
           </span>

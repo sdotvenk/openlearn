@@ -12,13 +12,6 @@ import { readLearningMap } from "./learning-map.js";
 import { bookOutline, listMaterials } from "./library.js";
 import { listMedia } from "./media-store.js";
 
-/**
- * The course as one graph. Sources are the only truth: every concept is
- * grounded when it cites a source that exists. Everything else (chapters,
- * apps, media, decks, canvases, rendered files) is an artifact made from the
- * graph, and the learner's signals (mistakes, preferences) hang off concepts.
- * Rules are the learner's standing instructions and live only here.
- */
 
 export const ONTOLOGY_FILE = join(OPENLEARN_DIR, "ontology.sqlite");
 export const ARTIFACTS_DIR = "artifacts";
@@ -38,6 +31,12 @@ export type Rule = { id: string; text: string; createdAt: string };
 type Statement = { run: (...params: (string | number | null)[]) => unknown; all: (...params: (string | number | null)[]) => unknown[] };
 type Sqlite = { exec: (sql: string) => unknown; prepare: (sql: string) => Statement };
 
+const nodeRowSchema = z.object({ id: z.string(), kind: nodeKindSchema, title: z.string(), detail: z.string(), updated_at: z.string() });
+const edgeRowSchema = z.object({ src: z.string(), dst: z.string(), kind: edgeKindSchema });
+const ruleRowSchema = z.object({ id: z.string(), text: z.string(), created_at: z.string() });
+const countRowSchema = z.object({ n: z.number() });
+const detailSchema = z.record(z.string(), z.unknown());
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS nodes (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS nodes_kind ON nodes(kind);
@@ -51,7 +50,7 @@ async function withDb<T>(root: string, task: (db: Sqlite) => T): Promise<T> {
   return serialized(path, async () => {
     const opened = await openRuntimeSqliteDatabase(path);
     try {
-      const db = opened.sqlite as unknown as Sqlite;
+      const db: Sqlite = opened.sqlite;
       db.exec(SCHEMA);
       return task(db);
     } finally {
@@ -60,26 +59,31 @@ async function withDb<T>(root: string, task: (db: Sqlite) => T): Promise<T> {
   });
 }
 
-const text = (value: unknown): string => (typeof value === "string" ? value : "");
-
 function toNode(row: unknown): OntologyNode {
-  const record = row as Record<string, unknown>;
+  const record = nodeRowSchema.parse(row);
   let detail: Record<string, unknown> = {};
   try {
-    const parsed: unknown = JSON.parse(text(record.detail) || "{}");
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) detail = parsed as Record<string, unknown>;
+    detail = detailSchema.catch({}).parse(JSON.parse(record.detail || "{}"));
   } catch {
     detail = {};
   }
-  return { id: text(record.id), kind: nodeKindSchema.parse(record.kind), title: text(record.title), detail, updatedAt: text(record.updated_at) };
+  return { id: record.id, kind: record.kind, title: record.title, detail, updatedAt: record.updated_at };
 }
 
 function toEdge(row: unknown): OntologyEdge {
-  const record = row as Record<string, unknown>;
-  return { from: text(record.src), to: text(record.dst), kind: edgeKindSchema.parse(record.kind) };
+  const record = edgeRowSchema.parse(row);
+  return { from: record.src, to: record.dst, kind: record.kind };
 }
 
-/** The source a citation such as materials/books/intro.epub#chapter=3 points at. */
+function toRule(row: unknown): Rule {
+  const record = ruleRowSchema.parse(row);
+  return { id: record.id, text: record.text, createdAt: record.created_at };
+}
+
+function countOf(rows: unknown[]): number {
+  return countRowSchema.safeParse(rows[0]).data?.n ?? 0;
+}
+
 export function citedPath(citation: string): string {
   return citation.split("#")[0]?.trim() ?? "";
 }
@@ -97,7 +101,6 @@ export function artifactFileKind(name: string): ArtifactFile["kind"] {
   return FILE_KINDS.find(([pattern]) => pattern.test(name))?.[1] ?? "other";
 }
 
-/** Files the agent rendered with local tools (ffmpeg, Manim, Blender, Piper) under artifacts/. */
 export async function listArtifactFiles(root: string): Promise<ArtifactFile[]> {
   const found: ArtifactFile[] = [];
   const walk = async (folder: string, depth: number): Promise<void> => {
@@ -117,7 +120,6 @@ export async function listArtifactFiles(root: string): Promise<ArtifactFile[]> {
 
 type Graph = { nodes: OntologyNode[]; edges: OntologyEdge[] };
 
-/** Reads the course's files into one graph. Pure apart from reading; the caller stores it. */
 export async function collectGraph(root: string, now = new Date()): Promise<Graph> {
   const stamp = now.toISOString();
   const [materials, map, chapters, apps, media, decks, scenes, files, learner, recent] = await Promise.all([
@@ -203,7 +205,6 @@ export async function collectGraph(root: string, now = new Date()): Promise<Grap
   return { nodes: [...nodes.values()], edges: kept };
 }
 
-/** Rebuilds the graph from the course's files. Rules are kept. */
 export async function syncOntology(root: string, now = new Date()): Promise<{ nodes: number; edges: number }> {
   const graph = await collectGraph(root, now);
   return withDb(root, (db) => {
@@ -229,7 +230,6 @@ export function readNodes(root: string, kind?: NodeKind): Promise<OntologyNode[]
     : db.prepare("SELECT * FROM nodes ORDER BY kind, title").all()).map(toNode));
 }
 
-/** One node with everything one step away, for the agent to read a small part of the course at a time. */
 export function neighbourhood(root: string, query: string): Promise<{ node: OntologyNode; edges: OntologyEdge[]; neighbours: OntologyNode[] } | null> {
   return withDb(root, (db) => {
     const exact = db.prepare("SELECT * FROM nodes WHERE id = ? OR id = ? OR id = ?").all(query, `concept:${query}`, `source:${query}`)[0];
@@ -247,10 +247,10 @@ export type OntologySummary = { sources: number; concepts: number; grounded: num
 
 export function ontologySummary(root: string): Promise<OntologySummary> {
   return withDb(root, (db) => {
-    const count = (kind: NodeKind) => Number((db.prepare("SELECT count(*) AS n FROM nodes WHERE kind = ?").all(kind)[0] as { n?: number } | undefined)?.n ?? 0);
+    const count = (kind: NodeKind) => countOf(db.prepare("SELECT count(*) AS n FROM nodes WHERE kind = ?").all(kind));
     const concepts = db.prepare("SELECT * FROM nodes WHERE kind = 'concept'").all().map(toNode);
     const ungrounded = concepts.filter((concept) => concept.detail.grounded !== true && concept.detail.bridge !== true).map((concept) => concept.title);
-    const rules = Number((db.prepare("SELECT count(*) AS n FROM rules").all()[0] as { n?: number } | undefined)?.n ?? 0);
+    const rules = countOf(db.prepare("SELECT count(*) AS n FROM rules").all());
     return { sources: count("source"), concepts: concepts.length, grounded: concepts.length - ungrounded.length, ungrounded, artifacts: count("artifact"), signals: count("signal"), rules };
   });
 }
@@ -264,10 +264,7 @@ export function ontologyPromptSummary(summary: OntologySummary): string {
 }
 
 export function listRules(root: string): Promise<Rule[]> {
-  return withDb(root, (db) => db.prepare("SELECT * FROM rules ORDER BY created_at").all().map((row) => {
-    const record = row as Record<string, unknown>;
-    return { id: text(record.id), text: text(record.text), createdAt: text(record.created_at) };
-  }));
+  return withDb(root, (db) => db.prepare("SELECT * FROM rules ORDER BY created_at").all().map(toRule));
 }
 
 export const MAX_RULES = 40;
@@ -275,9 +272,9 @@ export const MAX_RULES = 40;
 export async function addRule(root: string, raw: string, now = new Date()): Promise<Rule> {
   const ruleText = ruleTextSchema.parse(raw);
   return withDb(root, (db) => {
-    const existing = db.prepare("SELECT * FROM rules WHERE lower(text) = ?").all(ruleText.toLowerCase())[0] as Record<string, unknown> | undefined;
-    if (existing) return { id: text(existing.id), text: text(existing.text), createdAt: text(existing.created_at) };
-    const count = Number((db.prepare("SELECT count(*) AS n FROM rules").all()[0] as { n?: number } | undefined)?.n ?? 0);
+    const existing = db.prepare("SELECT * FROM rules WHERE lower(text) = ?").all(ruleText.toLowerCase())[0];
+    if (existing) return toRule(existing);
+    const count = countOf(db.prepare("SELECT count(*) AS n FROM rules").all());
     if (count >= MAX_RULES) throw new Error(`A course keeps at most ${MAX_RULES} rules. Remove one first.`);
     const rule = { id: randomUUID().slice(0, 8), text: ruleText, createdAt: now.toISOString() };
     db.prepare("INSERT INTO rules (id, text, created_at) VALUES (?, ?, ?)").run(rule.id, rule.text, rule.createdAt);

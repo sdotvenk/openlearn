@@ -1,11 +1,6 @@
 import { access, constants } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 
-/**
- * Free tools on the learner's machine that the agent can drive from code to
- * make media without paid services: video with ffmpeg, Manim or Blender,
- * speech with Piper or eSpeak, documents with Pandoc or Typst.
- */
 export type LocalTool = { id: string; label: string; makes: string; commands: string[] };
 
 export const LOCAL_TOOLS: LocalTool[] = [

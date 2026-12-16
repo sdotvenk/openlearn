@@ -86,7 +86,6 @@ export const deleteApp = (id: string) => api(`/apps/${encodeURIComponent(id)}`, 
 export type AppSelection = { appId: string; olId: string; label: string }
 export type AppHost = { variables: Record<string, string>; context: AppContext; openChapter: (file: string) => void; revision: (id: string) => string; onSelect?: (selection: AppSelection) => void }
 export const AppHostContext = createContext<AppHost>({ variables: {}, context: {}, openChapter: () => undefined, revision: () => "" })
-/** Lets a surface (such as the canvas) take selections from the apps inside it. */
 export const AppSelectContext = createContext<((selection: AppSelection) => void) | null>(null)
 
 export function HostedApp(props: { id: string }) {

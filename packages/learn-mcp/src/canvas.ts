@@ -186,16 +186,11 @@ export function boxOf(object: CanvasObject): { x: number; y: number; w: number; 
   return { x: object.x, y: object.y, w: object.w ?? size.w, h: object.h ?? size.h }
 }
 
-/** Finds an object by id or by the name the student uses for it. */
 export function findObject(scene: Scene, ref: string): CanvasObject | undefined {
   const lowered = ref.toLowerCase()
   return scene.objects.find((object) => object.id === ref) ?? scene.objects.find((object) => object.name?.toLowerCase() === lowered)
 }
 
-/**
- * Turns layout intent ("put the map beside the paper and make it bigger")
- * into plain canvas updates, so the agent never has to work out coordinates.
- */
 export function layoutToOps(scene: Scene, rawOps: unknown[]): { ops: CanvasOp[]; errors: string[] } {
   const boxes = new Map(scene.objects.map((object) => [object.id, boxOf(object)]))
   const ops: CanvasOp[] = []
@@ -205,9 +200,9 @@ export function layoutToOps(scene: Scene, rawOps: unknown[]): { ops: CanvasOp[];
     if (!found) errors.push(`layout ${index}: no object "${ref}".${didYouMean(ref, scene.objects.flatMap((object) => [object.id, ...(object.name ? [object.name] : [])]))}`)
     return found?.id
   }
-  const set = (id: string, change: Record<string, unknown>) => {
+  const set = (id: string, change: { x?: number; y?: number; w?: number; h?: number; name?: string; layer?: number }) => {
     const box = boxes.get(id)
-    if (box) boxes.set(id, { ...box, ...(change as Partial<typeof box>) })
+    if (box) boxes.set(id, { x: change.x ?? box.x, y: change.y ?? box.y, w: change.w ?? box.w, h: change.h ?? box.h })
     ops.push({ op: "update", id, set: change })
   }
   rawOps.forEach((raw, index) => {
@@ -279,7 +274,6 @@ function label(object: CanvasObject): string {
   }
 }
 
-/** A few tokens per object: enough to lay out the canvas without reading it all. */
 export function sceneOutline(scene: Scene): string {
   if (!scene.objects.length) return `Canvas ${scene.id} is empty.`
   const lines = scene.objects.filter((object) => object.type !== "ink" && object.type !== "arrow").slice(0, 60).map((object) => {

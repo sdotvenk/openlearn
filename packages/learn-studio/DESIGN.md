@@ -13,3 +13,7 @@ These rules apply to the learn studio and follow the repository's `DESIGN.md`. W
 - **Chat is a place, not a widget.** Chat starts small next to its button, grows as the conversation grows, and becomes a full tab. It always offers the way back to where you were.
 - **General by default.** The studio never assumes a subject. Lists such as equations, vocabulary or cases come from the course (data-ol-index), chosen by the learner and their agent, and appear as lenses on the map and in search, not as fixed panels.
 - **Tools appear when the course has the work.** The Code tab shows only when the course has projects under work/. Selected code goes to the tutor with its file and lines, and running a project's tests asks once before any command runs.
+- **One dock in the adaptive layout.** The adaptive layout has no header: the course menu, what is open and the one ask box live in a dock at the bottom. Chat replies appear above it, and there is never a second input.
+- **The canvas is the board.** In the adaptive layout, objects sit on the board as cards with their names. When the agent moves something, it animates, leaves a brief outline of where it was and says what changed in one line.
+- **Ask about anything you can point at.** Selecting a canvas object, or any element an app marks with data-ol-id, asks about that exact thing.
+- **Sources are the truth.** A concept that no source backs is shown dashed, and the tutor says so.

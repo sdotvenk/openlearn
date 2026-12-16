@@ -1211,3 +1211,36 @@ button.code-dir { font-family: var(--font-mono); font-size: 13px; color: var(--i
 .md h3 { font-size: 1.12em; }
 .md h4 { font-size: 1em; }
 .md > :first-child { margin-top: 0; }
+
+.voice-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; max-width: none; margin: 0; background: var(--card); }
+.stage-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 12px 18px; border-bottom: 1px solid var(--rule); }
+.stage-head h2 { margin: 0; min-width: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage-head .push { flex: 1; }
+.stage-head .app-glyph { width: 30px; height: 30px; border-radius: 9px; background: var(--board); color: var(--chalk); font-size: 15px; flex: none; }
+.stage-body { min-height: 0; position: relative; }
+.stage-body .app-host { animation: stage-in 0.35s ease-out; }
+@keyframes stage-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
+.voice-dock { display: grid; gap: 6px; justify-items: center; padding: 6px 16px calc(16px + env(safe-area-inset-bottom)); }
+.dock-pill { width: min(560px, 100%); box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 18px 8px 8px; border-radius: 999px; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border: 1px solid var(--rule); box-shadow: 0 10px 32px color-mix(in srgb, var(--ink) 16%, transparent); }
+.dock-mic { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--board); color: var(--chalk); }
+.dock-mic svg { width: 20px; height: 20px; }
+.dock-mic.listening { background: var(--accent); animation: mic-pulse-small 1.4s ease-in-out infinite; }
+.dock-mic.speaking { background: var(--series-3); }
+.dock-mic:disabled { opacity: 0.5; }
+.dock-line { flex: 1; min-width: 0; font-size: 15px; line-height: 1.35; color: var(--ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; animation: dock-line-in 0.2s ease-out; }
+.dock-line.heard { color: var(--muted); }
+@keyframes dock-line-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.dock-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: var(--hl); color: var(--hl-ink); font-weight: 650; font-size: 14px; }
+.dock-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.dock-type { flex: 1; min-width: 0; display: flex; }
+.dock-type input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 8px 0; font: inherit; font-size: 15px; color: var(--ink); outline: none; }
+.voice-dock .voice-error { margin: 0; padding: 6px 12px; border-radius: 10px; background: var(--paper); }
+.app-point { position: absolute; z-index: 4; pointer-events: none; border-radius: 14px; border: 3px solid var(--hl); box-shadow: 0 0 0 6px color-mix(in srgb, var(--hl) 28%, transparent), 0 8px 28px color-mix(in srgb, var(--ink) 18%, transparent); transition: left 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); animation: point-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.app-point-label { position: absolute; left: -3px; bottom: calc(100% + 8px); white-space: nowrap; padding: 5px 11px; border-radius: 10px 10px 10px 3px; background: var(--hl); color: var(--hl-ink); font-size: 13px; font-weight: 650; box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 16%, transparent); }
+.app-point.below .app-point-label { bottom: auto; top: calc(100% + 8px); border-radius: 3px 10px 10px 10px; }
+@keyframes point-in { from { opacity: 0; transform: scale(1.25); } to { opacity: 1; transform: none; } }
+@media (max-width: 700px) {
+  .stage-head { padding: 10px 10px 10px 14px; }
+  .voice-dock { padding: 4px 10px 10px; }
+  .dock-pill { min-height: 54px; }
+}

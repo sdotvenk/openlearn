@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { MEDIA_FRAME, createLearnMcpServer, describeScene, mediaInputSchema, readTutorProgressFile } from "@openwork/learn-mcp";
+import { MEDIA_FRAME, createLearnMcpServer, describeScene, mediaInputSchema, readTutorProgressFile, voiceActSchema } from "@openwork/learn-mcp";
 import { runCanvasProgram } from "@openwork/learn-mcp/canvas-runner";
 import { z } from "zod";
 import { learnViewHtml } from "@openwork/learn-mcp/view-html";
@@ -11,7 +11,8 @@ import { installCourseSkills, readCourseManifest } from "./course.js";
 import { assertSceneId, readScene, waitForStudentEvent, writeScene } from "./canvas-store.js";
 import { studioUrl } from "./studio-host.js";
 import { saveMedia } from "./media-store.js";
-import { appInputSchema, readAppState, saveApp } from "./app-store.js";
+import { appInputSchema, readApp, readAppState, saveApp } from "./app-store.js";
+import { queueVoiceActs } from "./voice.js";
 import { exportCoursePack, importCoursePack } from "./course-pack.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join, relative, isAbsolute } from "node:path";
@@ -173,11 +174,24 @@ function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: Wo
 - openlearn.openChapter(file) opens a chapter in the book
 - await openlearn.runPython(code) runs Python in the browser (Pyodide; numpy, pandas, matplotlib and other pure-Python or Pyodide packages load from their imports) and returns { stdout, stderr, result, error, images }, where images are base64 PNGs of any matplotlib figures. Use it for notebook-style cells and exercises; it needs no permission. Each app has its own interpreter, and variables persist between calls.
 - await openlearn.exec(command, { stdin, timeoutSeconds }) runs a program on the student's computer, such as ["python3", "train.py"] or ["g++", "main.cpp"], in work/<app id>/, and returns { exitCode, stdout, stderr, timedOut }. The student approves each distinct command once, so prefer runPython and use exec only for what needs their own toolchain, kernel, GPU or files.
+- openlearn.voice.commands([{ id, phrases }]) declares what the student can say to drive the app, such as { id: "next", phrases: ["next", "next step"] } or { id: "freq", phrases: ["set the frequency to {value}", "frequency {value}"] }; slots arrive in args, with spoken numbers as numbers. openlearn.voice.on(({ command, args, heard }) => ...) receives each matched command at once, with no tutor round trip; anything else the student says goes to the tutor. Give every visible control a command, and phrase them the way a person would say them.
+- openlearn.voice.describe(text) tells the tutor in a sentence what the app shows now (the step, the values, the result); call it whenever that changes.
+- Mark elements the tutor may point at with data-ol-target="name"; openlearn.point(name, label) rings one with a label, for example to show where a result appeared.
+- openlearn.say(text) speaks a short line aloud, for drills and feedback.
 Saving with an existing id replaces that app. Cite the materials it draws on inside the page.`,
     inputSchema: { app: appInputSchema },
   }, async (args) => {
     const app = await saveApp(workspace.path, args.app);
     return { content: [{ type: "text", text: JSON.stringify({ id: app.id, studio: studioUrl(config, workspace.id, { app: app.id }) }, null, 2) }] };
+  });
+
+  mcp.registerTool("voice_act", {
+    title: "Act on the app in view",
+    description: "While the student talks to you with an app on screen, run its spoken commands or point at its data-ol-target elements as you speak, for example [{ command: \"freq\", args: { value: 5 } }, { point: \"peak\", label: \"resonance\" }]. The acts run in order when your spoken reply starts.",
+    inputSchema: { app: z.string().max(48), acts: z.array(voiceActSchema).min(1).max(12) },
+  }, async (args) => {
+    if (!(await readApp(workspace.path, args.app))) return { isError: true, content: [{ type: "text", text: "That app does not exist." }] };
+    return { content: [{ type: "text", text: `Queued ${queueVoiceActs(workspace.path, args.app, args.acts)} acts.` }] };
   });
 
   mcp.registerTool("app_state", {

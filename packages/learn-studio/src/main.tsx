@@ -416,7 +416,7 @@ function Studio() {
         {tab === "sources" ? <div className="sheet-wrap"><div className="pad"><SourcesView /></div></div> : null}
         {tab === "media" ? <div className="sheet-wrap"><MediaView initial={launch.get("media") ?? undefined} sound={sound} /></div> : null}
         {tab === "study" ? <div className="sheet-wrap"><StudyView pomodoro={pomodoro} onFocus={enterFocus} /></div> : null}
-        {tab === "voice" ? <div className="sheet-wrap voice-wrap"><VoiceView sound={sound} moving={choices.moving} onSaved={() => void reportContext(choices).then((result) => setHandoffs(result.handoffs), () => undefined)} /></div> : null}
+        {tab === "voice" ? <div className="sheet-wrap voice-wrap"><VoiceView sound={sound} moving={choices.moving} apps={apps} initialStage={launch.get("stage") ?? undefined} onAppsChanged={() => { void refreshApps(); setSceneRevision((value) => value + 1) }} onSaved={() => void reportContext(choices).then((result) => setHandoffs(result.handoffs), () => undefined)} /></div> : null}
       </main>
       {narrow && !focus ? (
         <nav className="phone-tabs" aria-label="Sections">

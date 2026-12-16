@@ -31,6 +31,9 @@ import { activityInputSchema, applyLearnerChange, completeHandoff, readCourseSta
 import { learnMcpToken } from "./learn-mcp-host.js";
 import { runTransform, transformRequestSchema } from "./transform.js";
 import { runVoiceTurn, voiceTurnSchema } from "./voice.js";
+import { courseHome, readArtifactFile } from "./course-home.js";
+import { addRule, listRules, removeRule, ruleTextSchema } from "./ontology.js";
+import { detectToolchain } from "./toolchain.js";
 
 export function studioToken(config: ServerConfig, workspaceId: string): string {
   return createHmac("sha256", learnMcpToken(config, workspaceId)).update("studio").digest("base64url");
@@ -119,6 +122,33 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     const workspace = await course(ctx);
     const [state, chapters, scenes, manifest] = await Promise.all([readCourseState(workspace.path), listChapters(workspace.path), listScenes(workspace.path), readCourseManifest(workspace.path)]);
     return json({ course: manifest, state, chapters, scenes });
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/home", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => courseHome(workspace.path)));
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/rules", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    return json(await guard(() => listRules(workspace.path)));
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/rules", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(z.object({ text: ruleTextSchema }), await body(ctx));
+    return json(await guard(() => addRule(workspace.path, input.text)), 201);
+  });
+  addRoute(routes, "DELETE", "/openlearn/studio/:ws/api/rules/:id", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    if (!(await guard(() => removeRule(workspace.path, ctx.params.id ?? "")))) throw new ApiError(404, "rule_not_found", "That rule does not exist.");
+    return json({ ok: true });
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/toolchain", "none", async (ctx) => {
+    await course(ctx);
+    return json(await detectToolchain());
+  });
+  addRoute(routes, "GET", "/openlearn/studio/:ws/api/artifacts/file", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const file = await guard(() => readArtifactFile(workspace.path, new URL(ctx.request.url).searchParams.get("path") ?? ""));
+    return new Response(new Uint8Array(file.bytes), { headers: { "content-type": file.type, "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox" } });
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/context", "none", async (ctx) => {
     const workspace = await course(ctx);

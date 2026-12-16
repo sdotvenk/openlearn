@@ -1,6 +1,7 @@
 import { createHeadlessThreadClient } from "@openwork/headless-threads";
 import { z } from "zod";
 import type { ServerConfig } from "../types.js";
+import { listRules, rulesPrompt } from "./ontology.js";
 import { recordActivity } from "./preferences.js";
 
 export const voiceTurnSchema = z.object({
@@ -22,10 +23,10 @@ const VOICE_RULES = [
   "Good voice recipes: a quick recall drill on recent concepts, \"explain it back to me\", a short spoken problem with small numbers, and a two-minute lecture recap.",
 ].join("\n");
 
-export function voicePrompt(turn: VoiceTurn, first: boolean): string {
+export function voicePrompt(turn: VoiceTurn, first: boolean, rules = ""): string {
   const heard = `The student said: """${turn.text}"""`;
-  if (!first) return heard;
-  return [VOICE_RULES, turn.moving ? "They said they are on the move, so keep it especially short and do not ask them to write anything." : "", heard].filter(Boolean).join("\n\n");
+  if (!first) return [rules, heard].filter(Boolean).join("\n\n");
+  return [VOICE_RULES, rules, turn.moving ? "They said they are on the move, so keep it especially short and do not ask them to write anything." : "", heard].filter(Boolean).join("\n\n");
 }
 
 export function spokenText(text: string): string {
@@ -45,9 +46,10 @@ export function spokenText(text: string): string {
 export async function runVoiceTurn(config: ServerConfig, workspace: { id: string; path: string }, turn: VoiceTurn, signal?: AbortSignal): Promise<{ reply: string; threadId: string }> {
   const threads = createHeadlessThreadClient({ baseUrl: `http://127.0.0.1:${config.port}`, workspaceId: workspace.id, token: config.token });
   const first = !turn.threadId;
+  const rules = await listRules(workspace.path).then(rulesPrompt, () => "");
   const threadId = turn.threadId
-    ? (await threads.sendTurn(turn.threadId, { prompt: voicePrompt(turn, false), signal })).threadId
-    : (await threads.createThread({ title: `Voice: ${turn.text.slice(0, 60)}`, prompt: voicePrompt(turn, true), signal })).id;
+    ? (await threads.sendTurn(turn.threadId, { prompt: voicePrompt(turn, false, rules), signal })).threadId
+    : (await threads.createThread({ title: `Voice: ${turn.text.slice(0, 60)}`, prompt: voicePrompt(turn, true, rules), signal })).id;
   if (first) {
     await recordActivity(workspace.path, { surface: "voice", deviceId: turn.deviceId, kind: "tutor", summary: `Voice session: ${turn.text.slice(0, 500)}`, shape: "voice", format: "voice", ...(turn.localHour === undefined ? {} : { localHour: turn.localHour }) });
   }

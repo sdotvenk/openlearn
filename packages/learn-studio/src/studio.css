@@ -1402,3 +1402,22 @@ button.code-dir { font-family: var(--font-mono); font-size: 13px; color: var(--i
 .home-a-grid { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 .home-a-card, .plain-list, .plain-list li { min-width: 0; }
 .canvas.bare .canvas-tools { top: auto; bottom: 8px; }
+
+.dock-model { position: relative; display: inline-flex; flex: none; }
+.dock-round.model-logo { width: 32px; height: 32px; position: relative; background: transparent; border: 1px solid var(--chalk-rule); color: var(--chalk); }
+.dock-round.model-logo:hover, .dock-round.model-logo[aria-expanded="true"] { border-color: var(--chalk-dim); }
+.dock-round.model-logo:disabled { opacity: .5; cursor: default; }
+.model-logo .effort-dot { position: absolute; right: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--hl); }
+.dock-model-menu { position: absolute; bottom: calc(100% + 14px); right: -48px; z-index: 45; width: min(300px, calc(100vw - 24px)); max-height: min(440px, 60vh); display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 16px; }
+.dock-model-menu .model-scroll { display: grid; gap: 2px; overflow: auto; min-height: 0; }
+.dock-model-menu .model-group { display: grid; gap: 2px; }
+.dock-model-menu .model-group + .model-group { margin-top: 2px; padding-top: 4px; border-top: 1px solid var(--rule); }
+.dock-model-menu .model-row[aria-checked="true"] { background: color-mix(in srgb, var(--ink) 7%, transparent); font-weight: 650; }
+.dock-model-menu .model-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-model-menu .model-filter { margin: 0; }
+.effort-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.effort-row .seg { display: grid; place-items: center; min-width: 0; height: 30px; margin: 0; text-align: center; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.effort-row .seg.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 14%, transparent); }
+.mode-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 2px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+.mode-rows .menu-row { justify-content: center; }
+.mode-rows .menu-row[aria-checked="true"] { background: color-mix(in srgb, var(--ink) 7%, transparent); font-weight: 650; }

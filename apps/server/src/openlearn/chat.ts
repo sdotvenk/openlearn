@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { createHeadlessThreadClient } from "@openwork/headless-threads";
 import { z } from "zod";
 import type { ServerConfig } from "../types.js";
@@ -12,6 +14,8 @@ export const ROLES = {
   professor: "Teach as the professor: explain the idea with intuition first, then the formal version, citing the sources.",
   ta: "Act as the TA: work through problems with the student step by step and check their work, without handing over graded answers.",
   tutor: "Act as the tutor: ask one question at a time, find what the student is missing, and adapt to how they answer.",
+  open: "For this turn, answer as a general assistant: the tutoring mode does not apply, give direct and complete answers, and still say when something is not backed by the course sources.",
+  custom: "For this turn, follow the student's own mode below instead of the course's tutoring mode.",
 } as const;
 export type Role = keyof typeof ROLES;
 
@@ -27,7 +31,7 @@ export const chatTurnSchema = z.object({
     code: z.object({ path: z.string().max(300), from: z.number().int().min(1), to: z.number().int().min(1), text: z.string().max(8000), cell: z.number().int().min(1).max(10_000).optional() }).optional(),
     pick: z.object({ scene: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), id: z.string().max(64), detail: z.string().max(2000).optional() }).optional(),
   }).default({ apps: [] }),
-  role: z.enum(["professor", "ta", "tutor"]).optional(),
+  role: z.enum(["professor", "ta", "tutor", "open", "custom"]).optional(),
   localHour: z.number().int().min(0).max(23).optional(),
 });
 
@@ -46,7 +50,15 @@ const CHAT_RULES = [
   "Reply briefly in Markdown. Follow the course's tutoring mode.",
 ].join("\n");
 
-export type ChatExtras = { rules?: string; toolchain?: string; graph?: string; outline?: string };
+export const CUSTOM_MODE_PATH = ".opencode/skills/my-mode/SKILL.md";
+const CUSTOM_MISSING = `The student has not written a custom mode yet. When they describe how they want you to behave, write it as a skill to ${CUSTOM_MODE_PATH}.`;
+
+export async function readCustomMode(root: string): Promise<string> {
+  const text = await readFile(join(root, CUSTOM_MODE_PATH), "utf8").catch(() => "");
+  return text.trim().slice(0, 8000);
+}
+
+export type ChatExtras = { rules?: string; toolchain?: string; graph?: string; outline?: string; customMode?: string };
 
 export function chatPrompt(turn: ChatTurn, first: boolean, extras: ChatExtras = {}): string {
   const pick = turn.context.pick;
@@ -65,7 +77,7 @@ export function chatPrompt(turn: ChatTurn, first: boolean, extras: ChatExtras = 
     first ? extras.toolchain ?? "" : "",
     first ? extras.graph ?? "" : "",
     extras.rules ?? "",
-    turn.role ? ROLES[turn.role] : "",
+    turn.role === "custom" ? (extras.customMode ? `${ROLES.custom}\n${extras.customMode}` : `${ROLES.open}\n${CUSTOM_MISSING}`) : turn.role ? ROLES[turn.role] : "",
     where,
     said,
   ].filter(Boolean).join("\n\n");
@@ -73,13 +85,14 @@ export function chatPrompt(turn: ChatTurn, first: boolean, extras: ChatExtras = 
 
 async function chatExtras(root: string, turn: ChatTurn, first: boolean): Promise<ChatExtras> {
   const scene = turn.context.pick?.scene ?? turn.context.scene;
-  const [rules, toolchain, graph, outline] = await Promise.all([
+  const [rules, toolchain, graph, outline, customMode] = await Promise.all([
     listRules(root).then(rulesPrompt, () => ""),
     first ? detectToolchain().then(toolchainPrompt, () => "") : Promise.resolve(""),
     first ? syncOntology(root).then(() => ontologySummary(root)).then(ontologyPromptSummary, () => "") : Promise.resolve(""),
     scene ? readScene(root, scene).then(sceneOutline, () => "") : Promise.resolve(""),
+    turn.role === "custom" ? readCustomMode(root) : Promise.resolve(""),
   ]);
-  return { rules, toolchain, graph, outline };
+  return { rules, toolchain, graph, outline, customMode };
 }
 
 export function changedApps(before: CourseAppSummary[], after: CourseAppSummary[]): CourseAppSummary[] {

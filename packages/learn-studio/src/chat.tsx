@@ -9,7 +9,7 @@ const replySchema = z.object({ reply: z.string(), threadId: z.string(), apps: z.
 export type CodeContext = { path: string; from: number; to: number; text: string; cell?: number }
 export type CanvasPick = { scene: string; id: string; label: string; detail?: string }
 export type ChatContext = { chapter?: string; olId?: string; selection?: string; apps: string[]; scene?: string; code?: CodeContext; pick?: CanvasPick }
-export type Role = "tutor" | "professor" | "ta"
+export type Role = "tutor" | "professor" | "ta" | "open" | "custom"
 export type ChatMessage = { id: string; from: "student" | "tutor"; text: string; code?: CodeContext; apps?: AppSummary[]; pending?: boolean; error?: boolean }
 
 export function codeLabel(code: CodeContext): string {

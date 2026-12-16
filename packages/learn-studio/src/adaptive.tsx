@@ -4,6 +4,7 @@ import { api, apiParsed, launch } from "./api.js"
 import { artifactIcon } from "./artifacts.js"
 import type { Role } from "./chat.js"
 import { Icon, type Section } from "./icons.js"
+import { ModelLogo } from "./models.js"
 
 export type Layout = "classic" | "adaptive"
 
@@ -179,8 +180,8 @@ export function AdaptiveHome(props: {
   )
 }
 
-const ROLE_LABELS: Record<Role, string> = { tutor: "Tutor", professor: "Professor", ta: "TA" }
-const ROLES: Role[] = ["tutor", "professor", "ta"]
+const ROLE_LABELS: Record<Role, string> = { tutor: "Tutor", ta: "TA", professor: "Professor", open: "Unrestricted", custom: "Custom" }
+const ROLES: Role[] = ["tutor", "ta", "professor", "open", "custom"]
 
 type Recognition = StudioSpeechRecognition
 
@@ -236,7 +237,11 @@ export function Dock(props: {
   focusNonce: number
 }) {
   const [text, setText] = useState("")
-  const [role, setRole] = useState<Role>("tutor")
+  const [role, setRoleState] = useState<Role>(() => {
+    const saved = window.localStorage.getItem("openlearn.mode")
+    return ROLES.find((entry) => entry === saved) ?? "tutor"
+  })
+  const setRole = (next: Role) => { setRoleState(next); window.localStorage.setItem("openlearn.mode", next) }
   const [roleOpen, setRoleOpen] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const voice = useListening((heard) => props.onSend(heard, role))
@@ -281,6 +286,11 @@ export function Dock(props: {
               </span>
             ) : null}
           </span>
+          <ModelLogo top={props.narrow ? (
+            <span className="mode-rows" role="radiogroup" aria-label="Mode">
+              {ROLES.map((entry) => <button key={entry} type="button" role="radio" aria-checked={entry === role} className="menu-row" onClick={() => setRole(entry)}>{ROLE_LABELS[entry]}</button>)}
+            </span>
+          ) : undefined} />
           {voice.supported ? <button type="button" className={voice.listening ? "dock-round talk on" : "dock-round talk"} aria-label={voice.listening ? "Stop" : "Talk"} aria-pressed={voice.listening} onClick={() => (voice.listening ? voice.stop() : voice.start())}><Icon name="mic" /></button> : null}
           {voice.listening ? null : <button type="submit" className="dock-round send" aria-label="Send" disabled={!text.trim() || props.busy}><Icon name="send" /></button>}
         </form>

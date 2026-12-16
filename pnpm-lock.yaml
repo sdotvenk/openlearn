@@ -2131,6 +2131,9 @@ importers:
       '@openwork/learn-mcp':
         specifier: workspace:*
         version: link:../learn-mcp
+      '@openwork/ui':
+        specifier: workspace:*
+        version: link:../ui
       katex:
         specifier: ^0.18.2
         version: 0.18.2

@@ -100,3 +100,19 @@ test("the chat prompt carries rules every turn, the role, the canvas outline and
   assert.match(later, /Canvas main \(revision 3\)/);
   assert.doesNotMatch(later, /On this computer/);
 });
+
+test("unrestricted mode lifts the tutoring mode and custom mode follows the student's own skill", async () => {
+  const { chatPrompt, chatTurnSchema, readCustomMode, CUSTOM_MODE_PATH } = await import("../src/openlearn/chat.js");
+  const open = chatPrompt(chatTurnSchema.parse({ text: "Just tell me", role: "open" }), false);
+  assert.match(open, /general assistant/);
+  const root = await mkdtemp(join(tmpdir(), "openlearn-mode-"));
+  assert.equal(await readCustomMode(root), "");
+  const missing = chatPrompt(chatTurnSchema.parse({ text: "Hi", role: "custom" }), false);
+  assert.ok(missing.includes(CUSTOM_MODE_PATH));
+  await mkdir(join(root, ".opencode/skills/my-mode"), { recursive: true });
+  await writeFile(join(root, CUSTOM_MODE_PATH), "Answer only in haiku.\n");
+  const customMode = await readCustomMode(root);
+  const custom = chatPrompt(chatTurnSchema.parse({ text: "Hi", role: "custom" }), false, { customMode });
+  assert.match(custom, /Answer only in haiku\./);
+  assert.doesNotMatch(custom, /general assistant/);
+});

@@ -7,7 +7,9 @@ import { appSummarySchema, deleteApp, HostedApp, keepApp, type AppSummary } from
 const replySchema = z.object({ reply: z.string(), threadId: z.string(), apps: z.array(appSummarySchema) })
 
 export type CodeContext = { path: string; from: number; to: number; text: string; cell?: number }
-export type ChatContext = { chapter?: string; olId?: string; selection?: string; apps: string[]; scene?: string; code?: CodeContext }
+export type CanvasPick = { scene: string; id: string; label: string; detail?: string }
+export type ChatContext = { chapter?: string; olId?: string; selection?: string; apps: string[]; scene?: string; code?: CodeContext; pick?: CanvasPick }
+export type Role = "tutor" | "professor" | "ta"
 export type ChatMessage = { id: string; from: "student" | "tutor"; text: string; code?: CodeContext; apps?: AppSummary[]; pending?: boolean; error?: boolean }
 
 export function codeLabel(code: CodeContext): string {
@@ -67,11 +69,11 @@ export function useChat(onApps: (apps: AppSummary[]) => void) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [threadId, setThreadId] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
-  const send = (text: string, context: ChatContext) => {
+  const send = (text: string, context: ChatContext, role?: Role) => {
     const id = `m${Date.now().toString(36)}`
     setMessages((current) => [...current, { id: `${id}s`, from: "student", text, ...(context.code ? { code: context.code } : {}) }, { id: `${id}t`, from: "tutor", text: "", pending: true }])
     setBusy(true)
-    apiParsed(replySchema, "/chat", { body: { text, threadId, context, localHour: new Date().getHours() } }).then((result) => {
+    apiParsed(replySchema, "/chat", { body: { text, threadId, context: { ...context, ...(context.pick ? { pick: { scene: context.pick.scene, id: context.pick.id, ...(context.pick.detail ? { detail: context.pick.detail } : {}) } } : {}) }, ...(role ? { role } : {}), localHour: new Date().getHours() } }).then((result) => {
       setThreadId(result.threadId)
       setMessages((current) => current.map((message) => (message.id === `${id}t` ? { ...message, text: result.reply, apps: result.apps, pending: false } : message)))
       onApps(result.apps)
@@ -113,7 +115,7 @@ function InlineApp(props: { app: AppSummary; current?: AppSummary; onOpen: () =>
   )
 }
 
-export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatContext; chapterTitle?: string; appTitles: Record<string, string>; apps: AppSummary[]; onClearSelection: () => void; onClearCode?: () => void; onDropApp: (id: string) => void; onOpenApp: (id: string) => void; onAppsChanged: () => void; onExpand: () => void; onShrink: () => void; onClose: () => void; suggestions?: string[] }) {
+export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatContext; chapterTitle?: string; appTitles: Record<string, string>; apps: AppSummary[]; onClearSelection: () => void; onClearCode?: () => void; onDropApp: (id: string) => void; onOpenApp: (id: string) => void; onAppsChanged: () => void; onExpand: () => void; onShrink: () => void; onClose: () => void; suggestions?: string[]; composer?: boolean }) {
   const [text, setText] = useState("")
   const log = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -162,7 +164,7 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
           ))}
         </div>
       </div>
-      <div className="chat-foot">
+      {props.composer === false ? null : <div className="chat-foot">
         <div className="chat-column">
           <form className="chat-input" onSubmit={(event) => { event.preventDefault(); submit() }} onClick={() => input.current?.focus()}>
             {hasContext ? (
@@ -184,7 +186,7 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
             </div>
           ) : null}
         </div>
-      </div>
+      </div>}
     </section>
   )
 }

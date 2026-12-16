@@ -105,7 +105,7 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
       headers: {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
-        "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; frame-src 'self' blob: data:; child-src blob: data:; worker-src 'self'; connect-src 'self'",
+        "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src data:; frame-src 'self' blob: data:; child-src blob: data:; worker-src 'self'; connect-src 'self'",
         "referrer-policy": "no-referrer",
       },
     });

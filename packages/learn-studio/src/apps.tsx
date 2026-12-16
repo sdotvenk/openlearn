@@ -16,6 +16,7 @@ const messageSchema = z.discriminatedUnion("type", [
   z.object({ source: z.literal("openlearn-app"), type: z.literal("save"), requestId: z.string(), value: z.unknown() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("load"), requestId: z.string() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("open-chapter"), file: z.string().max(130) }),
+  z.object({ source: z.literal("openlearn-app"), type: z.literal("select"), olId: z.string().max(120), label: z.string().max(400) }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("run-python"), requestId: z.string(), code: z.string().max(200_000), timeoutSeconds: z.number().int().min(1).max(600).optional() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("exec"), requestId: z.string(), command: z.array(z.string().min(1).max(2_000)).min(1).max(40), stdin: z.string().max(200_000).optional(), timeoutSeconds: z.number().int().min(1).max(300).optional() }),
 ])
@@ -55,7 +56,14 @@ const BRIDGE = `(() => {
     openChapter: (file) => parent.postMessage({ source: "openlearn-app", type: "open-chapter", file }, "*"),
     runPython: (code, options) => ask("run-python", { code, timeoutSeconds: options && options.timeoutSeconds }),
     exec: (command, options) => ask("exec", { command, stdin: options && options.stdin, timeoutSeconds: options && options.timeoutSeconds }),
+    select: (olId, label) => parent.postMessage({ source: "openlearn-app", type: "select", olId: String(olId).slice(0, 120), label: String(label || olId).slice(0, 400) }, "*"),
   };
+  addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target.closest("[data-ol-id]") : null;
+    if (!target) return;
+    const label = target.getAttribute("data-ol-label") || (target.textContent || "").replace(/\s+/g, " ").trim();
+    window.openlearn.select(target.getAttribute("data-ol-id"), label);
+  }, true);
 })();`
 
 export function appDocument(html: string, variables: Record<string, string>): string {
@@ -75,15 +83,22 @@ export function useApps(): { apps: AppSummary[]; refresh: () => Promise<void> } 
 export const keepApp = (id: string) => api(`/apps/${encodeURIComponent(id)}/keep`, { body: {} })
 export const deleteApp = (id: string) => api(`/apps/${encodeURIComponent(id)}`, { method: "DELETE" })
 
-export type AppHost = { variables: Record<string, string>; context: AppContext; openChapter: (file: string) => void; revision: (id: string) => string }
+export type AppSelection = { appId: string; olId: string; label: string }
+export type AppHost = { variables: Record<string, string>; context: AppContext; openChapter: (file: string) => void; revision: (id: string) => string; onSelect?: (selection: AppSelection) => void }
 export const AppHostContext = createContext<AppHost>({ variables: {}, context: {}, openChapter: () => undefined, revision: () => "" })
+/** Lets a surface (such as the canvas) take selections from the apps inside it. */
+export const AppSelectContext = createContext<((selection: AppSelection) => void) | null>(null)
 
 export function HostedApp(props: { id: string }) {
   const host = useContext(AppHostContext)
-  return <AppFrame key={`${props.id}:${host.revision(props.id)}`} id={props.id} variables={host.variables} context={host.context} onOpenChapter={host.openChapter} />
+  const local = useContext(AppSelectContext)
+  const onSelect = local ?? host.onSelect
+  return <AppFrame key={`${props.id}:${host.revision(props.id)}`} id={props.id} variables={host.variables} context={host.context} onOpenChapter={host.openChapter} onSelect={onSelect} />
 }
 
-export function AppFrame(props: { id: string; variables: Record<string, string>; context: AppContext; onOpenChapter: (file: string) => void }) {
+export function AppFrame(props: { id: string; variables: Record<string, string>; context: AppContext; onOpenChapter: (file: string) => void; onSelect?: (selection: AppSelection) => void }) {
+  const selectRef = useRef(props.onSelect)
+  selectRef.current = props.onSelect
   const [detail, setDetail] = useState<z.infer<typeof detailSchema> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const frame = useRef<HTMLIFrameElement>(null)
@@ -135,6 +150,7 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
       if (data.type === "load") void reply(data.requestId, Promise.resolve(stateRef.current))
       if (data.type === "save") void reply(data.requestId, api(`/apps/${encodeURIComponent(props.id)}/state`, { body: { value: data.value } }).then(() => { stateRef.current = data.value; return true }))
       if (data.type === "open-chapter") props.onOpenChapter(data.file)
+      if (data.type === "select") selectRef.current?.({ appId: props.id, olId: data.olId, label: data.label })
       if (data.type === "run-python") void reply(data.requestId, python.run(data.code, data.timeoutSeconds))
       if (data.type === "exec") void reply(data.requestId, exec({ command: data.command, stdin: data.stdin, timeoutSeconds: data.timeoutSeconds }, false))
     }

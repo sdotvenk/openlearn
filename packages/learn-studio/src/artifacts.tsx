@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react"
 import { apiDownload } from "./api.js"
 import { Icon, type IconName } from "./icons.js"
+import { DeckCard } from "./study.js"
 
 export type ArtifactRef = { kind: "media" | "deck" | "file"; target: string }
 
@@ -72,9 +73,10 @@ export function ArtifactBody(props: { refId: string }) {
   const open = useContext(ArtifactOpenContext)
   const ref = parseArtifactRef(props.refId)
   if (!ref) return null
+  if (ref.kind === "deck") return <DeckCard deckId={ref.target} />
   if (ref.kind === "file" && fileKind(ref.target) !== "other" && fileKind(ref.target) !== "document") return <div className="artifact-object"><ArtifactFile path={ref.target} /></div>
-  const icon: IconName = ref.kind === "media" ? "media" : ref.kind === "deck" ? "deck" : "file"
-  const go = () => ref.kind === "media" ? open.openMedia(ref.target) : ref.kind === "deck" ? open.openDeck(ref.target) : open.openFile(ref.target)
+  const icon: IconName = ref.kind === "media" ? "media" : "file"
+  const go = () => ref.kind === "media" ? open.openMedia(ref.target) : open.openFile(ref.target)
   return (
     <button type="button" className="artifact-object card-like" onClick={(event) => { event.stopPropagation(); go() }}>
       <span className="artifact-glyph"><Icon name={icon} /></span>

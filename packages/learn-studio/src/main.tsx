@@ -376,7 +376,7 @@ function Studio() {
     if (parsed.kind === "canvas") return <div className="sheet-wrap full canvas-wrap-a"><CanvasView key={`${parsed.target}:${sceneRevision}`} sceneId={parsed.target} chapters={data.chapters} sound={sound} penDefault={false} bare appTitle={(id) => apps.find((app) => app.id === id)?.title} onAsk={(pick, question) => askFromDock(question, "tutor", pick)} /></div>
     if (parsed.kind !== "section" || !inSide) return null
     switch (parsed.section) {
-      case "book": return <BookView key="side-book" chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} onSelect={(text, olId) => setSelection({ text, olId })} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} courseTitle={title || "Course"} reading={reading} onReading={setReading} revision={contentRevision} />
+      case "book": return <BookView key="side-book" chapters={data.chapters} initial={bookFile} sound={sound} themeCss={bookCss} onSelect={(text, olId) => setSelection({ text, olId })} onChanged={() => void refresh()} onPinToCanvas={pinToCanvas} courseTitle={title || "Course"} reading={reading} onReading={setReading} revision={contentRevision} compact />
       case "canvas": return <div className="sheet-wrap full canvas-wrap-a"><CanvasView key={`side-${sceneId}:${sceneRevision}`} sceneId={sceneId} chapters={data.chapters} sound={sound} penDefault={false} bare appTitle={(id) => apps.find((app) => app.id === id)?.title} onAsk={(pick, question) => askFromDock(question, "tutor", pick)} /></div>
       case "plan": return <PlanView courseKey={workspace} course={shortTitle} color={theme.colors.accent} state={data} onOpen={openTarget} />
       case "practice": return <div className="sheet-wrap"><PracticeView /></div>

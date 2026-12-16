@@ -31,7 +31,7 @@ export function chapterDocument(html: string, themeCss = ""): string {
   return /<\/body>/i.test(withHead) ? withHead.replace(/<\/body>/i, () => `${runtime}</body>`) : `${withHead}${runtime}`
 }
 
-export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: (shrink: () => void) => ReactNode; onToggleAside?: () => void; onSelect?: (text: string, olId: string) => void; onMakeApp?: (text: string, olId: string, file: string) => void; apps?: { id: string; title: string; glyph: string }[]; onOpenApp?: (id: string) => void; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void; outline?: OutlineChapter[]; target?: { olId?: string; nonce: number }; onGo?: (spot: Spot) => void; courseTitle?: string; asideDock?: ReactNode; reading?: Reading; onReading?: (next: Reading) => void; revision?: number }) {
+export function BookView(props: { chapters: Chapter[]; initial?: string; sound: boolean; themeCss?: string; aside?: (shrink: () => void) => ReactNode; onToggleAside?: () => void; onSelect?: (text: string, olId: string) => void; onMakeApp?: (text: string, olId: string, file: string) => void; apps?: { id: string; title: string; glyph: string }[]; onOpenApp?: (id: string) => void; onFile?: (file: string) => void; onChanged: () => void; onPinToCanvas: (text: string, file: string) => void; outline?: OutlineChapter[]; target?: { olId?: string; nonce: number }; onGo?: (spot: Spot) => void; courseTitle?: string; asideDock?: ReactNode; reading?: Reading; onReading?: (next: Reading) => void; revision?: number; compact?: boolean }) {
   const [file, setFile] = useState(props.initial ?? props.chapters[0]?.file ?? "")
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -168,7 +168,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
   const chapter = props.outline?.find((entry) => entry.file === file)
   const section = chapter?.sections.find((entry) => entry.olId === current)
   const showToc = tocOpen && !props.aside && Boolean(props.outline?.length)
-  const lead = showToc ? "268px" : "52px"
+  const lead = props.compact ? "0px" : showToc ? "268px" : "52px"
   const go = (spot: Spot) => {
     if (shrunk === "book") setShrunk("none")
     if (window.matchMedia("(max-width: 700px)").matches) setTocOpen(false)
@@ -184,7 +184,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
   const columns = props.aside ? (minimized ? `${lead} 0px 0px minmax(0, 1fr)` : sideMin ? `${lead} minmax(0, 1fr) 0px 44px` : `${lead} minmax(0, ${1 - asideShare}fr) 12px minmax(0, ${asideShare}fr)`) : `${lead} minmax(0, 1fr)`
   return (
     <div className={props.aside ? "book with-aside" : showToc ? "book with-toc" : "book"} ref={split} style={{ gridTemplateColumns: columns }}>
-      {showToc && props.outline ? <Contents outline={props.outline} file={file} current={current} mapOpen={mapOpen} onMap={() => setMapOpen(!mapOpen)} onGo={go} onCollapse={() => setTocOpen(false)} /> : (
+      {props.compact ? <span /> : showToc && props.outline ? <Contents outline={props.outline} file={file} current={current} mapOpen={mapOpen} onMap={() => setMapOpen(!mapOpen)} onGo={go} onCollapse={() => setTocOpen(false)} /> : (
         <nav className="chapters" aria-label="Chapters">
           {minimized ? <button type="button" className="rail-open" aria-label="Back to the book" title="Book" onClick={() => setShrunk("none")}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14" /></svg></button> : null}
           {props.outline?.length && !props.aside ? <button type="button" className="rail-open" aria-label="Show contents" title="Contents" onClick={() => setTocOpen(true)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg></button> : null}

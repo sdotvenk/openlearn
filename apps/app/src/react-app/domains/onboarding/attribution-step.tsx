@@ -2,11 +2,10 @@
 import { useState, type Ref } from "react";
 
 import {
-  PageHeader,
   PageTitlebarRegion,
 } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { BOARD_STYLE, BrandHeading, BrandLockup } from "../../shell/brand-board";
+import { BOARD_STYLE, BRAND_ROW, BrandHeading, BrandSheet, BrandTopBar } from "../../shell/brand-board";
 import { Textarea } from "@/components/ui/textarea";
 import {
   BotIcon,
@@ -69,17 +68,14 @@ export function AttributionStep({ ref, onSubmit, onSkip }: AttributionStepProps)
   const [aiPrompt, setAiPrompt] = useState("");
 
   return (
-    <div ref={ref} className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 overflow-y-auto px-6 py-16" style={BOARD_STYLE}>
+    <div ref={ref} className="fixed inset-0 z-50 flex flex-col overflow-y-auto font-sans" style={BOARD_STYLE}>
       <PageTitlebarRegion />
-      <BrandLockup size="md" />
-
-      <div className="relative z-10 w-full max-w-md rounded-[20px] bg-[#F7F3E8] px-8 py-9 text-[#1B2320] shadow-[0_18px_44px_rgba(0,0,0,0.22)]">
-        <PageHeader className="mb-7 text-center">
-          <BrandHeading>How did you hear about OpenLearn?</BrandHeading>
-        </PageHeader>
+      <BrandTopBar />
+      <BrandSheet>
+        <BrandHeading>How did you hear about OpenLearn?</BrandHeading>
 
         {aiSelected ? (
-          <div className="space-y-3">
+          <div className="flex max-w-[420px] flex-col gap-3">
             <div className="text-sm font-medium text-[#1B2320]">
               What did you ask the AI?
             </div>
@@ -104,12 +100,12 @@ export function AttributionStep({ ref, onSubmit, onSkip }: AttributionStepProps)
             </div>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="flex max-w-[420px] flex-col gap-3">
             {options.map((option) => (
               <button
                 key={option.source}
                 type="button"
-                className="flex w-full items-center gap-4 rounded-xl border border-[#E4DECF] bg-white p-4 text-left transition-colors hover:border-[#F0A23A]"
+                className={BRAND_ROW}
                 onClick={() => {
                   if (option.source === "ai_assistant") {
                     setAiSelected(true);
@@ -120,14 +116,14 @@ export function AttributionStep({ ref, onSubmit, onSkip }: AttributionStepProps)
               >
                 <option.icon className="size-5 shrink-0 text-[#5A645F]" />
                 <div>
-                  <div className="text-sm font-medium text-[#1B2320]">
+                  <div>
                     {option.label}
                   </div>
                 </div>
               </button>
             ))}
 
-            <div className="pt-1 text-center">
+            <div className="pt-1">
               <Button variant="ghost" size="sm" onClick={onSkip}>
                 <SkipForwardIcon className="mr-1.5 size-3.5" />
                 Skip
@@ -135,7 +131,7 @@ export function AttributionStep({ ref, onSubmit, onSkip }: AttributionStepProps)
             </div>
           </div>
         )}
-      </div>
+      </BrandSheet>
     </div>
   );
 }

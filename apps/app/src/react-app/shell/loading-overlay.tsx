@@ -8,7 +8,7 @@ import { useDesktopConfig } from "@/react-app/domains/cloud/desktop-config-provi
 import { bootOverlayCanHide, useBootState, useBootOverlayVisible } from "./boot-state";
 import { useCloudWorkspaceStatus } from "./cloud-workspace-overlay";
 import { shouldSuppressBootOverlayForGateway } from "./cloud-workspace-status";
-import { BOARD_STYLE, BRAND, BRAND_BUTTON_PAPER, BRAND_BUTTON_PRIMARY, BRAND_BUTTON_QUIET, BrandLockup } from "./brand-board";
+import { BOARD_STYLE, BRAND, BRAND_BUTTON_PAPER, BRAND_BUTTON_PRIMARY, BRAND_BUTTON_QUIET, BrandHeading, BrandSheet, BrandStatus, BrandTopBar } from "./brand-board";
 import { useOrgOnboardingOnScreen } from "./org-onboarding-visibility";
 
 async function loadRecoveryPolicy(
@@ -103,7 +103,7 @@ export function LoadingOverlay() {
 
   return (
     <div
-      className={`pointer-events-auto fixed inset-0 z-[1000] flex flex-col items-center justify-center gap-8 transition-opacity duration-[160ms] ${
+      className={`pointer-events-auto fixed inset-0 z-[1000] flex flex-col overflow-y-auto font-sans transition-opacity duration-[160ms] ${
         fading ? "opacity-0" : "opacity-100"
       }`}
       style={BOARD_STYLE}
@@ -111,13 +111,13 @@ export function LoadingOverlay() {
       aria-busy={!fading && !error}
       role="status"
     >
-      <BrandLockup size={error ? "md" : "lg"} />
-      <div className={`flex w-full flex-col items-center gap-4 px-6 text-center ${error ? "max-w-[360px]" : "max-w-[320px]"}`}>
+      <BrandTopBar />
         {error ? (
-          <div className="flex w-full flex-col gap-3 rounded-[20px] bg-[#F7F3E8] p-6 text-left text-[12px] leading-5 text-[#1B2320] shadow-[0_18px_44px_rgba(0,0,0,0.22)]">
-            <div className="font-heading text-xl font-semibold">
+          <BrandSheet>
+            <BrandHeading>
               {engineTimedOut ? "OpenLearn couldn't start in time" : "OpenLearn couldn't start"}
-            </div>
+            </BrandHeading>
+            <div className="flex max-w-[360px] flex-col gap-3 text-sm">
             <button
               type="button"
               className={engineTimedOut ? primary : secondary}
@@ -171,18 +171,18 @@ export function LoadingOverlay() {
               <summary className="cursor-pointer">Technical details</summary>
               <div className="mt-2 break-words" data-testid="boot-error-detail">{error}</div>
             </details>
-          </div>
+            </div>
+          </BrandSheet>
         ) : (
-          <>
+          <BrandStatus>
             <div className="text-sm" style={{ color: BRAND.chalkDim }}>
               {phase === "starting-engine" && detail ? detail : message || "Preparing workspace"}
             </div>
             <button type="button" className={BRAND_BUTTON_QUIET} onClick={() => window.location.reload()}>
               Reload
             </button>
-          </>
+          </BrandStatus>
         )}
-      </div>
     </div>
   );
 }

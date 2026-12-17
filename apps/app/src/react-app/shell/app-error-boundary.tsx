@@ -5,7 +5,7 @@ import { formatCrashDiagnostic } from "@/app/lib/crash-diagnostics";
 import { openworkServerInfo, readDesktopDistributionInfo, revealDesktopItemInDir } from "@/app/lib/desktop";
 import { reportCaughtWebError } from "@/app/lib/error-monitoring";
 import { getOpenWorkDeployment } from "@/app/lib/openwork-deployment";
-import { BRAND_BUTTON_PAPER, BRAND_BUTTON_PRIMARY, BrandBoard, BrandCard, BrandHeading, BrandLockup } from "./brand-board";
+import { BRAND_BUTTON_PAPER, BRAND_BUTTON_PRIMARY, BrandBoard, BrandHeading } from "./brand-board";
 
 const APP_VERSION = String(import.meta.env.VITE_OPENWORK_APP_VERSION ?? "").trim();
 
@@ -89,10 +89,8 @@ function RecoveryScreen({ crash }: { crash: CrashDetails }) {
   };
 
   return (
-    <BrandBoard role="alert">
-      <BrandLockup size="md" />
-      <div className="w-full max-w-lg"><BrandCard>
-        <div className="flex flex-col gap-5 text-sm">
+    <BrandBoard role="alert" sheet>
+        <div className="flex flex-col gap-6 text-sm">
           <BrandHeading>OpenLearn hit an unexpected error</BrandHeading>
           <div>
             <button type="button" className={BRAND_BUTTON_PRIMARY} onClick={() => window.location.reload()}>
@@ -131,7 +129,6 @@ function RecoveryScreen({ crash }: { crash: CrashDetails }) {
             ) : null}
           </div>
         </div>
-      </BrandCard></div>
     </BrandBoard>
   );
 }

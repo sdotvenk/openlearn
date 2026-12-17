@@ -21,53 +21,53 @@ export const BOARD_STYLE: CSSProperties = {
   color: BRAND.chalk,
 };
 
-export const BRAND_BUTTON =
-  "inline-flex h-10 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors disabled:opacity-50";
-export const BRAND_BUTTON_PRIMARY = `${BRAND_BUTTON} bg-[#F0A23A] text-[#1B2320] hover:bg-[#F8BD5E]`;
-export const BRAND_BUTTON_QUIET = `${BRAND_BUTTON} border border-[#F5F1E6]/25 text-[#F5F1E6] hover:bg-[#F5F1E6]/10`;
-export const BRAND_BUTTON_PAPER = `${BRAND_BUTTON} border border-[#E4DECF] bg-white text-[#1B2320] hover:bg-[#F7F3E8]`;
+const BRAND_BUTTON =
+  "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-[15px] font-semibold transition-colors disabled:opacity-50";
+export const BRAND_BUTTON_PRIMARY = `${BRAND_BUTTON} bg-[#1F3A35] text-[#F5F1E6] hover:bg-[#2B4A44]`;
+export const BRAND_BUTTON_PAPER = `${BRAND_BUTTON} border border-[#E4DECF] bg-white text-[#1B2320] hover:border-[#C9C1AE]`;
+export const BRAND_BUTTON_QUIET = `${BRAND_BUTTON} border border-[#F5F1E6]/20 text-[#F5F1E6] hover:bg-[#F5F1E6]/10`;
+export const BRAND_ROW =
+  "flex h-14 w-full items-center gap-3 rounded-xl border border-[#E4DECF] bg-white px-4 text-left text-[15px] font-medium text-[#1B2320] transition-colors hover:border-[#C9C1AE]";
 
-export function BrandLockup({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const mark = size === "lg" ? 72 : size === "md" ? 48 : 28;
+export function BrandTopBar() {
   return (
-    <div className="flex items-center gap-[0.35em]" style={{ fontSize: mark }} data-openlearn-lockup="">
-      <img src={resolveExtensionIconSrc("/openlearn-mark.svg")} alt="" aria-hidden="true" style={{ height: mark, width: "auto" }} />
-      <img src={resolveExtensionIconSrc("/openlearn-wordmark.svg")} alt="OpenLearn" style={{ height: mark * 0.78, width: "auto" }} />
+    <header className="flex h-[66px] w-full shrink-0 items-center gap-3 px-7">
+      <img src={resolveExtensionIconSrc("/openlearn-sidebar-mark.svg")} alt="" aria-hidden="true" className="h-8 w-auto" />
+      <span className="text-[17px] font-bold tracking-[-0.01em]" style={{ color: BRAND.chalk }}>OpenLearn</span>
+    </header>
+  );
+}
+
+export function BrandSheet({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-0 w-full flex-1 flex-col px-7 pb-7">
+      <div className="flex flex-1 flex-col rounded-[28px]" style={{ backgroundColor: BRAND.paper, color: BRAND.ink }}>
+        <div className="flex w-full max-w-[600px] flex-col gap-6 px-12 py-11">{children}</div>
+      </div>
     </div>
   );
 }
 
+export function BrandStatus({ children }: { children: ReactNode }) {
+  return <div className="flex flex-1 flex-col items-center justify-center gap-5 pb-[66px]">{children}</div>;
+}
+
 export function BrandBoard(props: {
   children: ReactNode;
-  className?: string;
+  sheet?: boolean;
   as?: "main" | "div";
   role?: string;
   testId?: string;
 }) {
   const Tag = props.as ?? "div";
   return (
-    <Tag
-      role={props.role}
-      data-testid={props.testId}
-      className={`flex min-h-dvh w-full flex-col items-center justify-center gap-8 px-6 py-16 font-sans ${props.className ?? ""}`}
-      style={BOARD_STYLE}
-    >
-      {props.children}
+    <Tag role={props.role} data-testid={props.testId} className="flex min-h-dvh w-full flex-col font-sans" style={BOARD_STYLE}>
+      <BrandTopBar />
+      {props.sheet ? <BrandSheet>{props.children}</BrandSheet> : <BrandStatus>{props.children}</BrandStatus>}
     </Tag>
   );
 }
 
-export function BrandCard({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={`w-full rounded-[20px] p-7 shadow-[0_18px_44px_rgba(0,0,0,0.22)] ${className ?? ""}`}
-      style={{ backgroundColor: BRAND.paper, color: BRAND.ink }}
-    >
-      {children}
-    </div>
-  );
-}
-
 export function BrandHeading({ children }: { children: ReactNode }) {
-  return <h1 className="font-heading text-[26px] font-semibold leading-tight tracking-[-0.01em]">{children}</h1>;
+  return <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em]">{children}</h1>;
 }

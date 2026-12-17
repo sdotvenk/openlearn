@@ -4,6 +4,7 @@
   "version": "0.0.0-dev",
   "desktopName": "com.differentai.openwork",
   "description": "OpenWork desktop shell",
+  "homepage": "https://github.com/sdotvenk/openlearn",
   "author": {
     "name": "OpenWork",
     "email": "support@openworklabs.com"

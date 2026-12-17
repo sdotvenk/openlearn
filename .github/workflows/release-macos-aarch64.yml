@@ -95,7 +95,8 @@ jobs:
     # GITHUB_TOKEN). The dispatch run that created the tag owns the release,
     # so the duplicate push run skips here — and with it every job that
     # needs resolve-release.
-    if: github.event.inputs.benchmark_only != 'true' && (github.event_name != 'push' || github.actor != 'diff-warden[bot]')
+    # OpenLearn releases come from openlearn-release-linux.yml; this pipeline is upstream's.
+    if: github.repository == 'different-ai/openwork' && github.event.inputs.benchmark_only != 'true' && (github.event_name != 'push' || github.actor != 'diff-warden[bot]')
     outputs:
       release_tag: ${{ steps.resolve.outputs.release_tag }}
       release_version: ${{ steps.resolve.outputs.release_version }}

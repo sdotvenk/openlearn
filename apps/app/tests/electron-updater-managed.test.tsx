@@ -103,7 +103,7 @@ describe("IT-managed desktop updates UI and state", () => {
       getChannel: async () => ({
         channel: "stable",
         currentVersion: installedVersion,
-        feedUrl: "https://github.com/different-ai/openwork/releases/latest/download",
+        feedUrl: "https://github.com/sdotvenk/openlearn/releases/latest/download",
         managed,
         policySource: managed ? policySource : null,
       }),
@@ -112,7 +112,7 @@ describe("IT-managed desktop updates UI and state", () => {
         return {
           channel: managed ? "stable" : channel,
           currentVersion: installedVersion,
-          feedUrl: "https://github.com/different-ai/openwork/releases/latest/download",
+          feedUrl: "https://github.com/sdotvenk/openlearn/releases/latest/download",
           managed,
         };
       },

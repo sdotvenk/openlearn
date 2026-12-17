@@ -1,10 +1,10 @@
 import type { ReleaseChannel } from "../types";
 
 export const STABLE_UPDATER_ENDPOINT =
-  "https://github.com/different-ai/openwork/releases/latest/download/latest.json";
+  "https://github.com/sdotvenk/openlearn/releases/latest/download/latest.json";
 
 export const ALPHA_UPDATER_ENDPOINT =
-  "https://github.com/different-ai/openwork/releases/download/alpha-macos-latest/latest.json";
+  "https://github.com/sdotvenk/openlearn/releases/download/alpha-macos-latest/latest.json";
 
 export type PlatformKind = "darwin" | "linux" | "windows" | "web" | "unknown";
 

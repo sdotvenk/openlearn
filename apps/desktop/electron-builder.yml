@@ -3,9 +3,9 @@ appId: com.differentai.openwork
 productName: OpenWork
 publish:
   - provider: github
-    owner: different-ai
-    repo: openwork
-    releaseType: release
+    owner: sdotvenk
+    repo: openlearn
+    releaseType: prerelease
 protocols:
   - name: OpenWork
     schemes:

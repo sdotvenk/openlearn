@@ -37,6 +37,9 @@ const desktopFreePreferencesSchema = z.object({ enabled: z.boolean(), available:
 export type DesktopFreePreferences = z.infer<typeof desktopFreePreferencesSchema>;
 const desktopFreeAnalyticsSchema = z.object({ enabled: z.boolean() });
 const openLearnStudioLinkSchema = z.object({ path: z.string().startsWith("/openlearn/studio/"), hash: z.string() });
+const openLearnProfileSchema = z.object({ name: z.string(), picture: z.string().nullable().optional() });
+const openLearnProfileResponseSchema = z.object({ profile: openLearnProfileSchema.nullable() });
+export type OpenLearnProfile = z.infer<typeof openLearnProfileSchema>;
 const openLearnCourseFromChatSchema = z.object({ folder: z.string(), copied: z.array(z.string()) });
 const fileSendGrantsSchema = z.object({
   enabled: z.boolean(),
@@ -1755,6 +1758,10 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
       })),
     openLearnCourseFromChat: async (workspaceId: string, input: { sessionId: string; title: string; folder: string }): Promise<{ folder: string; copied: string[] }> =>
       openLearnCourseFromChatSchema.parse(await requestJson<unknown>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/openlearn/course-from-chat`, { token, hostToken, method: "POST", body: input, timeoutMs: timeouts.config })),
+    getOpenLearnProfile: async (): Promise<OpenLearnProfile | null> =>
+      openLearnProfileResponseSchema.parse(await requestJson<unknown>(baseUrl, "/openlearn/profile", { token, timeoutMs: timeouts.config })).profile,
+    setOpenLearnProfile: async (profile: OpenLearnProfile): Promise<OpenLearnProfile | null> =>
+      openLearnProfileResponseSchema.parse(await requestJson<unknown>(baseUrl, "/openlearn/profile", { token, hostToken, method: "PUT", body: profile, timeoutMs: timeouts.config })).profile,
     openLearnStudioUrl: async (workspaceId: string): Promise<string> => {
       const link = openLearnStudioLinkSchema.parse(await requestJson<unknown>(baseUrl, `/workspace/${encodeURIComponent(workspaceId)}/openlearn/studio`, { token, hostToken, timeoutMs: timeouts.config }));
       return `${baseUrl.replace(/\/+$/, "")}${link.path}#${link.hash}`;

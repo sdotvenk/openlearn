@@ -1,5 +1,6 @@
 import { toggleWorkbenchArchive } from "@/react-app/domains/session/chat/workbench-archive-shortcut";
 /** @jsxImportSource react */
+import { ProfileSetupGate } from "./profile-setup";
 import { cloudMcpModelContext } from "@/react-app/domains/connections/cloud-mcp-model-context";
 import { freeAutoSwitchedOff, modelForNewTask, openComposerModelPickerEvent } from "@/app/lib/inference-access";
 import { useAutoAccess, useObservedAutoAccessSnapshot } from "@/react-app/domains/cloud/auto-access-ui";
@@ -4216,6 +4217,7 @@ export function SessionRoute() {
       selectedWorkspaceRoot={selectedWorkspaceRoot}
     >
     <ModelPickerMediaContext.Provider value={modelPicker.mediaCapabilities}>
+    <ProfileSetupGate client={selectedWorkspaceEndpoint?.client ?? null} />
     <GatewayModelAccessProvider
       providers={gatewayConnectProviders}
       disabledProviders={disabledProviderIds}

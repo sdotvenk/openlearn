@@ -9,7 +9,7 @@ export function StartupScreen({ message = "Starting OpenLearn" }: { message?: st
   return (
     <BrandBoard>
       <>
-        <p role="status" aria-live="polite" className="text-sm" style={{ color: BRAND.chalkDim }}>{message}</p>
+        <p role="status" aria-live="polite" className="text-sm" style={{ color: BRAND.chalk }}>{message}</p>
         <button type="button" className={BRAND_BUTTON_QUIET} onClick={() => window.location.reload()}>Reload</button>
       </>
     </BrandBoard>

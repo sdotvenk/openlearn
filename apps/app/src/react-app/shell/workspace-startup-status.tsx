@@ -38,7 +38,7 @@ export function WebStartupScreen({ message }: { message: string }) {
   return (
     <BrandBoard as="main" testId="web-startup-screen">
       <>
-        <p role="status" aria-live="polite" className="text-sm" style={{ color: BRAND.chalkDim }}>
+        <p role="status" aria-live="polite" className="text-sm" style={{ color: BRAND.chalk }}>
           {slow ? "OpenLearn is taking longer than usual to start" : message}
         </p>
         {slow ? <button type="button" className={BRAND_BUTTON_QUIET} onClick={() => window.location.reload()}>Reload</button> : null}

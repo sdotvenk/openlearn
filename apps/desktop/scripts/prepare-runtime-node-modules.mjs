@@ -23,7 +23,10 @@ export const requiredRoots = [{
   // does not preserve it in the packaged server's resolution tree.
   name: "@openwork/sandbox-microsandbox",
   fromPackageJson: resolve(desktopRoot, "../server/package.json"),
-}, ...["@openwork/computers", "@openwork/sandbox-daytona", "@openwork/sandbox-freestyle", "@openwork/learn-mcp", "@openwork/learn-studio", "@openwork/workbook"].map(name => ({
+}, ...["@openwork/computers", "@openwork/sandbox-daytona", "@openwork/sandbox-freestyle", "@openwork/learn-mcp", "@openwork/learn-studio", "@openwork/workbook",
+  // OpenLearn's course library renders PDF pages in the server itself; upstream
+  // only reaches these from bundled OpenCode plugins.
+  "@hyzyla/pdfium", "fast-png", "jpeg-js"].map(name => ({
   name, fromPackageJson: resolve(desktopRoot, "../server/package.json"),
 }))];
 

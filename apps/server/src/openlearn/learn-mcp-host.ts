@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { MEDIA_FRAME, createLearnMcpServer, describeScene, mediaInputSchema, readTutorProgressFile, voiceActSchema } from "@openwork/learn-mcp";
+import { MEDIA_FRAME, applyCanvasOps, createLearnMcpServer, describeScene, layoutToOps, sceneOutline, mediaInputSchema, readTutorProgressFile, voiceActSchema } from "@openwork/learn-mcp";
 import { runCanvasProgram } from "@openwork/learn-mcp/canvas-runner";
 import { z } from "zod";
 import { learnViewHtml } from "@openwork/learn-mcp/view-html";
@@ -17,6 +17,7 @@ import { exportCoursePack, importCoursePack } from "./course-pack.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join, relative, isAbsolute } from "node:path";
 import { externalFetch } from "../server-fetch.js";
+import { addRule, listRules, neighbourhood, ontologySummary, removeRule, syncOntology } from "./ontology.js";
 import { readSources, sourcesPath, sourcesSummary, syncSources } from "./sources/index.js";
 
 export const OPENLEARN_MCP_NAME = "openlearn";
@@ -118,6 +119,43 @@ function registerCourseTools(mcp: McpServer, config: ServerConfig, workspace: Wo
     inputSchema: { scene: sceneArg },
     annotations: { readOnlyHint: true },
   }, async (args) => ({ content: [{ type: "text", text: JSON.stringify(describeScene(await readScene(workspace.path, assertSceneId(args.scene)))) }] }));
+
+  mcp.registerTool("canvas_layout", {
+    title: "Lay out the canvas",
+    description: "Move, resize and arrange what is on a canvas by intent, without working out coordinates. Refer to objects by id or by name. Use it when the student says things like 'put the attention map next to the paper and make it bigger' or 'line these up'. Ops: {op:'place', id, beside, side: right|left|below|above, align?: start|center}; {op:'resize', id, scale? | w?, h?}; {op:'move', id, x, y}; {op:'arrange', ids, as: row|column|grid, x?, y?, columns?}; {op:'front', id}; {op:'rename', id, name}. Applies as one undo step and returns the new outline.",
+    inputSchema: { scene: sceneArg, ops: z.array(z.record(z.string(), z.unknown())).min(1).max(60), say: z.string().max(200).optional().describe("A short note the studio shows, such as 'Moved the attention map beside §3.1'.") },
+  }, async (args) => {
+    const scene = await readScene(workspace.path, assertSceneId(args.scene));
+    const layout = layoutToOps(scene, args.ops);
+    if (layout.errors.length) return { isError: true, content: [{ type: "text", text: layout.errors.join("\n") }] };
+    const applied = applyCanvasOps(scene, layout.ops);
+    if (applied.errors.length) return { isError: true, content: [{ type: "text", text: applied.errors.join("\n") }] };
+    const next = args.say ? { ...applied.scene, caption: { id: `layout-${applied.scene.revision}`, text: args.say, speak: false } } : applied.scene;
+    await writeScene(workspace.path, next);
+    return { content: [{ type: "text", text: sceneOutline(next) }] };
+  });
+
+  mcp.registerTool("course_graph", {
+    title: "Read the course graph",
+    description: "The course as one graph: sources (the only truth), concepts that cite them, artifacts made from them (chapters, apps, media, decks, canvases, rendered files) and the student's signals (mistakes, preferences). With no query, returns counts and which concepts are not yet grounded in a source. With a query (a concept id, a node id or words from a title), returns that node and everything one step away. Read small parts as you need them instead of loading the whole course.",
+    inputSchema: { query: z.string().trim().max(200).optional() },
+    annotations: { readOnlyHint: true },
+  }, async (args) => {
+    await syncOntology(workspace.path);
+    if (!args.query) return { content: [{ type: "text", text: JSON.stringify(await ontologySummary(workspace.path)) }] };
+    const found = await neighbourhood(workspace.path, args.query);
+    return { content: [{ type: "text", text: found ? JSON.stringify(found) : `Nothing in the course graph matches ${JSON.stringify(args.query)}.` }] };
+  });
+
+  mcp.registerTool("course_rules", {
+    title: "The student's rules",
+    description: "Standing instructions the student set for this course, such as 'keep a running textbook as we go' or 'ELI5 before equations'. List them, add one when the student asks for something to always happen, or remove one they no longer want. Follow every rule in every turn.",
+    inputSchema: { add: z.string().trim().min(3).max(400).optional(), remove: z.string().max(40).optional().describe("A rule id from the list.") },
+  }, async (args) => {
+    if (args.add) await addRule(workspace.path, args.add);
+    if (args.remove) await removeRule(workspace.path, args.remove);
+    return { content: [{ type: "text", text: JSON.stringify(await listRules(workspace.path)) }] };
+  });
 
   mcp.registerTool("course_pack_export", {
     title: "Export a course pack",

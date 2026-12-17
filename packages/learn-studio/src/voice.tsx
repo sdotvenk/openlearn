@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useRef, useState, type MutableRefObject } from "react"
 import { matchVoiceCommand, normalizeSpeech, voiceActSchema, type VoiceAct, type VoiceCommand } from "@openwork/learn-mcp/voice"
 import { z } from "zod"
 import { apiParsed } from "./api.js"
@@ -10,7 +10,10 @@ const voiceReplySchema = z.object({ reply: z.string(), threadId: z.string(), app
 const THREAD_KEY = "openlearn.voiceThread"
 
 type Turn = { who: "student" | "tutor"; text: string; apps?: AppSummary[] }
-type Status = "idle" | "listening" | "thinking" | "speaking"
+export type VoiceStatus = "idle" | "listening" | "thinking" | "speaking"
+type Status = VoiceStatus
+/** Lets the studio's one dock drive Voice in the adaptive layout. */
+export type VoiceControl = { say: (text: string) => void; toggle: () => void }
 type Caption = { kind: "heard" | "command" | "tutor"; text: string; nonce: number }
 
 const STAGE_COMMANDS: VoiceCommand[] = [
@@ -53,7 +56,7 @@ const STOP = <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"
 const SEND = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
 const CLOSE = <svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
 
-export function VoiceView(props: { sound: boolean; moving: boolean; apps: AppSummary[]; onSaved: () => void; onAppsChanged: () => void; initialStage?: string }) {
+export function VoiceView(props: { sound: boolean; moving: boolean; apps: AppSummary[]; onSaved: () => void; onAppsChanged: () => void; initialStage?: string; docked?: boolean; control?: MutableRefObject<VoiceControl | null>; onStatus?: (status: VoiceStatus) => void }) {
   const host = useContext(AppHostContext)
   const [turns, setTurns] = useState<Turn[]>([])
   const [status, setStatus] = useState<Status>("idle")
@@ -274,6 +277,12 @@ export function VoiceView(props: { sound: boolean; moving: boolean; apps: AppSum
     setTyped("")
   }
 
+  useEffect(() => { props.onStatus?.(status) }, [status])
+  if (props.control) props.control.current = {
+    say: (text) => { if (text.trim() && state.current.status !== "thinking") { spoke.current = false; route(text) } },
+    toggle: () => (state.current.status === "listening" || state.current.status === "speaking" ? stop() : listen()),
+  }
+
   const label = { idle: "Tap to talk", listening: "Listening", thinking: "Thinking", speaking: "Speaking" }[status]
   const empty = turns.length === 0 && !interim
   const active = status === "listening" || status === "speaking"
@@ -309,13 +318,13 @@ export function VoiceView(props: { sound: boolean; moving: boolean; apps: AppSum
           <AppFrame key={stageKey} id={stage.app.id} variables={host.variables} context={host.context} onOpenChapter={host.openChapter} onVoice={onVoice} onSay={appSay} link={link} />
         </div>
         <div className="voice-dock" aria-live="polite">
-          <div className={`dock-pill ${status}`}>
-            {micButton("dock-mic")}
+          <div className={`dock-pill ${status}${props.docked ? " caption-only" : ""}`}>
+            {props.docked ? null : micButton("dock-mic")}
             {status === "thinking"
               ? <span className="dock-line"><span className="typing" aria-label="Working"><span /><span /><span /></span></span>
               : line
                 ? <span key={line.kind === "heard" ? "heard" : caption?.nonce} className={`dock-line ${line.kind}`}>{line.kind === "command" ? <span className="dock-chip">{line.text}</span> : line.text}</span>
-                : (
+                : props.docked ? <span className="dock-line heard">{label}</span> : (
                   <form className="dock-type" onSubmit={(event) => { event.preventDefault(); submitTyped() }}>
                     <input aria-label="Type instead" placeholder={active ? label : canListen.current ? "Talk, or type here" : "Type to the app"} value={typed} onChange={(event) => setTyped(event.target.value)} />
                   </form>
@@ -370,7 +379,7 @@ export function VoiceView(props: { sound: boolean; moving: boolean; apps: AppSum
             </div>
           ) : null}
           {error ? <p className="voice-error" role="alert">{error}</p> : null}
-          {composer}
+          {props.docked ? null : composer}
           {empty ? (
             <div className="chat-suggest">
               {["Show me how this week's idea works", "Quiz me on this week", "What should I study next?"].map((entry) => <button key={entry} type="button" disabled={status === "thinking"} onClick={() => send(entry)}>{entry}</button>)}

@@ -6,7 +6,7 @@ import { apiDownload, apiParsed } from "./api.js"
 const sectionSchema = z.object({ olId: z.string(), level: z.union([z.literal(2), z.literal(3)]), number: z.string(), title: z.string() })
 const entrySchema = z.object({ olId: z.string(), number: z.string(), label: z.string(), tex: z.string().optional(), section: z.string() })
 const outlineChapterSchema = z.object({ file: z.string(), number: z.number(), title: z.string(), sections: z.array(sectionSchema), indexes: z.array(z.object({ name: z.string(), entries: z.array(entrySchema) })) })
-const outlineSchema = z.object({ chapters: z.array(outlineChapterSchema) })
+export const outlineSchema = z.object({ chapters: z.array(outlineChapterSchema) })
 const bookHitSchema = z.object({ kind: z.enum(["chapter", "section", "entry", "passage"]), file: z.string(), olId: z.string(), chapter: z.string(), number: z.string(), title: z.string(), snippet: z.string(), index: z.string().optional(), label: z.string().optional(), tex: z.string().optional() })
 const materialHitSchema = z.object({ path: z.string(), locator: z.string(), label: z.string(), snippet: z.string() })
 const searchSchema = z.object({ book: z.array(bookHitSchema), materials: z.array(materialHitSchema) })

@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Columns2, CornerLeftUp, FolderPlus, Maximize2, PanelLeft, Pencil, Plus, Pin, PinOff, Tag, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Columns2, CornerLeftUp, FolderPlus, GraduationCap, Maximize2, PanelLeft, Pencil, Plus, Pin, PinOff, Tag, Trash2, X } from "lucide-react";
 
 import type { MenuAction } from "@/components/ui/action-menu-model";
 import { getDisplaySessionTitle } from "@/app/lib/session-title";
@@ -65,6 +65,7 @@ export function buildSessionMenuActions(options: GroupActionsOptions & {
   onOpenAsMain?: () => void;
   openAsMainLabel?: string;
   onRename?: () => void;
+  onMakeCourse?: () => void;
   onArchive?: () => void;
   onDelete?: () => void;
 }): MenuAction[] {
@@ -88,6 +89,9 @@ export function buildSessionMenuActions(options: GroupActionsOptions & {
   });
   if (options.onRename) actions.push({
     type: "item", id: "rename", label: t("workspace_list.rename_session"), icon: <Pencil className="size-4" />, onSelect: options.onRename,
+  });
+  if (options.onMakeCourse) actions.push({
+    type: "item", id: "make-course", label: t("session_management.make_course"), icon: <GraduationCap className="size-4" />, onSelect: options.onMakeCourse,
   });
   actions.push({
     type: "item", id: "move-to-group", label: t("session_management.move_to_group"), icon: <Tag className="size-4" />,

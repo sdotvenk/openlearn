@@ -1,3 +1,5 @@
+import { RECIPES_SKILL, recipeSkillFiles } from "./recipes.js";
+
 export type CourseSkill = {
   name: string;
   files: Record<string, string>;
@@ -550,6 +552,16 @@ Lessons are saved with media_save and play in the studio's Media tab: narration 
    - audio: a conversation between A (set voices.A, for example "Sam", the curious student) and B (voices.B, for example "Dr. Lee", who knows the material). No objects are needed; each scene title becomes a title card. Keep it lively, with B correcting A's misconceptions.
 6. Put the citations each scene relies on in its cite list.
 7. Call media_save. If it returns problems, fix them and save again. Give the student the studio link it returns, and offer a quiz or flashcards on the same material.
+
+## Rendered video and audio
+
+When the student wants a real video or audio file, render it on their computer with free tools instead of a paid service. The studio's prompt lists which tools are installed.
+
+- Video: write a Manim scene (manim -qm scene.py Name) or a Blender script (blender -b -P scene.py) for the visuals, and join, trim and add narration with ffmpeg.
+- Narration and podcasts: speak each line with Piper (or eSpeak NG when Piper is missing) to WAV files, then join them with ffmpeg. Two voices for a conversation.
+- Keep scripts under artifacts/src/ and save outputs as artifacts/video/<name>.mp4, artifacts/audio/<name>.mp3 or artifacts/images/<name>.png. The studio shows them as made for the student, and canvas_layout can place them on a canvas as artifact objects (ref file:artifacts/...).
+- Run long renders in the background, and say where the result will appear.
+- If a tool is missing, offer the browser lesson above, and ask before installing anything.
 `;
 
 const GRADED_FEEDBACK_SKILL = `---
@@ -570,6 +582,7 @@ Gradescope has no public API, so the student downloads graded submissions (Grade
 `;
 
 export const COURSE_SKILLS: CourseSkill[] = [
+  { name: RECIPES_SKILL, files: recipeSkillFiles() },
   { name: "socratic-tutor", files: { "SKILL.md": SOCRATIC_TUTOR_SKILL, "LICENSE.md": SOCRATIC_TUTOR_LICENSE } },
   { name: "instructor-profile", files: { "SKILL.md": INSTRUCTOR_PROFILE_SKILL } },
   { name: "professor", files: { "SKILL.md": PROFESSOR_SKILL } },

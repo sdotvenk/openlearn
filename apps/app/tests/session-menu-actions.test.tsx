@@ -170,3 +170,15 @@ describe("captured session identity and workbench scope", () => {
     }
   });
 });
+
+describe("making a course from a chat", () => {
+  test("shows after rename only when the sidebar offers it, and calls back", () => {
+    expect(actions().some((entry) => entry.type === "item" && entry.id === "make-course")).toBe(false);
+    let made = 0;
+    const menu = actions({ onMakeCourse: () => { made += 1; } });
+    const ids = menu.flatMap((entry) => (entry.type === "item" ? [entry.id] : []));
+    expect(ids.indexOf("make-course")).toBe(ids.indexOf("rename") + 1);
+    item(menu, "make-course").onSelect?.();
+    expect(made).toBe(1);
+  });
+});

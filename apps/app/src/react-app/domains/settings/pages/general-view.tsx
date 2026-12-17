@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { openWorkServiceEnabled } from "@/app/lib/openwork-services";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -39,7 +40,7 @@ const workspaceCards: SettingsCardDefinition[] = [
 
 const globalCards: SettingsCardDefinition[] = [
   { tab: "ai", icon: Sparkles, title: "AI Providers", desc: "Connect services that provide AI models." },
-  { tab: "cloud-account", icon: Cloud, titleKey: "den.account_title", descKey: "den.account_description" },
+  ...(openWorkServiceEnabled("cloud") ? [{ tab: "cloud-account", icon: Cloud, titleKey: "den.account_title", descKey: "den.account_description" } satisfies SettingsCardDefinition] : []),
   { tab: "appearance", icon: Paintbrush, title: "Appearance", desc: "Theme, font size, and display." },
   { tab: "shortcuts", icon: Keyboard, title: "Keyboard shortcuts", desc: "Keys that switch to your saved models." },
   { tab: "environment", icon: Terminal, title: "Environment", desc: "Environment variables and paths." },

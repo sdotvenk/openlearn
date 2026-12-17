@@ -34,6 +34,7 @@ import {
   runtimePluginList,
   type RuntimeOpencodeConfig,
 } from "./runtime-opencode-config-store.js";
+import { openWorkServiceEnabled } from "./openwork-services.js";
 import { CONNECT_MCP_SERVER_NAME_PREFIX } from "./connect-mcp-server-catalog.js";
 import { appendOrganizationPrompts, OPENWORK_AGENT_PROMPT } from "./openwork-agent-prompt.js";
 
@@ -87,7 +88,7 @@ export function buildOpenworkRuntimeConfigObjectFromSnapshot(
     },
     plugin: [
       openworkChromeDevtoolsPluginPath(),
-      openworkComputerUsePluginPath(),
+      ...(openWorkServiceEnabled("computers") ? [openworkComputerUsePluginPath()] : []),
       openworkCapabilitiesKnowledgePluginPath(),
       openworkExtensionsPreviewPluginPath(),
       openworkOfficeAttachmentsPluginPath(),
@@ -97,7 +98,7 @@ export function buildOpenworkRuntimeConfigObjectFromSnapshot(
       openworkAnthropicAdaptiveThinkingPluginPath(),
       openworkAnthropicToolSchemaPluginPath(),
       openworkTitleRecoveryPluginPath(),
-      openworkGatewayQuotaPluginPath(),
+      ...(openWorkServiceEnabled("models") ? [openworkGatewayQuotaPluginPath()] : []),
       ...runtimePluginList(runtimeConfig).filter((plugin) => !isManagedPolicyPlugin(plugin) && !isLegacyBrowserPlugin(plugin)),
       openworkPrivateValuesPluginPath(),
     ],

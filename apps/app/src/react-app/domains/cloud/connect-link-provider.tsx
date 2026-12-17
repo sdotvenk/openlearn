@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { openWorkServiceEnabled } from "@/app/lib/openwork-services";
 import {
   useCallback,
   useEffect,
@@ -76,7 +77,7 @@ export function ConnectLinkProvider({ children }: ConnectLinkProviderProps) {
   }, [beginVerify]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !isDesktopRuntime()) return;
+    if (typeof window === "undefined" || !isDesktopRuntime() || !openWorkServiceEnabled("connect")) return;
 
     handleUrls(drainPendingDeepLinks(window));
     const handleDeepLink = (event: Event) => {

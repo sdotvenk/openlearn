@@ -6,6 +6,7 @@ import {
   type DesktopPolicyKey,
 } from "@openwork/types/den/desktop-policies";
 import type { DenDesktopConfig } from "../lib/den";
+import { openWorkServiceEnabled } from "../lib/openwork-services";
 import type { ModelRef, SettingsTab } from "../types";
 
 export type DesktopAppRestrictionKey = DesktopPolicyKey;
@@ -21,7 +22,7 @@ export function checkDesktopAppRestriction(input: {
   restriction: DesktopAppRestrictionKey;
 }) {
   if (input.restriction === "allowZenModel") {
-    return true;
+    return openWorkServiceEnabled("models") || input.config?.allowZenModel === false;
   }
   if (input.restriction === "allowLocalModels") {
     return Boolean(input.config) && !localModelsAllowed(input.config);
@@ -32,6 +33,7 @@ export function checkDesktopAppRestriction(input: {
 const RETIRED_OPENCODE_ZEN_TERMS = "opencode zen big pickle free";
 
 export function showsRetiredOpencodeZen(input: { providerIds: readonly string[]; query: string }) {
+  if (!openWorkServiceEnabled("models")) return false;
   if (input.providerIds.some((id) => id.trim().toLowerCase() === DESKTOP_RESTRICTION_OPENCODE_PROVIDER_ID)) return false;
   const query = input.query.trim().toLowerCase();
   return !query || RETIRED_OPENCODE_ZEN_TERMS.includes(query);

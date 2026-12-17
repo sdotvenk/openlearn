@@ -41,6 +41,7 @@ import { workspaceSessionRoute } from "./workspace-routes";
 import { ensureDesktopLocalOpenworkConnection } from "./desktop-local-openwork";
 import { shouldHoldWelcomeForDenSession } from "./welcome-den-session";
 import { useOnboardingStep } from "./use-onboarding-step";
+import { openWorkServiceEnabled } from "../../app/lib/openwork-services";
 
 function subscribeToDenSettings(onStoreChange: () => void) {
   if (typeof window === "undefined") return () => {};
@@ -154,6 +155,16 @@ export function WelcomeRoute() {
     local.setPrefs((prev) => ({ ...prev, hasCompletedOnboarding: true }));
   }, [local]);
 
+  const continueToApp = useCallback((route: string, sessionId: string | null) => {
+    if (openWorkServiceEnabled("analytics")) {
+      dispatch({ type: "attribution-step", route });
+      return;
+    }
+    markOnboardingComplete();
+    navigate(route, { replace: true });
+    if (sessionId) focusPromptSoon();
+  }, [markOnboardingComplete, navigate]);
+
   const { generalWorkspacesEnabled } = useFeatureFlagsPreferences();
   const defaultPreset = generalWorkspacesEnabled ? "starter" : "course";
   const handleCreateWorkspace = useCallback(
@@ -238,7 +249,12 @@ export function WelcomeRoute() {
           if (targetSessionId) writeLastSessionFor(targetWorkspaceId, targetSessionId);
         }
         dispatch({ type: "close" });
-        dispatch({ type: "provider-step", workspaceId: targetWorkspaceId, sessionId: targetSessionId });
+        if (openWorkServiceEnabled("models")) {
+          dispatch({ type: "provider-step", workspaceId: targetWorkspaceId, sessionId: targetSessionId });
+        } else {
+          const route = targetWorkspaceId ? workspaceSessionRoute(targetWorkspaceId, targetSessionId) : "/session";
+          continueToApp(`${route}?onboarding=1`, targetSessionId);
+        }
 
       } catch (error) {
         captureOnboardingEvent("onboarding_workspace_failed", { reason: "workspace_setup_failed" });
@@ -250,7 +266,7 @@ export function WelcomeRoute() {
         dispatch({ type: "create:finish" });
       }
     },
-    [],
+    [continueToApp],
   );
 
   const handleGetStarted = useCallback(async () => {
@@ -319,8 +335,8 @@ export function WelcomeRoute() {
         onManualFolderChange={setManualFolder}
         onUseManualFolder={handleUseManualFolder}
         showManualFolder={import.meta.env.DEV && isDesktopRuntime()}
-        onTeamSignIn={handleTeamSignIn}
-        onJoinOrganization={() => setJoinOrganizationOpen(true)}
+        onTeamSignIn={openWorkServiceEnabled("cloud") ? handleTeamSignIn : undefined}
+        onJoinOrganization={openWorkServiceEnabled("cloud") ? () => setJoinOrganizationOpen(true) : undefined}
       />
       <JoinOrganizationDialog
         open={joinOrganizationOpen}
@@ -368,14 +384,14 @@ export function WelcomeRoute() {
             const route = state.pendingWorkspaceId
               ? workspaceSessionRoute(state.pendingWorkspaceId, state.pendingSessionId)
               : "/session";
-            dispatch({ type: "attribution-step", route: `${route}?onboarding=1` });
+            continueToApp(`${route}?onboarding=1`, state.pendingSessionId);
           }}
           onSkip={() => {
             captureOnboardingEvent("onboarding_provider_selected", { choice: "skipped" });
             const route = state.pendingWorkspaceId
               ? workspaceSessionRoute(state.pendingWorkspaceId, state.pendingSessionId)
               : "/session";
-            dispatch({ type: "attribution-step", route });
+            continueToApp(route, state.pendingSessionId);
           }}
         />
       ) : null}

@@ -22,7 +22,7 @@ type WelcomePageProps = {
   onUseManualFolder?: () => void;
   showManualFolder?: boolean;
   onTeamSignIn?: () => void;
-  onJoinOrganization: () => void;
+  onJoinOrganization?: () => void;
 };
 
 export function WelcomePage({
@@ -80,9 +80,10 @@ export function WelcomePage({
                 >
                   {busy
                     ? t("welcome.creating_workspace")
-                    : (getStartedLabel || t("welcome.use_without_cloud"))}
+                    : (getStartedLabel || t(onTeamSignIn ? "welcome.use_without_cloud" : "welcome.get_started"))}
                 </Button>
 
+                {onJoinOrganization ? (
                 <div className="pt-2">
                   <button
                     type="button"
@@ -95,6 +96,7 @@ export function WelcomePage({
                     </span>
                   </button>
                 </div>
+                ) : null}
 
                 {error ? (
                   <p className="text-center text-xs text-destructive">{error}</p>

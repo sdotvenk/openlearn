@@ -1,9 +1,15 @@
-import { HostedApp } from "./apps.js"
+import { AppSelectContext, HostedApp, type AppSelection } from "./apps.js"
+import type { CanvasPick } from "./chat.js"
+import { ArtifactBody } from "./artifacts.js"
 import katex from "katex"
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react"
 import { sceneSchema, type CanvasObject, type Scene } from "@openwork/learn-mcp/canvas"
 import { SpecView } from "@openwork/learn-mcp/view"
-import { api, type Chapter } from "./api.js"
+import { api, apiParsed, type Chapter } from "./api.js"
+import { z } from "zod"
+
+const editResultSchema = z.object({ scene: sceneSchema, removed: z.unknown().optional() })
+const FLOW_BELOW = 560
 
 const STAGE = { width: 2400, height: 1600 }
 type Effects = { hidden: Set<string>; highlighted: Set<string>; moved: Map<string, { x: number; y: number }>; faded: Set<string> }
@@ -52,13 +58,37 @@ export function ObjectBody({ object, scene }: { object: CanvasObject; scene: str
     case "input": return <InputObject object={object} scene={scene} />
     case "excerpt": return <blockquote className="excerpt"><p>{object.text}</p><cite>{object.citation}</cite></blockquote>
     case "app": return <div className="app-object"><HostedApp id={object.appId} /></div>
+    case "artifact": return <ArtifactBody refId={object.ref} />
     default: return null
   }
 }
 
-export const DEFAULT_SIZE: Partial<Record<CanvasObject["type"], { w: number; h?: number }>> = { view: { w: 520 }, web: { w: 480, h: 320 }, input: { w: 360 }, excerpt: { w: 420 }, app: { w: 560, h: 420 }, shape: { w: 160, h: 80 }, text: { w: 420 } }
+export const DEFAULT_SIZE: Partial<Record<CanvasObject["type"], { w: number; h?: number }>> = { view: { w: 520 }, web: { w: 480, h: 320 }, input: { w: 360 }, excerpt: { w: 420 }, app: { w: 560, h: 420 }, artifact: { w: 400, h: 260 }, shape: { w: 160, h: 80 }, text: { w: 420 } }
 
-export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound: boolean; penDefault: boolean }) {
+const GHOST_MS = 2400
+
+export function objectLabel(object: CanvasObject, appTitle?: (id: string) => string | undefined): string {
+  if (object.name) return object.name
+  switch (object.type) {
+    case "app": return appTitle?.(object.appId) ?? object.appId
+    case "excerpt": return object.citation || "Excerpt"
+    case "text": return object.text.slice(0, 40)
+    case "math": return "Equation"
+    case "artifact": return object.ref.split("/").pop()?.replace(/^(media|deck|file):/, "") ?? "Artifact"
+    case "view": return object.spec.kind === "graph" ? "Graph" : object.spec.kind === "diagram" ? "Diagram" : "View"
+    case "input": return "Question"
+    default: return object.type
+  }
+}
+
+type Box = { x: number; y: number; w?: number; h?: number }
+type Ghost = { id: string; box: Box; until: number }
+
+export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound: boolean; penDefault: boolean; onAsk?: (pick: CanvasPick, question: string) => void; appTitle?: (id: string) => string | undefined; bare?: boolean; reveal?: string }) {
+  const [pick, setPick] = useState<{ id: string; detail?: string } | null>(null)
+  const [pickQuestion, setPickQuestion] = useState("")
+  const [ghosts, setGhosts] = useState<Ghost[]>([])
+  const boxes = useRef(new Map<string, Box>())
   const [scene, setScene] = useState<Scene | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pen, setPen] = useState(props.penDefault)
@@ -72,6 +102,10 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
   const scroller = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState(true)
   const [width, setWidth] = useState(0)
+  const flowing = Boolean(props.bare && width > 0 && width < FLOW_BELOW)
+  const [undo, setUndo] = useState<{ object: CanvasObject; label: string } | null>(null)
+  const [drag, setDrag] = useState<{ id: string; startX: number; startY: number; dx: number; dy: number } | null>(null)
+  const dragged = useRef(false)
 
   useEffect(() => {
     let stopped = false
@@ -92,6 +126,23 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
     void tick()
     return () => { stopped = true }
   }, [props.sceneId])
+
+  useEffect(() => {
+    if (!scene) return
+    const now = Date.now()
+    const moved: Ghost[] = []
+    for (const object of scene.objects) {
+      if (object.type === "ink" || object.type === "arrow") continue
+      const before = boxes.current.get(object.id)
+      const box = { x: object.x, y: object.y, w: object.w, h: object.h }
+      if (before && (before.x !== box.x || before.y !== box.y || before.w !== box.w || before.h !== box.h)) moved.push({ id: object.id, box: before, until: now + GHOST_MS })
+      boxes.current.set(object.id, box)
+    }
+    if (!moved.length) return
+    setGhosts((current) => [...current.filter((ghost) => ghost.until > now && !moved.some((entry) => entry.id === ghost.id)), ...moved])
+    const timer = window.setTimeout(() => setGhosts((current) => current.filter((ghost) => ghost.until > Date.now())), GHOST_MS + 50)
+    return () => window.clearTimeout(timer)
+  }, [scene?.revision])
 
   useEffect(() => {
     if (!scene?.caption || scene.caption.id === played.current.caption) return
@@ -125,18 +176,44 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
   }, [scene?.timeline?.id])
 
   useEffect(() => {
+    if (!props.reveal || !scene?.objects.some((object) => object.id === props.reveal)) return
+    const element = scroller.current?.querySelector(`[data-id="${props.reveal}"]`)
+    element?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" })
+    setPick({ id: props.reveal })
+  }, [props.reveal, scene === null])
+
+  useEffect(() => {
+    if (!undo) return
+    const timer = window.setTimeout(() => setUndo(null), 7000)
+    return () => window.clearTimeout(timer)
+  }, [undo])
+
+  useEffect(() => {
+    if (!props.bare || !pick) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Delete" && event.key !== "Backspace") return
+      const target = event.target
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)) return
+      const object = scene?.objects.find((entry) => entry.id === pick.id)
+      if (object) { event.preventDefault(); dismiss(object) }
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [pick?.id, scene?.revision, props.bare])
+
+  useEffect(() => {
     if (scene?.awaiting?.kind === "strokes") setPen(true)
   }, [scene?.awaiting?.id])
 
   useEffect(() => {
     const element = scroller.current
     if (!element) return
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth))
+    const observer = new ResizeObserver(() => { if (element.isConnected && element.clientWidth) setWidth(element.clientWidth) })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [scene === null])
+  }, [scene === null, flowing])
   const contentRight = Math.max(640, ...(scene?.objects ?? []).map((object) => object.x + (object.w ?? DEFAULT_SIZE[object.type]?.w ?? 300) + 40))
-  const scale = fit && width ? Math.max(0.6, Math.min(1.25, width / contentRight)) : 1
+  const scale = fit && width ? Math.max(props.bare ? 0.4 : 0.6, Math.min(1.25, width / contentRight)) : 1
   const point = (event: ReactPointerEvent): [number, number] => {
     const box = stage.current?.getBoundingClientRect()
     return [Math.round((event.clientX - (box?.left ?? 0)) / scale), Math.round((event.clientY - (box?.top ?? 0)) / scale)]
@@ -149,6 +226,39 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
     const points = stroke
     setStroke(null)
     void api(`/canvas/${props.sceneId}/events`, { body: { kind: "strokes", points, ...(scene?.awaiting?.target ? { target: scene.awaiting.target } : {}) } })
+  }
+  const edit = (body: Record<string, unknown>) => apiParsed(editResultSchema, `/canvas/${props.sceneId}/edit`, { body }).then((result) => { setScene(result.scene); return result }, (cause: unknown) => { setError(cause instanceof Error ? cause.message : String(cause)); return null })
+  const dismiss = (object: CanvasObject) => {
+    setPick(null)
+    setSelected((current) => current.filter((id) => id !== object.id))
+    void edit({ kind: "dismiss", id: object.id }).then((result) => { if (result) setUndo({ object, label: objectLabel(object, props.appTitle) }) })
+  }
+  const restore = () => {
+    if (!undo) return
+    const object = undo.object
+    setUndo(null)
+    void edit({ kind: "restore", object })
+  }
+  const startDrag = (event: ReactPointerEvent, object: CanvasObject) => {
+    if (!props.bare || pen || event.button !== 0) return
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
+    dragged.current = false
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setDrag({ id: object.id, startX: event.clientX, startY: event.clientY, dx: 0, dy: 0 })
+  }
+  const moveDrag = (event: ReactPointerEvent) => {
+    if (!drag) return
+    const dx = event.clientX - drag.startX
+    const dy = event.clientY - drag.startY
+    if (Math.abs(dx) + Math.abs(dy) > 4) dragged.current = true
+    if (dragged.current) setDrag({ ...drag, dx, dy })
+  }
+  const endDrag = (object: CanvasObject) => {
+    if (!drag) return
+    const { dx, dy } = drag
+    setDrag(null)
+    if (!dragged.current) return
+    void edit({ kind: "move", id: object.id, x: Math.max(0, object.x + dx / scale), y: Math.max(0, object.y + dy / scale) })
   }
   const askAboutSelection = () => {
     if (!selected.length) return
@@ -171,11 +281,62 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
     void api(`/book/${encodeURIComponent(file)}/keep`, { body: { afterId: "", html, action: "canvas", localHour: new Date().getHours() } }).then(() => setSelected([]))
   }
 
+  const askPick = (event: FormEvent) => {
+    event.preventDefault()
+    const object = pick ? scene?.objects.find((entry) => entry.id === pick.id) : undefined
+    if (!object || !pickQuestion.trim() || !props.onAsk) return
+    props.onAsk({ scene: props.sceneId, id: object.id, label: objectLabel(object, props.appTitle), ...(pick?.detail ? { detail: pick.detail } : {}) }, pickQuestion.trim())
+    setPickQuestion("")
+    setPick(null)
+  }
+  const fromApp = (objectId: string) => (selection: AppSelection) => setPick({ id: objectId, detail: selection.label })
+
   if (error && !scene) return <p className="status">{error}</p>
   if (!scene) return <p className="status">Loading the canvas…</p>
   const ink = scene.objects.filter((object) => object.type === "ink" || object.type === "arrow")
+  const toast = undo ? <div className="undo-toast" role="status"><span>Removed {undo.label}</span><button type="button" onClick={restore}>Undo</button></div> : null
+  if (flowing) {
+    const column = width
+    const flow = scene.objects.filter((object) => object.type !== "ink" && object.type !== "arrow" && !effects.hidden.has(object.id)).sort((left, right) => left.y - right.y || left.x - right.x)
+    return (
+      <div className="canvas bare flow">
+        <div className="stage-scroll" ref={scroller}>
+          <div className="flow-list">
+            {flow.map((object) => {
+              const size = DEFAULT_SIZE[object.type]
+              const w = object.w ?? size?.w ?? column
+              const h = object.h ?? size?.h
+              const fixed = object.type === "app" || object.type === "artifact" || object.type === "web" || object.type === "view"
+              const height = fixed && h ? Math.round(Math.min(h * (column / w), 520)) : undefined
+              const picked = pick?.id === object.id
+              return (
+                <div key={object.id} className={`flow-item flow-${object.type}${picked ? " selected" : ""}`} data-id={object.id} onClick={(event) => {
+                  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement || event.target instanceof HTMLTextAreaElement) return
+                  if (props.onAsk) setPick(picked && !pick?.detail ? null : { id: object.id })
+                }}>
+                  {object.type !== "excerpt" && (object.name || object.type === "app" || object.type === "artifact") ? <span className="object-name">{objectLabel(object, props.appTitle)}</span> : null}
+                  {picked ? <button type="button" className="object-dismiss" aria-label={`Remove ${objectLabel(object, props.appTitle)}`} onClick={(event) => { event.stopPropagation(); dismiss(object) }}>×</button> : null}
+                  <div className="flow-body" style={height ? { height } : undefined}>
+                    {object.type === "app" ? <AppSelectContext.Provider value={fromApp(object.id)}><ObjectBody object={object} scene={props.sceneId} /></AppSelectContext.Provider> : <ObjectBody object={object} scene={props.sceneId} />}
+                  </div>
+                  {picked && props.onAsk ? (
+                    <form className="pick-ask flow-ask" onSubmit={askPick} onClick={(event) => event.stopPropagation()}>
+                      <span className="pick-chip">{pick?.detail ?? objectLabel(object, props.appTitle)}</span>
+                      <input autoFocus aria-label={`Ask about ${objectLabel(object, props.appTitle)}`} value={pickQuestion} onChange={(event) => setPickQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setPick(null) }} />
+                    </form>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+        {toast}
+        {scene.caption && captionShown ? <button type="button" className="caption-toast" role="status" aria-live="polite" onClick={() => setCaptionShown(false)}>{scene.caption.text}</button> : null}
+      </div>
+    )
+  }
   return (
-    <div className="canvas">
+    <div className={props.bare ? "canvas bare" : "canvas"}>
       <div className="canvas-tools">
         <strong>{scene.title}</strong>
         <button type="button" className={pen ? "active" : ""} aria-pressed={pen} onClick={() => setPen(!pen)}>Pen</button>
@@ -212,18 +373,44 @@ export function CanvasView(props: { sceneId: string; chapters: Chapter[]; sound:
           {scene.objects.filter((object) => object.type !== "ink" && object.type !== "arrow").sort((left, right) => left.layer - right.layer).map((object) => {
             const moved = effects.moved.get(object.id)
             const size = DEFAULT_SIZE[object.type]
-            const classes = ["object", `object-${object.type}`, selected.includes(object.id) ? "selected" : "", effects.highlighted.has(object.id) ? "highlight" : "", effects.faded.has(object.id) ? "faded" : "", effects.hidden.has(object.id) ? "hidden" : "", scene.awaiting?.target === object.id ? "awaiting-target" : ""].filter(Boolean).join(" ")
+            const classes = ["object", `object-${object.type}`, selected.includes(object.id) || pick?.id === object.id ? "selected" : "", effects.highlighted.has(object.id) ? "highlight" : "", effects.faded.has(object.id) ? "faded" : "", effects.hidden.has(object.id) ? "hidden" : "", scene.awaiting?.target === object.id ? "awaiting-target" : ""].filter(Boolean).join(" ")
+            const shift = drag?.id === object.id ? { x: drag.dx / scale, y: drag.dy / scale } : { x: 0, y: 0 }
             return (
-              <div key={object.id} className={classes} data-id={object.id}
-                style={{ left: moved?.x ?? object.x, top: moved?.y ?? object.y, width: object.w ?? size?.w, height: object.h ?? size?.h }}
-                onClick={(event) => { if (!pen && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement)) setSelected((current) => current.includes(object.id) ? current.filter((id) => id !== object.id) : [...current, object.id]) }}>
-                <ObjectBody object={object} scene={props.sceneId} />
+              <div key={object.id} className={drag?.id === object.id && dragged.current ? `${classes} dragging` : classes} data-id={object.id}
+                style={{ left: (moved?.x ?? object.x) + shift.x, top: (moved?.y ?? object.y) + shift.y, width: object.w ?? size?.w, height: object.h ?? size?.h }}
+                onPointerDown={(event) => startDrag(event, object)}
+                onPointerMove={moveDrag}
+                onPointerUp={() => endDrag(object)}
+                onPointerCancel={() => setDrag(null)}
+                onClick={(event) => {
+                  if (dragged.current) { dragged.current = false; return }
+                  if (pen || event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement || event.target instanceof HTMLTextAreaElement) return
+                  if (props.onAsk && !event.shiftKey) { setPick(pick?.id === object.id && !pick.detail ? null : { id: object.id }); return }
+                  setSelected((current) => current.includes(object.id) ? current.filter((id) => id !== object.id) : [...current, object.id])
+                }}>
+                {object.type !== "excerpt" && (object.name || object.type === "app" || object.type === "artifact") ? <span className="object-name">{objectLabel(object, props.appTitle)}</span> : null}
+                {props.bare && (pick?.id === object.id || selected.includes(object.id)) ? <button type="button" className="object-dismiss" aria-label={`Remove ${objectLabel(object, props.appTitle)}`} title="Remove" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); dismiss(object) }}>×</button> : null}
+                {object.type === "app" ? <AppSelectContext.Provider value={fromApp(object.id)}><ObjectBody object={object} scene={props.sceneId} /></AppSelectContext.Provider> : <ObjectBody object={object} scene={props.sceneId} />}
               </div>
             )
           })}
+          {ghosts.map((ghost) => <div key={`ghost-${ghost.id}`} className="object-ghost" aria-hidden="true" style={{ left: ghost.box.x, top: ghost.box.y, width: ghost.box.w ?? 300, height: ghost.box.h ?? 160 }} />)}
+          {pick && props.onAsk ? (() => {
+            const object = scene.objects.find((entry) => entry.id === pick.id)
+            if (!object) return null
+            const size = DEFAULT_SIZE[object.type]
+            const top = object.y + (object.h ?? size?.h ?? 160) + 12
+            return (
+              <form className="pick-ask" style={{ left: object.x, top, transform: `scale(${1 / scale})` }} onSubmit={askPick} onClick={(event) => event.stopPropagation()}>
+                <span className="pick-chip">{pick.detail ?? objectLabel(object, props.appTitle)}</span>
+                <input autoFocus aria-label={`Ask about ${objectLabel(object, props.appTitle)}`} value={pickQuestion} onChange={(event) => setPickQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setPick(null) }} />
+              </form>
+            )
+          })() : null}
         </div>
         </div>
       </div>
+      {toast}
       {scene.caption && captionShown ? <button type="button" className="caption-toast" role="status" aria-live="polite" onClick={() => setCaptionShown(false)}>{scene.caption.text}</button> : null}
     </div>
   )

@@ -4,11 +4,14 @@ import { api, apiParsed, StudioApiError } from "./api.js"
 import { createPython } from "./python.js"
 import { FONT_FACES } from "./theme.js"
 
+export const COURSE_OPS = ["chapters", "chapterDocument", "asset", "decks", "due", "review", "addCards"] as const
+
 const originSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("book"), file: z.string(), olId: z.string().optional(), excerpt: z.string().optional() }),
   z.object({ kind: z.literal("canvas"), scene: z.string() }),
+  z.object({ kind: z.literal("course") }),
 ])
-export const appSummarySchema = z.object({ id: z.string(), title: z.string(), glyph: z.string(), mounts: z.array(z.enum(["tab", "beside"])), concepts: z.array(z.string()), chapters: z.array(z.string()), status: z.enum(["draft", "kept"]), origin: originSchema, updatedAt: z.string() })
+export const appSummarySchema = z.object({ id: z.string(), title: z.string(), glyph: z.string(), mounts: z.array(z.enum(["tab", "beside"])), concepts: z.array(z.string()), chapters: z.array(z.string()), status: z.enum(["draft", "kept"]), origin: originSchema, recipe: z.string().optional(), updatedAt: z.string() })
 const summarySchema = appSummarySchema
 const listSchema = z.object({ apps: z.array(summarySchema) })
 const detailSchema = z.object({ app: summarySchema.extend({ html: z.string() }), state: z.object({ value: z.unknown() }).passthrough().nullable() })
@@ -16,6 +19,9 @@ const messageSchema = z.discriminatedUnion("type", [
   z.object({ source: z.literal("openlearn-app"), type: z.literal("save"), requestId: z.string(), value: z.unknown() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("load"), requestId: z.string() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("open-chapter"), file: z.string().max(130) }),
+  z.object({ source: z.literal("openlearn-app"), type: z.literal("select"), olId: z.string().max(120), label: z.string().max(400) }),
+  z.object({ source: z.literal("openlearn-app"), type: z.literal("course"), requestId: z.string(), op: z.enum(COURSE_OPS), args: z.record(z.string(), z.unknown()).default({}) }),
+  z.object({ source: z.literal("openlearn-app"), type: z.literal("ask"), text: z.string().min(1).max(4000) }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("run-python"), requestId: z.string(), code: z.string().max(200_000), timeoutSeconds: z.number().int().min(1).max(600).optional() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("exec"), requestId: z.string(), command: z.array(z.string().min(1).max(2_000)).min(1).max(40), stdin: z.string().max(200_000).optional(), timeoutSeconds: z.number().int().min(1).max(300).optional() }),
 ])
@@ -24,6 +30,7 @@ type ExecRequest = { command: string[]; stdin?: string; timeoutSeconds?: number 
 type PendingExec = { approval: z.infer<typeof execApprovalSchema>; request: ExecRequest; resolve: (value: unknown) => void; reject: (error: Error) => void }
 
 export type AppSummary = z.infer<typeof summarySchema>
+export type CourseOp = (typeof COURSE_OPS)[number]
 export type AppContext = { chapter?: string; selection?: string; concept?: string }
 
 const APP_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:"
@@ -32,6 +39,7 @@ const BRIDGE = `(() => {
   const waiting = new Map();
   let context = {};
   const listeners = [];
+  const changeListeners = [];
   const ask = (type, extra) => new Promise((resolve, reject) => {
     const requestId = Math.random().toString(36).slice(2);
     waiting.set(requestId, { resolve, reject });
@@ -39,6 +47,7 @@ const BRIDGE = `(() => {
   });
   addEventListener("message", (event) => {
     if (event.source !== parent || !event.data || event.data.source !== "openlearn-studio") return;
+    if (event.data.type === "course-changed") changeListeners.forEach((fn) => fn(event.data.revision));
     if (event.data.type === "context") { context = event.data.context || {}; listeners.forEach((fn) => fn(context)); }
     if (event.data.type === "reply") {
       const entry = waiting.get(event.data.requestId);
@@ -55,14 +64,24 @@ const BRIDGE = `(() => {
     openChapter: (file) => parent.postMessage({ source: "openlearn-app", type: "open-chapter", file }, "*"),
     runPython: (code, options) => ask("run-python", { code, timeoutSeconds: options && options.timeoutSeconds }),
     exec: (command, options) => ask("exec", { command, stdin: options && options.stdin, timeoutSeconds: options && options.timeoutSeconds }),
+    course: (op, args) => ask("course", { op, args: args || {} }),
+    ask: (text) => parent.postMessage({ source: "openlearn-app", type: "ask", text: String(text).slice(0, 4000) }, "*"),
+    onCourseChange(fn) { changeListeners.push(fn); },
+    select: (olId, label) => parent.postMessage({ source: "openlearn-app", type: "select", olId: String(olId).slice(0, 120), label: String(label || olId).slice(0, 400) }, "*"),
   };
+  addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target.closest("[data-ol-id]") : null;
+    if (!target) return;
+    const label = target.getAttribute("data-ol-label") || (target.textContent || "").replace(/\s+/g, " ").trim();
+    window.openlearn.select(target.getAttribute("data-ol-id"), label);
+  }, true);
 })();`
 
 export function appDocument(html: string, variables: Record<string, string>): string {
   const declarations = Object.entries(variables).filter(([name]) => name.startsWith("--")).map(([name, value]) => `${name}: ${value};`).join(" ")
   const style = `${FONT_FACES}:root { ${declarations} color-scheme: ${variables["color-scheme"] ?? "light"}; } html, body { margin: 0; background: var(--card); color: var(--ink); font-family: var(--font-ui); }`
   const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${APP_CSP}"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${style.replace(/<\/style/gi, "<\\/style")}</style><script>${BRIDGE}</script>`
-  return /<head[^>]*>/i.test(html) ? html.replace(/<head([^>]*)>/i, (_match, attributes: string) => `<head${attributes}>${head}`) : `<!doctype html><html><head>${head}</head><body>${html}</body></html>`
+  return /<head(\s[^>]*)?>/i.test(html) ? html.replace(/<head(\s[^>]*)?>/i, (_match, attributes: string | undefined) => `<head${attributes ?? ""}>${head}`) : `<!doctype html><html><head>${head}</head><body>${html}</body></html>`
 }
 
 export function useApps(): { apps: AppSummary[]; refresh: () => Promise<void> } {
@@ -73,17 +92,28 @@ export function useApps(): { apps: AppSummary[]; refresh: () => Promise<void> } 
 }
 
 export const keepApp = (id: string) => api(`/apps/${encodeURIComponent(id)}/keep`, { body: {} })
+export const resetApp = (id: string) => api(`/apps/${encodeURIComponent(id)}/reset`, { body: {} })
 export const deleteApp = (id: string) => api(`/apps/${encodeURIComponent(id)}`, { method: "DELETE" })
 
-export type AppHost = { variables: Record<string, string>; context: AppContext; openChapter: (file: string) => void; revision: (id: string) => string }
+export type AppSelection = { appId: string; olId: string; label: string }
+export type AppHost = { variables: Record<string, string>; context: AppContext; openChapter: (file: string) => void; revision: (id: string) => string; onSelect?: (selection: AppSelection) => void; course?: (op: CourseOp, args: Record<string, unknown>) => Promise<unknown>; courseRevision?: number; onAsk?: (text: string, appId: string) => void }
 export const AppHostContext = createContext<AppHost>({ variables: {}, context: {}, openChapter: () => undefined, revision: () => "" })
+export const AppSelectContext = createContext<((selection: AppSelection) => void) | null>(null)
 
 export function HostedApp(props: { id: string }) {
   const host = useContext(AppHostContext)
-  return <AppFrame key={`${props.id}:${host.revision(props.id)}`} id={props.id} variables={host.variables} context={host.context} onOpenChapter={host.openChapter} />
+  const local = useContext(AppSelectContext)
+  const onSelect = local ?? host.onSelect
+  return <AppFrame key={`${props.id}:${host.revision(props.id)}`} id={props.id} variables={host.variables} context={host.context} onOpenChapter={host.openChapter} onSelect={onSelect} course={host.course} courseRevision={host.courseRevision} onAsk={host.onAsk} />
 }
 
-export function AppFrame(props: { id: string; variables: Record<string, string>; context: AppContext; onOpenChapter: (file: string) => void }) {
+export function AppFrame(props: { id: string; variables: Record<string, string>; context: AppContext; onOpenChapter: (file: string) => void; onSelect?: (selection: AppSelection) => void; course?: (op: CourseOp, args: Record<string, unknown>) => Promise<unknown>; courseRevision?: number; onAsk?: (text: string, appId: string) => void }) {
+  const selectRef = useRef(props.onSelect)
+  selectRef.current = props.onSelect
+  const courseRef = useRef(props.course)
+  courseRef.current = props.course
+  const askRef = useRef(props.onAsk)
+  askRef.current = props.onAsk
   const [detail, setDetail] = useState<z.infer<typeof detailSchema> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const frame = useRef<HTMLIFrameElement>(null)
@@ -104,6 +134,7 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
   const srcDoc = useMemo(() => (detail ? appDocument(detail.app.html, props.variables) : undefined), [detail, variablesKey])
   const sendContext = () => frame.current?.contentWindow?.postMessage({ source: "openlearn-studio", type: "context", context: props.context }, "*")
   useEffect(sendContext, [JSON.stringify(props.context)])
+  useEffect(() => { if (props.courseRevision) frame.current?.contentWindow?.postMessage({ source: "openlearn-studio", type: "course-changed", revision: props.courseRevision }, "*") }, [props.courseRevision])
 
   const exec = (request: ExecRequest, approve: boolean): Promise<unknown> => api(`/apps/${encodeURIComponent(props.id)}/exec`, { body: { ...request, approve } }).catch((cause: unknown) => {
     if (cause instanceof StudioApiError) {
@@ -135,6 +166,9 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
       if (data.type === "load") void reply(data.requestId, Promise.resolve(stateRef.current))
       if (data.type === "save") void reply(data.requestId, api(`/apps/${encodeURIComponent(props.id)}/state`, { body: { value: data.value } }).then(() => { stateRef.current = data.value; return true }))
       if (data.type === "open-chapter") props.onOpenChapter(data.file)
+      if (data.type === "select") selectRef.current?.({ appId: props.id, olId: data.olId, label: data.label })
+      if (data.type === "course") void reply(data.requestId, courseRef.current ? courseRef.current(data.op, data.args) : Promise.reject(new Error("Course data is not available here.")))
+      if (data.type === "ask") askRef.current?.(data.text, props.id)
       if (data.type === "run-python") void reply(data.requestId, python.run(data.code, data.timeoutSeconds))
       if (data.type === "exec") void reply(data.requestId, exec({ command: data.command, stdin: data.stdin, timeoutSeconds: data.timeoutSeconds }, false))
     }

@@ -2,12 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { z } from "zod"
 import { apiParsed } from "./api.js"
 import { ModelChip } from "./models.js"
-import { appSummarySchema, deleteApp, HostedApp, keepApp, type AppSummary } from "./apps.js"
+import { appSummarySchema, deleteApp, resetApp, HostedApp, keepApp, type AppSummary } from "./apps.js"
 
 const replySchema = z.object({ reply: z.string(), threadId: z.string(), apps: z.array(appSummarySchema) })
 
 export type CodeContext = { path: string; from: number; to: number; text: string; cell?: number }
-export type ChatContext = { chapter?: string; olId?: string; selection?: string; apps: string[]; scene?: string; code?: CodeContext }
+export type CanvasPick = { scene: string; id: string; label: string; detail?: string }
+export type ChatContext = { chapter?: string; olId?: string; selection?: string; apps: string[]; scene?: string; code?: CodeContext; pick?: CanvasPick }
+export type Role = "tutor" | "professor" | "ta" | "open" | "custom"
 export type ChatMessage = { id: string; from: "student" | "tutor"; text: string; code?: CodeContext; apps?: AppSummary[]; pending?: boolean; error?: boolean }
 
 export function codeLabel(code: CodeContext): string {
@@ -67,11 +69,11 @@ export function useChat(onApps: (apps: AppSummary[]) => void) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [threadId, setThreadId] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
-  const send = (text: string, context: ChatContext) => {
+  const send = (text: string, context: ChatContext, role?: Role) => {
     const id = `m${Date.now().toString(36)}`
     setMessages((current) => [...current, { id: `${id}s`, from: "student", text, ...(context.code ? { code: context.code } : {}) }, { id: `${id}t`, from: "tutor", text: "", pending: true }])
     setBusy(true)
-    apiParsed(replySchema, "/chat", { body: { text, threadId, context, localHour: new Date().getHours() } }).then((result) => {
+    apiParsed(replySchema, "/chat", { body: { text, threadId, context: { ...context, ...(context.pick ? { pick: { scene: context.pick.scene, id: context.pick.id, ...(context.pick.detail ? { detail: context.pick.detail } : {}) } } : {}) }, ...(role ? { role } : {}), localHour: new Date().getHours() } }).then((result) => {
       setThreadId(result.threadId)
       setMessages((current) => current.map((message) => (message.id === `${id}t` ? { ...message, text: result.reply, apps: result.apps, pending: false } : message)))
       onApps(result.apps)
@@ -113,7 +115,7 @@ function InlineApp(props: { app: AppSummary; current?: AppSummary; onOpen: () =>
   )
 }
 
-export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatContext; chapterTitle?: string; appTitles: Record<string, string>; apps: AppSummary[]; onClearSelection: () => void; onClearCode?: () => void; onDropApp: (id: string) => void; onOpenApp: (id: string) => void; onAppsChanged: () => void; onExpand: () => void; onShrink: () => void; onClose: () => void; suggestions?: string[] }) {
+export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatContext; chapterTitle?: string; appTitles: Record<string, string>; apps: AppSummary[]; onClearSelection: () => void; onClearCode?: () => void; onDropApp: (id: string) => void; onOpenApp: (id: string) => void; onAppsChanged: () => void; onExpand: () => void; onShrink: () => void; onClose: () => void; suggestions?: string[]; composer?: boolean }) {
   const [text, setText] = useState("")
   const log = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -162,7 +164,7 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
           ))}
         </div>
       </div>
-      <div className="chat-foot">
+      {props.composer === false ? null : <div className="chat-foot">
         <div className="chat-column">
           <form className="chat-input" onSubmit={(event) => { event.preventDefault(); submit() }} onClick={() => input.current?.focus()}>
             {hasContext ? (
@@ -184,7 +186,7 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
             </div>
           ) : null}
         </div>
-      </div>
+      </div>}
     </section>
   )
 }
@@ -218,12 +220,14 @@ export function AppPopup(props: { app: AppSummary; onKept: () => void; onDismiss
 
 export function AppLibrary(props: { apps: AppSummary[]; chapterTitle: (file: string) => string; onOpen: (id: string) => void; onChange: (id: string) => void; onDeleted: () => void; onClose: () => void }) {
   const kept = props.apps.filter((app) => app.status === "kept")
+  const course = kept.filter((app) => app.origin.kind === "course")
   const book = kept.filter((app) => app.origin.kind === "book")
   const canvas = kept.filter((app) => app.origin.kind === "canvas")
   const row = (app: AppSummary) => (
     <li key={app.id} className="library-row">
       <button type="button" className="library-open" onClick={() => props.onOpen(app.id)}><span className="app-glyph">{app.glyph}</span><span>{app.title}{app.origin.kind === "book" ? <span className="dim"> · {props.chapterTitle(app.origin.file)}</span> : null}</span></button>
       <button type="button" onClick={() => props.onChange(app.id)}>Change</button>
+      {app.recipe ? <button type="button" onClick={() => void resetApp(app.id).then(props.onDeleted)}>Reset</button> : null}
       <button type="button" onClick={() => void deleteApp(app.id).then(props.onDeleted)}>Delete</button>
     </li>
   )
@@ -231,6 +235,7 @@ export function AppLibrary(props: { apps: AppSummary[]; chapterTitle: (file: str
     <div className="theme-scrim" role="presentation" onClick={props.onClose}>
       <section className="sheet library" role="dialog" aria-label="Apps" onClick={(event) => event.stopPropagation()}>
         <div className="theme-head"><h2>Apps</h2><button type="button" className="ghost" onClick={props.onClose}>Close</button></div>
+        {course.length ? <><p className="mini-head">Course</p><ul>{course.map(row)}</ul></> : null}
         {book.length ? <><p className="mini-head">In the book</p><ul>{book.map(row)}</ul></> : null}
         {canvas.length ? <><p className="mini-head">On the canvas</p><ul>{canvas.map(row)}</ul></> : null}
         {!kept.length ? <p className="dim">None yet</p> : null}

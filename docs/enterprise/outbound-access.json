@@ -91,6 +91,15 @@
       "override": "desktop base URL (self-hosted Den replaces this host)"
     },
     {
+      "host": "cdn.jsdelivr.net",
+      "kind": "fetched",
+      "components": ["server"],
+      "purpose": "Downloads the Pyodide Python runtime the first time an OpenLearn studio app or notebook runs Python, then serves it from a local cache.",
+      "requirement": "opt-in",
+      "blockedEffect": "Python inside OpenLearn studio apps and notebooks cannot start until the runtime is cached.",
+      "override": null
+    },
+    {
       "host": "cdn.simpleicons.org",
       "kind": "fetched",
       "components": ["renderer"],

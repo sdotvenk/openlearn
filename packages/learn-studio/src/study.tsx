@@ -266,3 +266,35 @@ export function StudyView({ pomodoro, onFocus }: { pomodoro: Pomodoro; onFocus: 
     </section>
   )
 }
+
+export function DeckCard({ deckId }: { deckId: string }) {
+  const [deck, setDeck] = useState<DueDeck | null>(null)
+  const [index, setIndex] = useState(0)
+  const [shown, setShown] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    apiParsed(dueSchema, `/flashcards/${deckId}/due`).then(setDeck, (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
+  }, [deckId])
+  const card = deck?.due[index]
+  const grade = (value: Grade) => {
+    if (!card) return
+    void api(`/flashcards/${deckId}/review`, { body: { cardId: card.id, grade: value } }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
+    setShown(false)
+    setIndex((current) => current + 1)
+  }
+  if (error) return <div className="deck-card"><p className="status">{error}</p></div>
+  if (!deck) return <div className="deck-card"><p className="status">Loading…</p></div>
+  return (
+    <div className="deck-card" onClick={(event) => event.stopPropagation()}>
+      <div className="deck-card-head"><strong>{deck.title}</strong><span>{card ? `${index + 1} of ${deck.due.length}` : "Done"}</span></div>
+      <button type="button" className={shown ? "deck-card-face shown" : "deck-card-face"} disabled={!card} onClick={() => setShown(!shown)}>
+        {card ? (shown ? <span className="back"><MathText text={card.back} /></span> : <span className="front"><MathText text={card.front} /></span>) : <span className="front">Nothing else is due.</span>}
+      </button>
+      {card ? (
+        <div className="deck-card-grades">
+          {shown ? GRADES.map((entry) => <button key={entry.grade} type="button" className={`grade ${entry.grade}`} onClick={() => grade(entry.grade)}>{entry.label}</button>) : <button type="button" className="reveal" onClick={() => setShown(true)}>Show answer</button>}
+        </div>
+      ) : null}
+    </div>
+  )
+}

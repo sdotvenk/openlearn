@@ -22,6 +22,21 @@ export const CHECKS = [
     fix: "Fix the type errors above. Do not silence them with `any`, `as` or @ts-ignore.",
   },
   {
+    name: "openlearn-server",
+    command: ["pnpm", "--dir", "apps/server", "test:openlearn"],
+    fix: "Keep the course graph, rules, pins, canvas edits, recipes and starter apps working; sources stay the only truth.",
+  },
+  {
+    name: "learn-canvas",
+    command: ["pnpm", "--dir", "packages/learn-mcp", "test"],
+    fix: "Keep canvas ops, named layout ops and scene outlines valid.",
+  },
+  {
+    name: "learn-studio-build",
+    command: ["pnpm", "--dir", "packages/learn-studio", "build"],
+    fix: "The studio must build into its single-file page; fix the build error above.",
+  },
+  {
     name: "den-skill-presentation",
     command: ["node", "--test", "ee/apps/den-web/synced-skill-presentation.test.mjs"],
     fix: "Keep discovery outcomes, disabled menu entries and skill shortcuts truthful.",

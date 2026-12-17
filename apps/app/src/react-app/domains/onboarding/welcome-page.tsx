@@ -7,7 +7,7 @@ import {
   Page,
   PageTitlebarRegion,
 } from "@/components/page";
-import { BrandBoard, BrandCard, BrandHeading, BrandLockup } from "../../shell/brand-board";
+import { BRAND_BUTTON_PAPER, BRAND_BUTTON_PRIMARY, BrandBoard, BrandHeading } from "../../shell/brand-board";
 import { Button } from "@/components/ui/button";
 import { ScrollArea, ScrollAreaViewport } from "@/components/ui/scroll-area";
 
@@ -50,30 +50,25 @@ export function WelcomePage({
 
       <ScrollArea className="relative z-10">
         <ScrollAreaViewport>
-          <BrandBoard>
-            <BrandLockup size="lg" />
-            <div className="w-full max-w-[520px]"><BrandCard className="sm:p-10">
+          <BrandBoard sheet>
               <BrandHeading>{t("welcome.title")}</BrandHeading>
 
-              <div className="mt-8 flex flex-col gap-3">
+              <div className="flex max-w-[360px] flex-col gap-3">
                 {onTeamSignIn ? (
-                  <Button
+                  <button
                     type="button"
-                    size="lg"
-                    className="h-12 w-full rounded-full bg-[#F0A23A] text-[15px] font-semibold text-[#1B2320] hover:bg-[#F8BD5E]"
+                    className={BRAND_BUTTON_PRIMARY}
                     onClick={onTeamSignIn}
                     disabled={busy}
                     data-testid="welcome-team-signin"
                   >
                     {t("welcome.sign_in_cloud")}
-                  </Button>
+                  </button>
                 ) : null}
 
-                <Button
+                <button
                   type="button"
-                  size="lg"
-                  variant={onTeamSignIn ? "outline" : "default"}
-                  className={`h-12 w-full rounded-full text-[15px] font-semibold ${onTeamSignIn ? "" : "bg-[#F0A23A] text-[#1B2320] hover:bg-[#F8BD5E]"}`}
+                  className={onTeamSignIn ? BRAND_BUTTON_PAPER : BRAND_BUTTON_PRIMARY}
                   onClick={onGetStarted}
                   disabled={busy}
                   data-testid="welcome-use-without-cloud"
@@ -81,12 +76,12 @@ export function WelcomePage({
                   {busy
                     ? t("welcome.creating_workspace")
                     : (getStartedLabel || t("welcome.use_without_cloud"))}
-                </Button>
+                </button>
 
-                <div className="pt-2">
+                <div>
                   <button
                     type="button"
-                    className="w-full rounded-lg px-3 py-2 text-center text-sm text-[#5A645F] transition-colors hover:bg-[#E4DECF]/50 hover:text-[#1B2320]"
+                    className="w-fit py-2 text-left text-sm text-[#5A645F] transition-colors hover:text-[#1B2320]"
                     onClick={onJoinOrganization}
                     data-testid="welcome-join-org"
                   >
@@ -122,7 +117,6 @@ export function WelcomePage({
                   </div>
                 ) : null}
               </div>
-            </BrandCard></div>
           </BrandBoard>
         </ScrollAreaViewport>
       </ScrollArea>

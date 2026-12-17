@@ -3,7 +3,7 @@ import { useCallback, useEffect, useReducer, type ReactNode } from "react";
 
 import { isDesktopRuntime } from "../../app/utils";
 import { useBootState } from "./boot-state";
-import { BrandBoard, BrandCard, BrandHeading, BrandLockup, BRAND_BUTTON_PAPER, BRAND_BUTTON_PRIMARY } from "./brand-board";
+import { BrandBoard, BrandHeading, BRAND_BUTTON_PAPER, BRAND_BUTTON_PRIMARY } from "./brand-board";
 import { StartupScreen } from "./startup-screen";
 
 type ArchitectureInfo = {
@@ -100,9 +100,7 @@ export function ArchitectureMismatchGate({ children }: ArchitectureMismatchGateP
   if (!info?.mismatch) return <>{children}</>;
 
   return (
-    <BrandBoard as="main">
-      <BrandLockup size="md" />
-      <div className="w-full max-w-md"><BrandCard>
+    <BrandBoard as="main" sheet>
         <div className="flex flex-col gap-5">
           <BrandHeading>Install the {info.systemArchLabel} version of OpenLearn</BrandHeading>
           <dl className="grid grid-cols-2 gap-3 text-sm">
@@ -121,7 +119,6 @@ export function ArchitectureMismatchGate({ children }: ArchitectureMismatchGateP
           </div>
           <p className="font-mono text-xs text-[#5A645F]">v{info.version} · {platformLabel(info.platform)} · {info.systemArch}</p>
         </div>
-      </BrandCard></div>
     </BrandBoard>
   );
 }

@@ -92,6 +92,7 @@ function RecoveryScreen({ crash }: { crash: CrashDetails }) {
     <BrandBoard role="alert" sheet>
         <div className="flex flex-col gap-6 text-sm">
           <BrandHeading>OpenLearn hit an unexpected error</BrandHeading>
+          <p data-crash-message="" className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[#E4DECF] bg-white p-3 font-mono text-xs text-[#1B2320]">{crash.message}</p>
           <div>
             <button type="button" className={BRAND_BUTTON_PRIMARY} onClick={() => window.location.reload()}>
               Reload
@@ -109,7 +110,6 @@ function RecoveryScreen({ crash }: { crash: CrashDetails }) {
             </button>
             {open ? (
               <div className="flex flex-col gap-3 rounded-xl border border-[#E4DECF] bg-white p-3 text-xs">
-                <p className="break-words font-medium">{crash.message}</p>
                 {crash.stack ? (
                   <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-[#5A645F]">{crash.stack}</pre>
                 ) : null}

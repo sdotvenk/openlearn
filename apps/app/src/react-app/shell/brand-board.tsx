@@ -66,10 +66,12 @@ export function BrandSheet({ children }: { children: ReactNode }) {
 
 export function BrandStatus({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6">
-      <div className="self-center"><BrandMark size={64} /></div>
-      <BrandProgress />
-      <div className="flex flex-col items-center gap-2">{children}</div>
+    <div className="relative flex flex-1 items-center justify-center px-6">
+      <div className="flex flex-col items-center gap-7">
+        <div className="self-center"><BrandMark size={128} /></div>
+        <BrandProgress />
+      </div>
+      <div className="absolute inset-x-0 top-1/2 mt-[118px] flex flex-col items-center gap-2">{children}</div>
     </div>
   );
 }

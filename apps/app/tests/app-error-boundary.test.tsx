@@ -43,7 +43,7 @@ test("a captured error renders the recovery screen with the details collapsed", 
   expect(html).toContain('aria-expanded="false"');
   expect(html).toContain("Technical details");
   // Progressive disclosure: the raw payload and its actions wait behind the toggle.
-  expect(html).not.toContain("render exploded");
+  expect(html).toContain("render exploded");
   expect(html).not.toContain("session-route.tsx:1797");
   expect(html).not.toContain("Copy details");
   expect(html).not.toContain("Open logs folder");
@@ -183,7 +183,7 @@ test("revealed DOM redacts complete quoted assignments in a caught error message
     await act(async () => { toggle.click(); });
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const stack = container.querySelector("pre");
-    const message = stack?.previousElementSibling;
+    const message = container.querySelector("[data-crash-message]");
     expect(message?.textContent).toContain("Recovery failed:");
     expect(message?.textContent).toContain("status=502");
     expect(stack?.textContent).toContain("Error: recovery trace");
@@ -328,7 +328,7 @@ test.each(["ready", "error"])("pending startup remains actionable and settles to
     } else {
       expect(container.textContent).toContain("OpenLearn hit an unexpected error");
       expect(container.textContent).toContain("Reload");
-      expect(container.textContent).not.toContain("bootstrap IPC failed");
+      expect(container.textContent).toContain("bootstrap IPC failed");
       expect(mounted).toBe(0);
     }
     expect(window.location.hash).toBe(hash);

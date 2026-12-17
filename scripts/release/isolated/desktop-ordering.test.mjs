@@ -6,7 +6,7 @@ import { compareReleaseVersions, validateOrderingWindow } from "./identity.mjs";
 const isolated = "0.18.77-iso.1";
 const successor = "0.18.77";
 const previous = "0.18.76";
-const downloadUrl = "https://github.com/different-ai/openwork/releases/download";
+const downloadUrl = "https://github.com/sdotvenk/openlearn/releases/download";
 const notNewer = /Target update version must be newer than the installed version/;
 
 test("the stable successor can update an installed isolated build", () => {

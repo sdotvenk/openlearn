@@ -46,7 +46,7 @@ for (const prebuilt of [false, true]) {
     write(`${fixtures}/electron-build.mjs`);
     copyFileSync(new URL("./electron-build.mjs", import.meta.url), build);
     write(`${fixtures}/prepare-server-constants.mjs`, "export function prepareServerConstants() {}");
-    for (const script of ["prepare-runtime-node-modules.test", "prepare-packaged-sandbox-image.test", "packaged-runtime-dependencies.test", "packaged-native-signing.test", "prepare-sidecar", "prepare-computer-use-helper", "prepare-dictation-helper", "prepare-packaged-sandbox-image", "prepare-desktop-free-release", "check-electron-bridge"]) {
+    for (const script of ["prepare-runtime-node-modules.test", "prepare-packaged-sandbox-image.test", "packaged-runtime-dependencies.test", "packaged-native-signing.test", "check-packaged-imports.test", "check-packaged-imports", "prepare-sidecar", "prepare-computer-use-helper", "prepare-dictation-helper", "prepare-packaged-sandbox-image", "prepare-desktop-free-release", "check-electron-bridge"]) {
       write(`${fixtures}/${script}.mjs`);
     }
     write("apps/desktop/electron/entry.mjs");

@@ -8,7 +8,7 @@
     ".": {
       "types": "./src/index.ts",
       "development": "./src/index.ts",
-      "default": "./src/index.ts"
+      "default": "./dist/index.js"
     },
     "./view-html": {
       "types": "./dist/view-html.d.ts",
@@ -17,7 +17,7 @@
     "./canvas-runner": {
       "types": "./src/canvas-runner.ts",
       "development": "./src/canvas-runner.ts",
-      "default": "./src/canvas-runner.ts"
+      "default": "./dist/canvas-runner.js"
     },
     "./view": {
       "types": "./src/view/spec-view.tsx",

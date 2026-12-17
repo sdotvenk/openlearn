@@ -46,7 +46,7 @@ function writeSentryBuildConfig() {
   writeFileSync(sentryBuildConfigPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
 }
 
-run(nodeCmd, ["--test", ...["prepare-runtime-node-modules.test.mjs", "prepare-packaged-sandbox-image.test.mjs", "packaged-runtime-dependencies.test.mjs", "packaged-native-signing.test.mjs"].map((name) => resolve(__dirname, name))], desktopRoot);
+run(nodeCmd, ["--test", ...["prepare-runtime-node-modules.test.mjs", "prepare-packaged-sandbox-image.test.mjs", "packaged-runtime-dependencies.test.mjs", "packaged-native-signing.test.mjs", "check-packaged-imports.test.mjs"].map((name) => resolve(__dirname, name))], desktopRoot);
 run(nodeCmd, [resolve(__dirname, "prepare-sidecar.mjs"), "--force", "--outdir", electronSidecarDir], desktopRoot);
 // CI restores helpers for the exact native sources and toolchain. Their own
 // fingerprints still rebuild changed sources or missing outputs on a cache miss.
@@ -89,6 +89,9 @@ prepareServerConstants(serverDistDir, resolve(repoRoot, "constants.json"));
 rmSync(packagedServerRoot, { recursive: true, force: true });
 cpSync(serverDistDir, resolve(packagedServerRoot, "dist"), { recursive: true });
 copyFileSync(resolve(repoRoot, "apps", "server", "package.json"), resolve(packagedServerRoot, "package.json"));
+// Fail here, not in the installed app, when the server or main process
+// imports a package the packaged runtime does not ship.
+run(nodeCmd, [resolve(__dirname, "check-packaged-imports.mjs")], desktopRoot);
 for (const fileName of readdirSync(electronRoot).filter((name) => name.endsWith(".mjs")).sort()) {
   run(nodeCmd, ["--check", resolve(electronRoot, fileName)], repoRoot);
 }

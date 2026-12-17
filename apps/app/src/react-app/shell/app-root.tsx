@@ -62,7 +62,6 @@ import { SessionRoute } from "./session-route";
 import { DesktopUpdaterProvider, useDesktopUpdater } from "../domains/settings/state/desktop-updater-provider";
 import { SettingsRoute } from "./settings-route";
 import { ShellConfigProvider } from "./shell-config";
-import { WelcomeRoute } from "./welcome-route";
 import { readOrgSelectionPending } from "../../app/lib/den-sign-in-intent";
 import { readSignInReturnTarget, resolvePostHandoffRoute, shouldHandleSignInReturnAttempt } from "../../app/lib/den-sign-in-return";
 import { completeSignInReturn } from "../domains/cloud/sign-in-return";
@@ -533,9 +532,7 @@ export function AppRoot() {
               <Route
                 path="/welcome"
                 element={
-                  <DevProfiler id="WelcomeRoute">
-                    {isDesktopRuntime() ? <Navigate to="/session" replace /> : <WelcomeRoute />}
-                  </DevProfiler>
+<Navigate to="/session" replace />
                 }
               />
 

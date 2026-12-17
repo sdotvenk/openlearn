@@ -1,7 +1,7 @@
 import { ACCENT_SWATCHES, BOARD_SWATCHES, PALETTES, formatHour, type FontPair, type Mode, type NightPage, type Phase, type Theme } from "./theme.js"
 
 const FONT_LABELS: Record<FontPair, { label: string }> = {
-  "grotesque-serif": { label: "Grotesque and serif" },
+  "grotesque-serif": { label: "Literata" },
   sans: { label: "All sans" },
   mono: { label: "Lab notebook" },
 }

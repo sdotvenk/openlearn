@@ -64,7 +64,7 @@ const scratch = computer("scratch", "Scratch VM", {
 });
 const denLaptop = computer("den-laptop", "Den laptop", {
   online: false, selectable: false, unavailableCode: "offline", lastActiveAt: daysAgo(1),
-  unavailableReason: "Not ready to take work. Open OpenWork on Den laptop, check that it is signed in and online, then try again.",
+  unavailableReason: "Not ready to take work. Open OpenLearn on Den laptop, check that it is signed in and online, then try again.",
 });
 const computers = [studio, sandbox, laptop, travel, build, lab, scratch, denLaptop];
 
@@ -171,7 +171,7 @@ test("the collapsed picker lists only ready computers, the offline laptop, and t
   expect(offlineRow.getAttribute("aria-describedby")).toBeNull();
   expect(element(moreSelector, popup).textContent).toBe("Show 1 more");
   expect(element(addSelector, popup).textContent).toBe("Add a computer…");
-  for (const name of [laptop.name, travel.name, lab.name, scratch.name, "Needs setup", "open Settings > Devices", "Choose \"Allow access\"", denLaptop.unavailableReason ?? "Open OpenWork"]) {
+  for (const name of [laptop.name, travel.name, lab.name, scratch.name, "Needs setup", "open Settings > Devices", "Choose \"Allow access\"", denLaptop.unavailableReason ?? "Open OpenLearn"]) {
     expect(popup.textContent).not.toContain(name);
   }
   expect(popup.querySelector('[data-testid="composer-computer-action"], [data-testid="composer-computer-detail"]')).toBeNull();
@@ -224,7 +224,7 @@ test("tools mode shows a compact notice, checks Studio Mac, and allows switching
   expect(popup.querySelectorAll(noticeSelector)).toHaveLength(1);
   const notice = element(noticeSelector, popup);
   const settings = element('[data-testid="composer-computer-open-sandbox-settings"]', notice);
-  expect(notice.textContent).toBe("OpenWork Sandbox is onSandbox settings");
+  expect(notice.textContent).toBe("OpenLearn Sandbox is onSandbox settings");
   expect(settings.getAttribute("role")).toBe("menuitem");
   expect(option(popup, studio.id).getAttribute("aria-checked")).toBe("true");
   const row = option(popup, sandbox.id);

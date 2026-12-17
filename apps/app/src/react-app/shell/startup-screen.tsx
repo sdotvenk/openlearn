@@ -1,24 +1,19 @@
 /** @jsxImportSource react */
 import { use, type ReactNode } from "react";
 import { isOpenworkGatewayRuntime } from "@/app/lib/gateway-runtime";
+import { BRAND, BRAND_BUTTON_QUIET, BrandBoard, BrandLockup } from "./brand-board";
 import { WebStartupScreen } from "./workspace-startup-status";
 
-export function StartupScreen({ message = "Starting OpenWork" }: { message?: string }) {
+export function StartupScreen({ message = "Starting OpenLearn" }: { message?: string }) {
   if (isOpenworkGatewayRuntime()) return <WebStartupScreen message={message} />;
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-dls-surface p-6 text-dls-primary">
-      <div className="flex max-w-sm flex-col items-center gap-4 text-center text-sm">
-        <p role="status" aria-live="polite">{message}</p>
-        <p className="text-dls-secondary">If startup does not finish, reload to try again.</p>
-        <button
-          type="button"
-          className="rounded-md border border-dls-border px-3 py-2 font-medium"
-          onClick={() => window.location.reload()}
-        >
-          Reload
-        </button>
+    <BrandBoard>
+      <BrandLockup size="lg" />
+      <div className="flex flex-col items-center gap-5">
+        <p role="status" aria-live="polite" className="text-sm" style={{ color: BRAND.chalkDim }}>{message}</p>
+        <button type="button" className={BRAND_BUTTON_QUIET} onClick={() => window.location.reload()}>Reload</button>
       </div>
-    </div>
+    </BrandBoard>
   );
 }
 

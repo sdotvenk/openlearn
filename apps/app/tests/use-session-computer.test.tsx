@@ -712,7 +712,7 @@ test("keeps showing where a bound chat runs, locked, when the computers can no l
   expect(view.target.selectedId).toBe(studio.id);
   expect(view.target).toMatchObject({
     lockedCode: "unverified",
-    lockedReason: "OpenWork couldn't check your computers. This chat still runs on Studio Mac.",
+    lockedReason: "OpenLearn couldn't check your computers. This chat still runs on Studio Mac.",
   });
   await view.select(THIS_COMPUTER_ID);
   expect(client.setSessionComputer).not.toHaveBeenCalled();
@@ -726,7 +726,7 @@ test("an unverified list takes precedence over a previous server lock and a busy
   await act(async () => view.target.refresh());
   expect(view.target).toMatchObject({
     lockedCode: "unverified",
-    lockedReason: "OpenWork couldn't check your computers. This chat still runs on Studio Mac.",
+    lockedReason: "OpenLearn couldn't check your computers. This chat still runs on Studio Mac.",
   });
 });
 

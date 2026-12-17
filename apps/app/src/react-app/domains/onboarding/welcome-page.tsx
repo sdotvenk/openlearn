@@ -3,15 +3,13 @@ import { useEffect, type Ref } from "react";
 
 import { t } from "../../../i18n";
 import { useBootState } from "../../shell/boot-state";
-import { resolveExtensionIconSrc } from "@/react-app/design-system/extension-icon-src";
 import {
   Page,
   PageTitlebarRegion,
 } from "@/components/page";
-import { DitherBackdrop } from "@/components/dither-backdrop";
+import { BrandBoard, BrandCard, BrandHeading, BrandLockup } from "../../shell/brand-board";
 import { Button } from "@/components/ui/button";
 import { ScrollArea, ScrollAreaViewport } from "@/components/ui/scroll-area";
-import { useShellConfig } from "../../shell/shell-config";
 
 type WelcomePageProps = {
   ref?: Ref<HTMLDivElement>;
@@ -40,8 +38,6 @@ export function WelcomePage({
   onTeamSignIn,
   onJoinOrganization,
 }: WelcomePageProps) {
-  const { config: shellConfig } = useShellConfig();
-  const appName = shellConfig.appName;
   const { markRouteReady } = useBootState();
 
   useEffect(() => {
@@ -54,41 +50,17 @@ export function WelcomePage({
 
       <ScrollArea className="relative z-10">
         <ScrollAreaViewport>
-          <div className="relative flex min-h-dvh items-center justify-center px-6 py-16">
-            <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.1] dark:invert">
-              <DitherBackdrop />
-            </div>
+          <BrandBoard>
+            <BrandLockup size="lg" />
+            <div className="w-full max-w-[520px]"><BrandCard className="sm:p-10">
+              <BrandHeading>{t("welcome.title")}</BrandHeading>
 
-            <div className="relative z-10 w-full max-w-[720px] rounded-3xl border border-border bg-background px-8 pb-12 pt-10 sm:px-16 sm:pb-16 sm:pt-14">
-              <div className="flex items-center gap-2.5">
-                <img
-                  src={resolveExtensionIconSrc("/openwork-mark.svg")}
-                  alt=""
-                  width={26}
-                  height={26}
-                  className="shrink-0 dark:invert"
-                  aria-hidden="true"
-                />
-                <span className="text-[15px] font-semibold tracking-tight text-foreground">
-                  {appName}
-                </span>
-              </div>
-
-              <div className="mt-10 flex flex-col gap-2.5 sm:mt-14">
-                <h1 className="text-[30px] font-semibold leading-[38px] tracking-[-0.03em] text-foreground sm:text-[38px] sm:leading-[46px]">
-                  {t("welcome.title")}
-                </h1>
-                <p className="text-[15px] leading-[23px] text-muted-foreground">
-                  {t("welcome.subtitle")}
-                </p>
-              </div>
-
-              <div className="mt-11 flex flex-col gap-3">
+              <div className="mt-8 flex flex-col gap-3">
                 {onTeamSignIn ? (
                   <Button
                     type="button"
                     size="lg"
-                    className="h-12 w-full text-[15px] font-semibold"
+                    className="h-12 w-full rounded-full bg-[#F0A23A] text-[15px] font-semibold text-[#1B2320] hover:bg-[#F8BD5E]"
                     onClick={onTeamSignIn}
                     disabled={busy}
                     data-testid="welcome-team-signin"
@@ -101,7 +73,7 @@ export function WelcomePage({
                   type="button"
                   size="lg"
                   variant={onTeamSignIn ? "outline" : "default"}
-                  className="h-12 w-full text-[15px] font-medium"
+                  className={`h-12 w-full rounded-full text-[15px] font-semibold ${onTeamSignIn ? "" : "bg-[#F0A23A] text-[#1B2320] hover:bg-[#F8BD5E]"}`}
                   onClick={onGetStarted}
                   disabled={busy}
                   data-testid="welcome-use-without-cloud"
@@ -114,15 +86,12 @@ export function WelcomePage({
                 <div className="pt-2">
                   <button
                     type="button"
-                    className="w-full rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+                    className="w-full rounded-lg px-3 py-2 text-center text-sm text-[#5A645F] transition-colors hover:bg-[#E4DECF]/50 hover:text-[#1B2320]"
                     onClick={onJoinOrganization}
                     data-testid="welcome-join-org"
                   >
-                    <span className="font-medium text-foreground/90">
+                    <span className="font-medium">
                       {t("welcome.join_org")}
-                    </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {t("welcome.join_org_subtitle")}
                     </span>
                   </button>
                 </div>
@@ -153,8 +122,8 @@ export function WelcomePage({
                   </div>
                 ) : null}
               </div>
-            </div>
-          </div>
+            </BrandCard></div>
+          </BrandBoard>
         </ScrollAreaViewport>
       </ScrollArea>
     </Page>

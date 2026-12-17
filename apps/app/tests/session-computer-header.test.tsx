@@ -56,7 +56,7 @@ const ownedVm: PickerComputer = {
   selectable: false, unavailableCode: "computer_not_allowed", canAllowAccess: true,
 };
 const sandboxLock = {
-  lockedCode: "local_sandbox", lockedReason: "OpenWork Sandbox is on for every chat.", sandboxMode: "tools",
+  lockedCode: "local_sandbox", lockedReason: "OpenLearn Sandbox is on for every chat.", sandboxMode: "tools",
 } as const;
 
 function makeTarget(overrides: Partial<SessionComputerTarget> = {}): SessionComputerTarget {
@@ -163,8 +163,8 @@ async function press(target: Element, key: string) {
 }
 
 test.each([
-  { connection: "connected", status: "OpenWork is connected" },
-  { connection: "disconnected", status: "OpenWork is not connected" },
+  { connection: "connected", status: "OpenLearn is connected" },
+  { connection: "disconnected", status: "OpenLearn is not connected" },
 ] as const)("the $connection picker appears in the header slot, not the chat surface", async ({ connection, status }) => {
   await mount()(<HeaderScene connection={connection} target={makeTarget()} />);
   const trigger = slotTrigger();
@@ -268,7 +268,7 @@ function expectSettingsLocation(workspaceId: string, tab: "permissions" | "devic
 }
 
 test.each(settingsCases)("a sandbox lock explains why and opens workspace Permissions $context", async ({ workspaceId, destination }) => {
-  const lockedReason = "OpenWork Sandbox is on, so this chat stays on this computer.";
+  const lockedReason = "OpenLearn Sandbox is on, so this chat stays on this computer.";
   await mount()(<HeaderScene workspaceId={workspaceId} target={makeTarget({ lockedCode: "local_sandbox", lockedReason })} />);
   const menu = await openMenu(slotTrigger());
   const item = element('[data-testid="composer-computer-open-sandbox-settings"]', menu);
@@ -357,7 +357,7 @@ test.each([
   await mount()(<HeaderScene target={target} />);
   const trigger = slotTrigger();
   const dialog = await chooseSandboxTarget(computer.id);
-  expect(element('[data-slot="alert-dialog-title"]', dialog).textContent).toBe("Turn off OpenWork Sandbox?");
+  expect(element('[data-slot="alert-dialog-title"]', dialog).textContent).toBe("Turn off OpenLearn Sandbox?");
   expect(element('[data-slot="alert-dialog-description"]', dialog).textContent).toContain(text);
   expect(element(slotSelector("primary")).contains(dialog)).toBe(false);
   expect(document.activeElement).toBe(dialogButton(dialog, "Cancel"));
@@ -401,12 +401,12 @@ test("confirming a sandbox switch runs once, keeps focus, and blocks cancellatio
   expect(document.querySelector(sandboxDialogSelector)).toBe(dialog);
   await act(async () => { result.resolve("pending"); });
   expect(document.querySelector(sandboxDialogSelector)).toBeNull();
-  expect(toast).toHaveBeenCalledWith("Saved. OpenWork Sandbox turns off when current tasks finish. Pick the computer again after that.");
+  expect(toast).toHaveBeenCalledWith("Saved. OpenLearn Sandbox turns off when current tasks finish. Pick the computer again after that.");
 });
 
 test.each([
-  { outcome: "required", message: "Your organization requires OpenWork Sandbox, so this chat can't run on another computer. Only an admin can change that." },
-  { outcome: "off", message: "OpenWork Sandbox is now off. Pick the computer again." },
+  { outcome: "required", message: "Your organization requires OpenLearn Sandbox, so this chat can't run on another computer. Only an admin can change that." },
+  { outcome: "off", message: "OpenLearn Sandbox is now off. Pick the computer again." },
   { outcome: "busy", message: "Wait for this chat to finish before changing where it runs." },
 ] as const)("a $outcome sandbox-switch outcome closes confirmation and shows its toast", async ({ outcome, message }) => {
   const switchFromSandbox = mock<SessionComputerTarget["switchFromSandbox"]>().mockResolvedValue(outcome);
@@ -427,7 +427,7 @@ test("a rejected sandbox-settings write closes confirmation and shows a failure 
   const dialog = await chooseSandboxTarget(laptop.id);
   await click(dialogButton(dialog, "Turn off and switch"));
   expect(document.querySelector(sandboxDialogSelector)).toBeNull();
-  expect(toastError).toHaveBeenCalledWith("OpenWork couldn't turn off OpenWork Sandbox. Try again.");
+  expect(toastError).toHaveBeenCalledWith("OpenLearn couldn't turn off OpenLearn Sandbox. Try again.");
 });
 
 test("sandbox confirmation distinguishes same-name cloud computers and can scroll in a short viewport", async () => {

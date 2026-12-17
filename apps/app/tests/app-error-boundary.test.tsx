@@ -38,7 +38,7 @@ test("a captured error renders the recovery screen with the details collapsed", 
   error.stack = "Error: render exploded\n    at sessionRoute (session-route.tsx:1797)";
   const html = renderFallback(error);
 
-  expect(html).toContain("OpenWork hit an unexpected error");
+  expect(html).toContain("OpenLearn hit an unexpected error");
   expect(html).toContain("Reload");
   expect(html).toContain('aria-expanded="false"');
   expect(html).toContain("Technical details");
@@ -60,7 +60,7 @@ test("the copy payload carries message, stack, app version and distribution flav
   const report = buildCrashReport(describeCrash(error), context);
 
   expect(report.split("\n\n")).toEqual([
-    "OpenWork 0.18.44 (desktop, enterprise)",
+    "OpenLearn 0.18.44 (desktop, enterprise)",
     "Local context is missing",
     error.stack,
   ]);
@@ -68,7 +68,7 @@ test("the copy payload carries message, stack, app version and distribution flav
 
 test("the copy payload omits an empty stack", () => {
   expect(buildCrashReport({ message: "plain", stack: "" }, context)).toBe(
-    "OpenWork 0.18.44 (desktop, enterprise)\n\nplain",
+    "OpenLearn 0.18.44 (desktop, enterprise)\n\nplain",
   );
 });
 
@@ -229,7 +229,7 @@ test("Copy details writes redacted quoted assignments from a caught error to the
     const payload = writeText.mock.calls[0][0];
     const parts = payload.split("\n\n");
     expect(parts).toHaveLength(3);
-    expect(parts[0]).toContain("OpenWork ");
+    expect(parts[0]).toContain("OpenLearn ");
     expect(parts[1]).toContain("Recovery failed:");
     expect(parts[1]).toContain("status=502");
     expect(parts[2]).toContain("Error: recovery trace");
@@ -269,7 +269,7 @@ test("the architecture check shows progress without mounting the gated applicati
         <ArchitectureMismatchGate><p>private workspace</p></ArchitectureMismatchGate>
       </BootStateProvider>,
     );
-    expect(html).toContain("Checking this OpenWork installation");
+    expect(html).toContain("Checking this OpenLearn installation");
     expect(html).toContain("Reload");
     expect(html).not.toContain("private workspace");
   } finally {
@@ -310,7 +310,7 @@ test.each(["ready", "error"])("pending startup remains actionable and settles to
         </StrictMode>,
       );
     });
-    expect(container.textContent).toContain("Starting OpenWork");
+    expect(container.textContent).toContain("Starting OpenLearn");
     expect(mounted).toBe(0);
     const retry = container.querySelector("button");
     expect(retry?.textContent).toBe("Reload");
@@ -321,12 +321,12 @@ test.each(["ready", "error"])("pending startup remains actionable and settles to
       if (outcome === "ready") startup.resolve(<Session />);
       else startup.reject(new Error("bootstrap IPC failed"));
     });
-    expect(container.textContent).not.toContain("Starting OpenWork");
+    expect(container.textContent).not.toContain("Starting OpenLearn");
     if (outcome === "ready") {
       expect(container.textContent).toBe("restored thread");
       expect(mounted).toBeGreaterThan(0);
     } else {
-      expect(container.textContent).toContain("OpenWork hit an unexpected error");
+      expect(container.textContent).toContain("OpenLearn hit an unexpected error");
       expect(container.textContent).toContain("Reload");
       expect(container.textContent).not.toContain("bootstrap IPC failed");
       expect(mounted).toBe(0);

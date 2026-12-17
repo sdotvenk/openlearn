@@ -243,7 +243,7 @@ test("a rejected grant keeps the confirmation open and shows an inline error wit
   const confirm = button("Allow access");
   await act(async () => { confirm.focus(); confirm.click(); });
   await act(async () => { result.reject(new Error("Grant failed")); });
-  expect(element('[role="alert"]').textContent).toBe("OpenWork couldn't allow access. Try again.");
+  expect(element('[role="alert"]').textContent).toBe("OpenLearn couldn't allow access. Try again.");
   expect(document.activeElement).toBe(confirm);
   expect(confirm.getAttribute("aria-busy")).toBe("false");
   expect(folderField().readOnly).toBe(false);

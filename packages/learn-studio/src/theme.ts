@@ -1,8 +1,9 @@
 import { useEffect, useState, type CSSProperties } from "react"
 import { z } from "zod"
-import grotesqueUrl from "@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2?url"
-import serifUrl from "@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2?url"
-import serifItalicUrl from "@fontsource-variable/newsreader/files/newsreader-latin-wght-italic.woff2?url"
+import uiUrl from "@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2?url"
+import serifUrl from "@fontsource-variable/literata/files/literata-latin-wght-normal.woff2?url"
+import serifItalicUrl from "@fontsource-variable/literata/files/literata-latin-wght-italic.woff2?url"
+import headUrl from "@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2?url"
 import monoUrl from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url"
 
 export type Palette = {
@@ -21,7 +22,7 @@ export type Palette = {
   tileB: string
 }
 
-const SLATE: Palette = { name: "Slate and chalk", paper: "#F7F3E8", card: "#FFFFFF", ink: "#1B2320", muted: "#5A645F", line: "#E4DECF", board: "#1F3A35", chalk: "#F5F1E6", chalkDim: "#9DB5AE", accent: "#FFC53D", accentInk: "#1B2320", tileA: "#2F5FD0", tileB: "#E8553B" }
+const SLATE: Palette = { name: "Slate and chalk", paper: "#F7F3E8", card: "#FFFFFF", ink: "#1B2320", muted: "#5A645F", line: "#E4DECF", board: "#1F3A35", chalk: "#F5F1E6", chalkDim: "#9DB5AE", accent: "#F0A23A", accentInk: "#1B2320", tileA: "#2F5FD0", tileB: "#E8553B" }
 
 export const PALETTES: Palette[] = [
   SLATE,
@@ -38,7 +39,7 @@ export const PALETTES: Palette[] = [
 export const UNIT_COLORS = ["#FFC53D", "#4D8BFF", "#2EBD85", "#FF6B4A", "#A57BFF", "#22C3CF", "#F25CA2", "#FF9F1C"]
 
 export const BOARD_SWATCHES = ["#1F3A35", "#1C4596", "#1C5238", "#7A1F35", "#0F3D6E", "#3B2F8F", "#232A5C", "#2B2B2B"]
-export const ACCENT_SWATCHES = ["#FFC53D", "#FF5E9C", "#2EBD85", "#22C3CF", "#FF9F1C", "#F2B705"]
+export const ACCENT_SWATCHES = ["#F0A23A", "#FFC53D", "#FF5E9C", "#2EBD85", "#22C3CF", "#FF9F1C", "#F2B705"]
 
 const NIGHT_PAGES = {
   warm: { paper: "#1C2126", card: "#232A30", ink: "#E6E9EC", muted: "#9AA3AB", line: "#323B43", chalk: "#E6E9EC", chalkDim: "#78858F", board: "#0E1215" },
@@ -122,10 +123,14 @@ export function resolveColors(choice: ThemeChoice, amount: number): Colors {
   return { ...resolved, units: UNIT_COLORS }
 }
 
-const FONT_STACKS: Record<FontPair, { ui: string; read: string }> = {
-  "grotesque-serif": { ui: "'Bricolage Grotesque', system-ui, sans-serif", read: "'Newsreader', ui-serif, Georgia, serif" },
-  sans: { ui: "'Bricolage Grotesque', system-ui, sans-serif", read: "'Bricolage Grotesque', system-ui, sans-serif" },
-  mono: { ui: "'Bricolage Grotesque', system-ui, sans-serif", read: "'JetBrains Mono', ui-monospace, monospace" },
+const UI_STACK = "'Atkinson Hyperlegible Next', system-ui, sans-serif"
+const READ_STACK = "'Literata', ui-serif, Georgia, serif"
+const HEAD_STACK = "'Fraunces', 'Literata', ui-serif, Georgia, serif"
+
+const FONT_STACKS: Record<FontPair, { ui: string; read: string; head: string }> = {
+  "grotesque-serif": { ui: UI_STACK, read: READ_STACK, head: HEAD_STACK },
+  sans: { ui: UI_STACK, read: UI_STACK, head: UI_STACK },
+  mono: { ui: UI_STACK, read: "'JetBrains Mono', ui-monospace, monospace", head: UI_STACK },
 }
 
 export function cssVariables(colors: Colors, amount: number, fonts: FontPair): Record<string, string> {
@@ -147,6 +152,7 @@ export function cssVariables(colors: Colors, amount: number, fonts: FontPair): R
     "--shadow": dark ? "0 18px 44px rgba(0,0,0,0.5)" : "0 18px 44px rgba(0,0,0,0.22)",
     "--font-ui": FONT_STACKS[fonts].ui,
     "--font-read": FONT_STACKS[fonts].read,
+    "--font-head": FONT_STACKS[fonts].head,
     "--font-mono": "'JetBrains Mono', ui-monospace, monospace",
     "--ink": colors.ink,
     "--muted": colors.muted,
@@ -167,9 +173,10 @@ export function cssVariables(colors: Colors, amount: number, fonts: FontPair): R
 }
 
 export const FONT_FACES = `
-@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-display: swap; font-weight: 200 800; src: url(${grotesqueUrl}) format('woff2'); }
-@font-face { font-family: 'Newsreader'; font-style: normal; font-display: swap; font-weight: 200 800; src: url(${serifUrl}) format('woff2'); }
-@font-face { font-family: 'Newsreader'; font-style: italic; font-display: swap; font-weight: 200 800; src: url(${serifItalicUrl}) format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible Next'; font-style: normal; font-display: swap; font-weight: 200 800; src: url(${uiUrl}) format('woff2'); }
+@font-face { font-family: 'Literata'; font-style: normal; font-display: swap; font-weight: 200 900; src: url(${serifUrl}) format('woff2'); }
+@font-face { font-family: 'Literata'; font-style: italic; font-display: swap; font-weight: 200 900; src: url(${serifItalicUrl}) format('woff2'); }
+@font-face { font-family: 'Fraunces'; font-style: normal; font-display: swap; font-weight: 100 900; src: url(${headUrl}) format('woff2'); }
 @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-display: swap; font-weight: 100 800; src: url(${monoUrl}) format('woff2'); }
 `
 
@@ -180,7 +187,7 @@ export function chapterThemeCss(variables: Record<string, string>): string {
 :root { ${declarations} color-scheme: ${variables["color-scheme"] ?? "light"}; }
 html { background: var(--paper); }
 body { background: var(--paper); color: var(--ink); font-family: var(--font-read); font-size: 19px; line-height: 1.7; max-width: 42rem; padding: 40px 44px 96px; transition: background-color 900ms ease, color 900ms ease; }
-h1, h2, h3, h4 { font-family: var(--font-read); font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; }
+h1, h2, h3, h4 { font-family: var(--font-head); font-weight: 600; letter-spacing: -0.01em; line-height: 1.15; }
 h1 { font-size: 2.1em; margin: 0.2em 0 0.6em; }
 h2 { font-size: 1.45em; }
 ::selection { background: color-mix(in srgb, var(--hl) 55%, transparent); }

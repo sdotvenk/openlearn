@@ -8,7 +8,7 @@ import { useDesktopConfig } from "@/react-app/domains/cloud/desktop-config-provi
 import { bootOverlayCanHide, useBootState, useBootOverlayVisible } from "./boot-state";
 import { useCloudWorkspaceStatus } from "./cloud-workspace-overlay";
 import { shouldSuppressBootOverlayForGateway } from "./cloud-workspace-status";
-import { OwDotTicker } from "./dot-ticker";
+import { BOARD_STYLE, BRAND, BRAND_BUTTON_PAPER, BRAND_BUTTON_PRIMARY, BRAND_BUTTON_QUIET, BrandLockup } from "./brand-board";
 import { useOrgOnboardingOnScreen } from "./org-onboarding-visibility";
 
 async function loadRecoveryPolicy(
@@ -98,28 +98,25 @@ export function LoadingOverlay() {
   if (!visible || ((permissionsOnScreen || suppressForGateway || orgOnboardingOnScreen) && !error)) return null;
 
   const fading = bootOverlayCanHide(phase, routeReady);
-  const primary = "rounded-md bg-dls-accent px-3 py-2 font-medium text-[var(--dls-accent-fg)] disabled:opacity-50";
-  const secondary = "rounded-md border border-dls-border px-3 py-2 font-medium text-dls-primary disabled:opacity-50";
+  const primary = BRAND_BUTTON_PRIMARY;
+  const secondary = BRAND_BUTTON_PAPER;
 
   return (
     <div
-      className={`pointer-events-auto fixed inset-0 z-[1000] flex items-center justify-center bg-dls-surface transition-opacity duration-[160ms] ${
+      className={`pointer-events-auto fixed inset-0 z-[1000] flex flex-col items-center justify-center gap-8 transition-opacity duration-[160ms] ${
         fading ? "opacity-0" : "opacity-100"
       }`}
+      style={BOARD_STYLE}
       aria-live="polite"
       aria-busy={!fading && !error}
       role="status"
     >
-      <div className="flex w-full max-w-[320px] flex-col items-center gap-4 px-6 text-center">
+      <BrandLockup size={error ? "md" : "lg"} />
+      <div className={`flex w-full flex-col items-center gap-4 px-6 text-center ${error ? "max-w-[360px]" : "max-w-[320px]"}`}>
         {error ? (
-          <div className="flex w-full flex-col gap-3 text-[12px] leading-5">
-            <div className="text-base font-medium text-dls-primary">
-              {engineTimedOut ? "OpenWork couldn't start in time" : "OpenWork couldn't start"}
-            </div>
-            <div className="text-dls-secondary">
-              {engineTimedOut
-                ? "Your computer may be busy. Try opening the same workspace again."
-                : "Reload to try again, or return to a version that works on this computer."}
+          <div className="flex w-full flex-col gap-3 rounded-[20px] bg-[#F7F3E8] p-6 text-left text-[12px] leading-5 text-[#1B2320] shadow-[0_18px_44px_rgba(0,0,0,0.22)]">
+            <div className="font-heading text-xl font-semibold">
+              {engineTimedOut ? "OpenLearn couldn't start in time" : "OpenLearn couldn't start"}
             </div>
             <button
               type="button"
@@ -138,7 +135,7 @@ export function LoadingOverlay() {
             </button>
             <button
               type="button"
-              className="rounded-md border border-dls-border px-3 py-2 font-medium text-dls-primary"
+              className={BRAND_BUTTON_PAPER}
               onClick={() => setShowPicker((value) => !value)}
             >
               Pick another version
@@ -148,13 +145,13 @@ export function LoadingOverlay() {
                 {releases.map((release) => (
                   <div key={release.id} className="flex items-center gap-2">
                     {release.marking === "current" ? (
-                      <div className="flex-1 rounded-md border border-dls-border px-3 py-2 text-left text-dls-secondary">
+                      <div className="flex-1 rounded-md border border-[#E4DECF] px-3 py-2 text-left text-[#5A645F]">
                         {release.version}
                       </div>
                     ) : (
                       <button
                         type="button"
-                        className="flex-1 rounded-md border border-dls-border px-3 py-2 text-left text-dls-primary"
+                        className="flex-1 rounded-md border border-[#E4DECF] px-3 py-2 text-left text-[#1B2320]"
                         onClick={() => void runRecovery(
                           useRelease
                             ? () => useRelease(release.id)
@@ -164,28 +161,23 @@ export function LoadingOverlay() {
                         Use {release.version}
                       </button>
                     )}
-                    {release.marking ? <span className="text-dls-secondary">{release.marking}</span> : null}
+                    {release.marking ? <span className="text-[#5A645F]">{release.marking}</span> : null}
                   </div>
                 ))}
               </div>
             ) : null}
-            {actionState ? <div className="text-dls-secondary">{actionState}</div> : null}
-            <details className="text-left text-dls-secondary">
+            {actionState ? <div className="text-[#5A645F]">{actionState}</div> : null}
+            <details className="text-left text-[#5A645F]">
               <summary className="cursor-pointer">Technical details</summary>
               <div className="mt-2 break-words" data-testid="boot-error-detail">{error}</div>
             </details>
           </div>
         ) : (
           <>
-            <OwDotTicker size="md" />
-            <div className="text-[12px] leading-5 text-dls-secondary">
+            <div className="text-sm" style={{ color: BRAND.chalkDim }}>
               {phase === "starting-engine" && detail ? detail : message || "Preparing workspace"}
             </div>
-            <button
-              type="button"
-              className="rounded-md border border-dls-border px-3 py-2 text-sm font-medium text-dls-primary"
-              onClick={() => window.location.reload()}
-            >
+            <button type="button" className={BRAND_BUTTON_QUIET} onClick={() => window.location.reload()}>
               Reload
             </button>
           </>

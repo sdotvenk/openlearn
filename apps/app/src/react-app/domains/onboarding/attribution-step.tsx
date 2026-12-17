@@ -2,13 +2,11 @@
 import { useState, type Ref } from "react";
 
 import {
-  PageBackground,
-  PageDescription,
   PageHeader,
-  PageTitle,
   PageTitlebarRegion,
 } from "@/components/page";
 import { Button } from "@/components/ui/button";
+import { BOARD_STYLE, BrandHeading, BrandLockup } from "../../shell/brand-board";
 import { Textarea } from "@/components/ui/textarea";
 import {
   BotIcon,
@@ -29,7 +27,6 @@ export type AttributionSource =
 type AttributionOption = {
   source: AttributionSource;
   label: string;
-  description: string;
   icon: typeof BotIcon;
 };
 
@@ -37,31 +34,26 @@ const options: AttributionOption[] = [
   {
     source: "ai_assistant",
     label: "An AI assistant",
-    description: "ChatGPT, Claude, Gemini, Perplexity...",
     icon: BotIcon,
   },
   {
     source: "search",
     label: "Search",
-    description: "Google, Bing, DuckDuckGo...",
     icon: SearchIcon,
   },
   {
     source: "social",
     label: "Social media",
-    description: "X, LinkedIn, YouTube, Reddit...",
     icon: MessageCircleIcon,
   },
   {
     source: "github",
     label: "GitHub or open source community",
-    description: "Repos, stars, awesome lists...",
     icon: GithubIcon,
   },
   {
     source: "friend_or_colleague",
     label: "A friend or colleague",
-    description: "Someone recommended it directly.",
     icon: UsersIcon,
   },
 ];
@@ -77,21 +69,18 @@ export function AttributionStep({ ref, onSubmit, onSkip }: AttributionStepProps)
   const [aiPrompt, setAiPrompt] = useState("");
 
   return (
-    <div ref={ref} className="fixed inset-0 z-50 flex items-center justify-center bg-background">
-      <PageBackground />
+    <div ref={ref} className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 overflow-y-auto px-6 py-16" style={BOARD_STYLE}>
       <PageTitlebarRegion />
+      <BrandLockup size="md" />
 
-      <div className="relative z-10 mx-6 w-full max-w-md rounded-3xl border border-border bg-background px-8 py-10">
-        <PageHeader className="mb-8 text-center">
-          <PageTitle>How did you hear about OpenWork?</PageTitle>
-          <PageDescription>
-            One quick question — it helps us know where to show up.
-          </PageDescription>
+      <div className="relative z-10 w-full max-w-md rounded-[20px] bg-[#F7F3E8] px-8 py-9 text-[#1B2320] shadow-[0_18px_44px_rgba(0,0,0,0.22)]">
+        <PageHeader className="mb-7 text-center">
+          <BrandHeading>How did you hear about OpenLearn?</BrandHeading>
         </PageHeader>
 
         {aiSelected ? (
           <div className="space-y-3">
-            <div className="text-sm font-medium text-foreground">
+            <div className="text-sm font-medium text-[#1B2320]">
               What did you ask the AI?
             </div>
             <Textarea
@@ -120,7 +109,7 @@ export function AttributionStep({ ref, onSubmit, onSkip }: AttributionStepProps)
               <button
                 key={option.source}
                 type="button"
-                className="flex w-full items-start gap-4 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:bg-accent"
+                className="flex w-full items-center gap-4 rounded-xl border border-[#E4DECF] bg-white p-4 text-left transition-colors hover:border-[#F0A23A]"
                 onClick={() => {
                   if (option.source === "ai_assistant") {
                     setAiSelected(true);
@@ -129,13 +118,10 @@ export function AttributionStep({ ref, onSubmit, onSkip }: AttributionStepProps)
                   onSubmit(option.source);
                 }}
               >
-                <option.icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+                <option.icon className="size-5 shrink-0 text-[#5A645F]" />
                 <div>
-                  <div className="text-sm font-medium text-foreground">
+                  <div className="text-sm font-medium text-[#1B2320]">
                     {option.label}
-                  </div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">
-                    {option.description}
                   </div>
                 </div>
               </button>

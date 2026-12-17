@@ -26,7 +26,7 @@ function render(preview: OpencodeConnectionsPreview): string {
 }
 
 describe("the Import from OpenCode line in Settings", () => {
-  test("says how many connections are not in OpenWork and offers to import them", () => {
+  test("says how many connections are not in OpenLearn and offers to import them", () => {
     const html = render({
       source: "found",
       items: [
@@ -35,7 +35,7 @@ describe("the Import from OpenCode line in Settings", () => {
         { name: "files", kind: "local", target: "files-mcp", status: "already_present" },
       ],
     });
-    expect(html).toContain("2 connections in OpenCode are not in OpenWork");
+    expect(html).toContain("2 connections in OpenCode are not in OpenLearn");
     expect(html).toContain("notes, tracker");
     expect(html).toContain("Import from OpenCode");
     expect(html).not.toContain("files");
@@ -85,14 +85,14 @@ describe("the Import from OpenCode line in Settings", () => {
       { name: "files", status: "already_present" },
       { name: "wiki", status: "blocked", message: "Your organization does not allow this connection." },
       { name: "broken", status: "invalid", message: "It needs a command to run." },
-      { name: "db", status: "failed", message: "OpenWork could not save this connection." },
+      { name: "db", status: "failed", message: "OpenLearn could not save this connection." },
     ], (name) => states[name] ?? null)).toEqual([
       { name: "notes", detail: "Ready", blocked: false, attention: false },
       { name: "tracker", detail: "Sign in needed", blocked: false, attention: true },
       { name: "slow", detail: "Checking…", blocked: false, attention: false },
       { name: "wiki", detail: "Blocked by your organization", blocked: true, attention: true },
       { name: "broken", detail: "It needs a command to run.", blocked: false, attention: true },
-      { name: "db", detail: "OpenWork could not save this connection.", blocked: false, attention: true },
+      { name: "db", detail: "OpenLearn could not save this connection.", blocked: false, attention: true },
     ]);
   });
 });

@@ -42,7 +42,7 @@ The student can add a recipe by creating a folder here with a RECIPE.md, and opt
 Recipes shipped with the course:
 - textbook: the running textbook, with chapters in a collapsible sidebar.
 - flashcards: spaced review of the course decks.
-- explorer: an interactive model of one idea.
+- simulator: an interactive model of one idea, such as an attention map you can poke at.
 - drill: endless practice on one skill.
 
 ${BRIDGE_REFERENCE}
@@ -74,12 +74,12 @@ Keep:
 Good changes: a cloze mode, typing the answer before revealing, a mistakes-only deck, images from the course.
 `;
 
-const EXPLORER_GUIDE = `# Explorer
+const SIMULATOR_GUIDE = `# Simulator
 
 An interactive model of one idea: sliders or a draggable diagram on one side, a live plot or picture on the other, and a one-line readout of the key quantity.
 
 Shape:
-- One idea per explorer. Name it after the idea, not the technique.
+- One idea per simulator. Name it after the idea, not the technique.
 - Draw with canvas or SVG. Recompute on every input event; keep it under 16 ms.
 - Give each meaningful part data-ol-id and data-ol-label, so the student can point at it and ask.
 - Save the last settings with openlearn.save.
@@ -100,7 +100,7 @@ Shape:
 export const RECIPES: Recipe[] = [
   { id: "textbook", title: "Textbook", glyph: "T", starter: true, guide: TEXTBOOK_GUIDE, html: TEXTBOOK_HTML },
   { id: "flashcards", title: "Flashcards", glyph: "F", starter: true, guide: FLASHCARDS_GUIDE, html: FLASHCARDS_HTML },
-  { id: "explorer", title: "Explorer", glyph: "E", starter: false, guide: EXPLORER_GUIDE },
+  { id: "simulator", title: "Simulator", glyph: "S", starter: false, guide: SIMULATOR_GUIDE },
   { id: "drill", title: "Drill", glyph: "D", starter: false, guide: DRILL_GUIDE },
 ];
 

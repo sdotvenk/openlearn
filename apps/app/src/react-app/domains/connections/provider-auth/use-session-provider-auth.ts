@@ -16,6 +16,7 @@ import {
   type OrganizationModelsRefreshReason,
 } from "./managed-models-recovery";
 import { keylessProviderIds } from "./provider-policy";
+import { useProfileReady } from "@/react-app/shell/profile-setup";
 import { AUTO_PROVIDER_ID } from "@/react-app/domains/models/model-catalog";
 import { OPENWORK_MODELS_PROVIDER_ID } from "@/react-app/domains/cloud/openwork-models-promo";
 import { createSessionOpenworkServer, type SessionServerEndpoint } from "./session-openwork-server";
@@ -312,12 +313,13 @@ export function useSessionProviderAuth(input: UseSessionProviderAuthInput) {
     };
   }, [cloudProviderSyncContext, loadCloudProviderSync]);
 
+  const profileReady = useProfileReady();
   useEffect(() => {
-    if (launchSignInChecked || !selectedWorkspaceEndpoint || providers.length === 0) return;
+    if (launchSignInChecked || !profileReady || !selectedWorkspaceEndpoint || providers.length === 0) return;
     launchSignInChecked = true;
     if (!needsProviderSignIn(providers, providerConnectedIds) || store.isProviderAddRestricted()) return;
     void store.openProviderAuthModal({ returnFocusTarget: "composer" });
-  }, [providerConnectedIds, providers, selectedWorkspaceEndpoint, store]);
+  }, [profileReady, providerConnectedIds, providers, selectedWorkspaceEndpoint, store]);
 
   useCloudProviderAutoSync(refreshCloudProviderSync);
   const snapshot = useProviderAuthStoreSnapshot(store);

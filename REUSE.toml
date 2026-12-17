@@ -16,3 +16,11 @@ path = "ee/**"
 precedence = "closest"
 SPDX-FileCopyrightText = "2026-present Different AI, Inc."
 SPDX-License-Identifier = "LicenseRef-OpenWork-EE"
+
+# Provider logos copied from OpenCode's models.dev catalog by
+# scripts/ui/sync-models-dev-logos.mjs. Brand marks belong to their owners.
+[[annotations]]
+path = ["packages/ui/src/react/models-dev-logos.ts", "packages/ui/src/react/models-dev-logo-ids.ts"]
+precedence = "override"
+SPDX-FileCopyrightText = "2025 models.dev"
+SPDX-License-Identifier = "MIT"

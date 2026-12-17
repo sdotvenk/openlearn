@@ -128,3 +128,41 @@ export function providerLogoCandidates(input: {
 
   return [...new Set(candidates)];
 }
+
+const MODELS_DEV_ALIASES: Record<string, string> = {
+  "claude-agent": "anthropic",
+  bedrock: "amazon-bedrock",
+  "amazon-bedrock-mantle": "amazon-bedrock",
+  "azure-openai": "azure",
+  gemini: "google",
+  vertex: "google-vertex",
+  fireworks: "fireworks-ai",
+  together: "togetherai",
+};
+
+const MODELS_DEV_NAME_FAMILIES: Array<[RegExp, string]> = [
+  [/\bvertex\b/, "google-vertex"],
+  [/\b(?:google|gemini)\b/, "google"],
+  [/\b(?:aws|bedrock)\b/, "amazon-bedrock"],
+  [/\bazure\b/, "azure"],
+  [/\b(?:anthropic|claude)\b/, "anthropic"],
+  [/\bopenai\b/, "openai"],
+];
+
+/**
+ * The models.dev (OpenCode catalog) logo id for a provider, or null when
+ * models.dev has none. An opaque runtime id resolves through its display name.
+ */
+export function modelsDevLogoId(
+  input: { providerId?: string | null; providerName?: string | null },
+  available: ReadonlySet<string>,
+): string | null {
+  const rawId = input.providerId?.trim().toLowerCase() ?? "";
+  if (isOpaqueProviderId(rawId)) {
+    const name = input.providerName?.trim().toLowerCase() ?? "";
+    const family = MODELS_DEV_NAME_FAMILIES.find(([pattern]) => pattern.test(name))?.[1];
+    return family && available.has(family) ? family : null;
+  }
+  const id = MODELS_DEV_ALIASES[rawId] ?? rawId;
+  return available.has(id) ? id : null;
+}

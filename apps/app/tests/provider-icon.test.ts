@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 
-import { providerLogoCandidates } from "@openwork/ui/provider-icon";
+import { loadModelsDevLogos, providerLogoCandidates } from "@openwork/ui/provider-icon";
 import { OpenWorkMark, ProviderIcon } from "../src/react-app/design-system/provider-icon";
 
 function paths(markup: string) {
@@ -70,47 +70,44 @@ describe("OpenWork provider brand mark", () => {
 });
 
 describe("other provider icons", () => {
-  test.each([
-    { providerId: "openai", pathStart: "M22.28 9.82", paint: 'fill="currentColor"' },
-    { providerId: "opencode", pathStart: "M12 2L2 7l10 5 10-5-10-5Z", paint: 'stroke="currentColor"' },
-  ])("keeps $providerId's existing inline logo", ({ providerId, pathStart, paint }) => {
-    const markup = renderToStaticMarkup(createElement(ProviderIcon, { providerId }));
-    expect(markup).toContain('viewBox="0 0 24 24"');
-    expect(markup).toContain(`d="${pathStart}`);
-    expect(markup).toContain(paint);
-    expect(markup).not.toContain("<img");
-    expect(markup).not.toContain('aria-label="OpenWork"');
+  beforeAll(async () => {
+    await loadModelsDevLogos();
+  });
+
+  const fromModelsDev = (markup: string) => markup.includes('data-logo-source="models.dev"') && markup.includes("data:image/svg+xml");
+
+  test.each(["openai", "anthropic", "opencode", "google", "google-vertex", "amazon-bedrock", "azure", "mistral", "groq", "fireworks-ai"])(
+    "prefers the models.dev logo for %s", (providerId) => {
+      const markup = renderToStaticMarkup(createElement(ProviderIcon, { providerId, size: 24 }));
+      expect(fromModelsDev(markup)).toBe(true);
+      expect(markup).not.toContain("https://");
+      expect(markup).toContain("width:24px;height:24px");
+    },
+  );
+
+  test("single-colour models.dev logos follow the text colour", () => {
+    const markup = renderToStaticMarkup(createElement(ProviderIcon, { providerId: "anthropic" }));
+    expect(markup).toContain("background-color:currentColor");
+    expect(markup).toContain('aria-label="anthropic"');
   });
 
   test("Claude Code wears Anthropic's mark whatever the model is called", () => {
     const anthropic = renderToStaticMarkup(createElement(ProviderIcon, { providerId: "anthropic" }));
     const claudeCode = renderToStaticMarkup(createElement(ProviderIcon, { providerId: "claude-agent", providerName: "Claude Code" }));
     expect(claudeCode).toBe(anthropic);
-    expect(claudeCode).toContain('d="M17.304 3.541');
-    expect(claudeCode).not.toContain("<img");
   });
 
-  test("unrelated providers still use their remote image", () => {
-    const markup = renderToStaticMarkup(createElement(ProviderIcon, { providerId: "google" }));
-    expect(markup).toContain('<img src="https://cdn.simpleicons.org/googlegemini"');
-    expect(markup).not.toContain("<svg");
+  test("a provider models.dev lacks keeps OpenWork's own source", () => {
+    const markup = renderToStaticMarkup(createElement(ProviderIcon, { providerId: "llama" }));
+    expect(markup).toContain('<img src="https://cdn.simpleicons.org/meta"');
+    expect(markup).not.toContain('data-logo-source="models.dev"');
   });
 
   const opaqueId = "ipr_01m292yddve0pbd5rnb30rk3ap";
-  const aws = ['>aws</text>', 'fill="currentColor"', 'd="M3.5 16.6c5 3 12 3 17 0"', 'stroke="#FF9900"'];
-  const azure = ['fill="#F25022"', 'fill="#7FBA00"', 'fill="#00A4EF"', 'fill="#FFB900"'];
   const liteLLM = ['viewBox="0 0 372.14 371.53"', 'd="M296.11,254.16'];
   const trueFoundry = ['viewBox="0 0 28 28"', 'fill="#5429FF"'];
 
   test.each([
-    { providerId: "bedrock", providerName: "OpenWork Bedrock", mark: aws },
-    { providerId: "amazon-bedrock", mark: aws },
-    { providerId: "amazon-bedrock-mantle", mark: aws },
-    { providerId: opaqueId, providerName: "Amazon Bedrock", mark: aws },
-    { providerId: opaqueId, providerName: "Team AWS", mark: aws },
-    { providerId: "azure", mark: azure },
-    { providerId: "azure-openai", mark: azure },
-    { providerId: opaqueId, providerName: "Azure OpenAI", mark: azure },
     { providerId: "litellm", mark: liteLLM },
     { providerId: opaqueId, providerName: "Team LiteLLM", mark: liteLLM },
     { providerId: "truefoundry", mark: trueFoundry },
@@ -125,13 +122,21 @@ describe("other provider icons", () => {
     expect(markup).not.toContain('aria-label="OpenWork"');
   });
 
-  test("an opaque runtime id uses the display name to resolve OpenAI's inline logo", () => {
-    const openai = renderToStaticMarkup(createElement(ProviderIcon, { providerId: "openai" }));
-    const markup = renderToStaticMarkup(createElement(ProviderIcon, {
-      providerId: "ipr_01m292yddve0pbd5rnb30rk3ap", providerName: "OW OpenAI",
-    }));
-    expect(markup).toBe(openai);
-    expect(markup).toContain('d="M22.28 9.82');
+  test.each([
+    { name: "OW OpenAI", same: "openai" },
+    { name: "Amazon Bedrock", same: "amazon-bedrock" },
+    { name: "Team AWS", same: "amazon-bedrock" },
+    { name: "Azure OpenAI", same: "azure" },
+    { name: "Vertex / Mine", same: "google-vertex" },
+  ])("an opaque runtime id named $name uses the $same logo", ({ name, same }) => {
+    const expected = renderToStaticMarkup(createElement(ProviderIcon, { providerId: same }));
+    const markup = renderToStaticMarkup(createElement(ProviderIcon, { providerId: opaqueId, providerName: name }));
+    expect(markup).toBe(expected);
+  });
+
+  test.each(["bedrock", "amazon-bedrock-mantle"])("%s uses the Amazon Bedrock logo", (providerId) => {
+    expect(renderToStaticMarkup(createElement(ProviderIcon, { providerId })))
+      .toBe(renderToStaticMarkup(createElement(ProviderIcon, { providerId: "amazon-bedrock" })));
   });
 
   test.each(["ipr_01m292yddve0pbd5rnb30rk3ap", "lpr_01m292yddve0pbd5rnb30rk3ap"])(
@@ -152,12 +157,10 @@ describe("other provider icons", () => {
     },
   );
 
-  test("Vertex shows the Google Cloud mark, by provider id or by an opaque gateway id's name", () => {
+  test("Vertex's fallback URLs use the Google Cloud mark", () => {
     expect(providerLogoCandidates({ providerId: "google-vertex" })[0]).toBe("https://cdn.simpleicons.org/googlecloud");
     expect(providerLogoCandidates({ providerId: "ipr_01m292yddve0pbd5rnb30rk3ap", providerName: "Vertex / Mine" })[0])
       .toBe("https://cdn.simpleicons.org/googlecloud");
-    const markup = renderToStaticMarkup(createElement(ProviderIcon, { providerId: "lpr_01m292yddve0pbd5rnb30rk3ap", providerName: "Vertex" }));
-    expect(markup).toContain('<img src="https://cdn.simpleicons.org/googlecloud"');
   });
 
   test("opaque unrelated providers still use the configured URL's favicon", () => {

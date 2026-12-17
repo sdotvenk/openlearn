@@ -15,7 +15,7 @@ const { createRoot } = await import("react-dom/client");
 const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
 const settle = () => act(async () => { for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setTimeout(resolve, 0)); });
 const withQuery = (node: ReactNode) => <QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>;
-const { ProfileSetupGate } = await import("../src/react-app/shell/profile-setup");
+const { ProfileSetupGate, useProfileReady } = await import("../src/react-app/shell/profile-setup");
 
 test("first launch asks for a name, saves it to the server once, and stays away afterwards", async () => {
   Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
@@ -53,6 +53,35 @@ test("first launch asks for a name, saves it to the server once, and stays away 
 
     await act(async () => { root.render(withQuery(<ProfileSetupGate client={{ ...client, getOpenLearnProfile: async () => { throw new Error("not asked again"); } }} />)); });
     expect(container.querySelector("[data-testid=profile-setup]")).toBeNull();
+  } finally {
+    await act(async () => { root.unmount(); });
+    container.remove();
+    window.localStorage.removeItem("openlearn.profile.v1");
+  }
+});
+
+test("useProfileReady flips when the name is saved", async () => {
+  window.localStorage.removeItem("openlearn.profile.v1");
+  const seen: boolean[] = [];
+  function Probe() {
+    seen.push(useProfileReady());
+    return null;
+  }
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const client = { getOpenLearnProfile: async () => null, setOpenLearnProfile: async (profile: OpenLearnProfile) => profile };
+  try {
+    await act(async () => { root.render(withQuery(<><Probe /><ProfileSetupGate client={client} /></>)); });
+    await settle();
+    expect(seen.at(-1)).toBe(false);
+    const input = container.querySelector<HTMLInputElement>("input[aria-label='Your name']");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "Ada");
+      input?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { container.querySelector<HTMLButtonElement>("button[type=submit]")?.click(); });
+    expect(seen.at(-1)).toBe(true);
   } finally {
     await act(async () => { root.unmount(); });
     container.remove();

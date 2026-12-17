@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { OpenLearnProfile, OpenworkServerClient } from "@/app/lib/openwork-server";
 import { BRAND_BUTTON_PRIMARY, BrandBoard, BrandHeading } from "./brand-board";
@@ -15,12 +15,27 @@ function readDone(): boolean {
   }
 }
 
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 function markDone() {
   try {
     window.localStorage.setItem(PROFILE_DONE_KEY, "done");
   } catch {
     return;
+  } finally {
+    for (const listener of listeners) listener();
   }
+}
+
+export function useProfileReady(): boolean {
+  return useSyncExternalStore(subscribe, readDone, () => false);
 }
 
 async function squarePicture(file: File): Promise<string> {
@@ -123,7 +138,7 @@ export function ProfileSetup({ onSave }: { onSave: (profile: OpenLearnProfile) =
 }
 
 export function ProfileSetupGate({ client }: { client: Pick<OpenworkServerClient, "getOpenLearnProfile" | "setOpenLearnProfile"> | null }) {
-  const [finished, setFinished] = useState(readDone);
+  const finished = useProfileReady();
   const profile = useQuery({
     queryKey: ["openlearn-profile"],
     enabled: Boolean(client) && !finished,
@@ -142,7 +157,6 @@ export function ProfileSetupGate({ client }: { client: Pick<OpenworkServerClient
         onSave={async (next) => {
           await client.setOpenLearnProfile(next);
           markDone();
-          setFinished(true);
         }}
       />
     </div>

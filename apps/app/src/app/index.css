@@ -728,3 +728,8 @@ select:disabled {
 ::highlight(settings-find-current) {
   background-color: var(--amber-7);
 }
+
+@keyframes ol-progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}

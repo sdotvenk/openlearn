@@ -8,7 +8,7 @@ import { useDesktopConfig } from "@/react-app/domains/cloud/desktop-config-provi
 import { bootOverlayCanHide, useBootState, useBootOverlayVisible } from "./boot-state";
 import { useCloudWorkspaceStatus } from "./cloud-workspace-overlay";
 import { shouldSuppressBootOverlayForGateway } from "./cloud-workspace-status";
-import { BOARD_STYLE, BRAND, BRAND_BUTTON_PAPER, BRAND_BUTTON_PRIMARY, BRAND_BUTTON_QUIET, BrandHeading, BrandSheet, BrandStatus, BrandTopBar } from "./brand-board";
+import { BOARD_STYLE, BRAND, BRAND_BUTTON_PAPER, BRAND_BUTTON_PRIMARY, BRAND_BUTTON_QUIET, BrandHeading, BrandSheet, BrandStatus } from "./brand-board";
 import { useOrgOnboardingOnScreen } from "./org-onboarding-visibility";
 
 async function loadRecoveryPolicy(
@@ -111,13 +111,12 @@ export function LoadingOverlay() {
       aria-busy={!fading && !error}
       role="status"
     >
-      <BrandTopBar />
         {error ? (
           <BrandSheet>
             <BrandHeading>
               {engineTimedOut ? "OpenLearn couldn't start in time" : "OpenLearn couldn't start"}
             </BrandHeading>
-            <div className="flex max-w-[360px] flex-col gap-3 text-sm">
+            <div className="flex flex-col gap-3 text-sm">
             <button
               type="button"
               className={engineTimedOut ? primary : secondary}
@@ -175,7 +174,7 @@ export function LoadingOverlay() {
           </BrandSheet>
         ) : (
           <BrandStatus>
-            <div className="text-sm" style={{ color: BRAND.chalkDim }}>
+            <div className="text-sm" style={{ color: BRAND.chalk }}>
               {phase === "starting-engine" && detail ? detail : message || "Preparing workspace"}
             </div>
             <button type="button" className={BRAND_BUTTON_QUIET} onClick={() => window.location.reload()}>

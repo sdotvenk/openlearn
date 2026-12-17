@@ -17,7 +17,7 @@ export function useLayout(course: string): [Layout, (layout: Layout) => void] {
       window.localStorage.setItem(layoutKey(course), asked)
       return asked
     }
-    return window.localStorage.getItem(layoutKey(course)) === "adaptive" ? "adaptive" : "classic"
+    return window.localStorage.getItem(layoutKey(course)) === "classic" ? "classic" : "adaptive"
   })
   const change = (next: Layout) => {
     window.localStorage.setItem(layoutKey(course), next)

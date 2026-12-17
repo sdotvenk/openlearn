@@ -129,7 +129,8 @@ Gateway and Enterprise jobs, deploys, evals and scheduled jobs.
 
 `pnpm check` dropped the checks for code OpenLearn does not ship: Den, the
 Gateway, email, Enterprise docs, the API contract, spec lint, the feature
-registry's Helm chart and the isolated release lane. It runs at most one
+registry's Helm chart, the isolated release lane, the macOS release verifiers
+and the OpenWork Cloud remote-session runner. It runs at most one
 check per CPU at a time.
 
 ### Not used

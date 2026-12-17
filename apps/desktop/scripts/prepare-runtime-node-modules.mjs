@@ -1,4 +1,5 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { createRequire, isBuiltin } from "node:module";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -22,7 +23,7 @@ export const requiredRoots = [{
   // does not preserve it in the packaged server's resolution tree.
   name: "@openwork/sandbox-microsandbox",
   fromPackageJson: resolve(desktopRoot, "../server/package.json"),
-}, ...["@openwork/computers", "@openwork/sandbox-daytona", "@openwork/sandbox-freestyle"].map(name => ({
+}, ...["@openwork/computers", "@openwork/sandbox-daytona", "@openwork/sandbox-freestyle", "@openwork/learn-mcp", "@openwork/learn-studio", "@openwork/workbook"].map(name => ({
   name, fromPackageJson: resolve(desktopRoot, "../server/package.json"),
 }))];
 
@@ -131,6 +132,10 @@ export function stageRuntimeNodeModules(outdir, { roots = requiredRoots, platfor
       stageCompiledTypes(resolvedPackage, destination);
       return;
     }
+    if (name === "@openwork/workbook") {
+      stageBundledWorkbook(resolvedPackage, destination);
+      return;
+    }
     cpSync(resolvedPackage.root, destination, {
       recursive: true,
       dereference: true,
@@ -138,7 +143,7 @@ export function stageRuntimeNodeModules(outdir, { roots = requiredRoots, platfor
         if (source === resolvedPackage.root) return true;
         const parts = relative(resolvedPackage.root, source).split(sep);
         if (parts.includes("node_modules")) return false;
-        if (["@openwork/sandbox-microsandbox", "@openwork/sandbox", "@openwork/sandbox-daytona", "@openwork/sandbox-freestyle", "@openwork/computers"].includes(name)) return ["dist", "package.json"].includes(parts[0]);
+        if (["@openwork/sandbox-microsandbox", "@openwork/sandbox", "@openwork/sandbox-daytona", "@openwork/sandbox-freestyle", "@openwork/computers", "@openwork/learn-mcp", "@openwork/learn-studio", "@openwork/codemode"].includes(name)) return ["dist", "package.json"].includes(parts[0]);
         // The core's published entrypoints are dist (Node) and src (Bun/dev).
         // Do not ship checkout-only tests, tooling or incidental local links.
         if (name === "@openwork/remote-sessions") return ["dist", "src", "package.json"].includes(parts[0]);
@@ -153,7 +158,9 @@ export function stageRuntimeNodeModules(outdir, { roots = requiredRoots, platfor
       writeFileSync(resolver, packagedMicrosandboxResolver(readFileSync(resolver, "utf8")));
     }
     staged.push(destination.slice(output.length + 1));
-    const dependencies = { ...resolvedPackage.packageJson.dependencies };
+    // The studio page is one self-contained HTML string; its UI packages
+    // were bundled into dist at build time and are never imported at runtime.
+    const dependencies = name === "@openwork/learn-studio" ? {} : { ...resolvedPackage.packageJson.dependencies };
     if (name === "microsandbox") {
       const platformPackage = microsandboxPlatformPackage(platform, arch);
       if (platformPackage) {
@@ -192,6 +199,21 @@ export function stageRuntimeNodeModules(outdir, { roots = requiredRoots, platfor
     writeFileSync(resolve(destination, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
     staged.push(destination.slice(output.length + 1));
     stagePackage({ name: "zod", fromPackageJson: resolve(root, "package.json") }, destination);
+  }
+
+  // @openwork/workbook only exports TypeScript source (browser and plugin
+  // builds bundle it). The packaged server imports it as plain Node, so ship
+  // one compiled ESM file; its npm dependencies stay imports.
+  function stageBundledWorkbook({ root, packageJson }, destination) {
+    mkdirSync(resolve(destination, "dist"), { recursive: true });
+    const result = spawnSync("bun", ["build", resolve(root, "src/index.ts"), "--target", "node", "--format", "esm", "--packages", "external", "--outfile", resolve(destination, "dist/index.js")], { stdio: "inherit", shell: process.platform === "win32" });
+    if (result.error || result.status !== 0) throw new Error(`Could not compile @openwork/workbook for the packaged runtime (${result.error?.message ?? `status ${result.status}`}).`);
+    const manifest = { name: packageJson.name, version: packageJson.version, private: true, type: "module", exports: { ".": "./dist/index.js" }, dependencies: packageJson.dependencies };
+    writeFileSync(resolve(destination, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    staged.push(destination.slice(output.length + 1));
+    for (const dependencyName of Object.keys(packageJson.dependencies ?? {})) {
+      stagePackage({ name: dependencyName, fromPackageJson: resolve(root, "package.json") }, destination);
+    }
   }
 
   for (const item of roots) {

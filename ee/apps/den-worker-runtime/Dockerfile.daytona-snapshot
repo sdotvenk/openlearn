@@ -47,6 +47,9 @@ COPY packages/workbook/ packages/workbook/
 # The server bundles this plugin by relative path, outside workspace declarations.
 COPY packages/opencode-plugin/ packages/opencode-plugin/
 COPY packages/remote-sessions/ packages/remote-sessions/
+COPY packages/learn-mcp/ packages/learn-mcp/
+COPY packages/learn-studio/ packages/learn-studio/
+COPY packages/headless-threads/ packages/headless-threads/
 COPY ee/packages/telemetry-contracts/ ee/packages/telemetry-contracts/
 
 # python3/make/g++ above: better-sqlite3 v13 has no install script, but pnpm's

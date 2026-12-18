@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { openWorkServiceEnabled } from "@/app/lib/openwork-services";
 import {
   Select,
   SelectContent,
@@ -252,6 +253,7 @@ export function PreferencesView(props: PreferencesViewProps) {
         </LayoutSection>
       ) : null}
 
+      {openWorkServiceEnabled("analytics") ? (
       <LayoutSection>
         <LayoutSectionHeader>
           <LayoutSectionTitle>{t("settings.privacy_title")}</LayoutSectionTitle>
@@ -273,6 +275,7 @@ export function PreferencesView(props: PreferencesViewProps) {
           </LayoutSectionItemHeader>
         </LayoutSectionItem>
       </LayoutSection>
+      ) : null}
 
     </LayoutStack>
   );

@@ -9,6 +9,8 @@ import { createDeviceLoginControl } from "../src/app/lib/device-login-control";
 import { createDesktopDeviceLogin, type DeviceLoginStartOptions } from "../src/app/lib/device-login-flow";
 import type { DeploymentFeatureSnapshot } from "../src/react-app/domains/session/status/use-deployment-feature";
 
+// Exercises OpenWork Cloud's deployment feature list, which OpenLearn ships switched off.
+process.env.VITE_OPENLEARN_OPENWORK_SERVICES = "cloud";
 const ownedDom = typeof window === "undefined";
 if (ownedDom) GlobalRegistrator.register({ url: "http://localhost/" });
 // Import after DOM registration: QueryObserver must not freeze isServer=true.

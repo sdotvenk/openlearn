@@ -15,10 +15,25 @@ import {
   shouldWaitForCloudProviderSyncBeforePolicyReconcile,
   type OrganizationModelsRefreshReason,
 } from "./managed-models-recovery";
+import { keylessProviderIds } from "./provider-policy";
+import { useProfileReady } from "@/react-app/shell/profile-setup";
+import { AUTO_PROVIDER_ID } from "@/react-app/domains/models/model-catalog";
+import { OPENWORK_MODELS_PROVIDER_ID } from "@/react-app/domains/cloud/openwork-models-promo";
 import { createSessionOpenworkServer, type SessionServerEndpoint } from "./session-openwork-server";
 import { createProviderAuthStore, useProviderAuthStoreSnapshot } from "./store";
 import { useLiveProviderSync } from "./use-live-provider-sync";
 import { resyncAfterGatewaySignIn, skipsLegacyProviderRefresh } from "./live-provider-sync";
+
+let launchSignInChecked = false;
+
+/** True when the only models on offer are the keyless free ones: no provider has been signed in to. */
+export function needsProviderSignIn(
+  providers: ReadonlyArray<{ id: string; source?: string }>,
+  connectedIds: readonly string[],
+): boolean {
+  const keyless = keylessProviderIds(providers);
+  return !connectedIds.some((id) => !keyless.has(id) && id !== AUTO_PROVIDER_ID && id !== OPENWORK_MODELS_PROVIDER_ID);
+}
 
 const emptyWorkspaceDisplay: WorkspaceDisplay = {
   id: "",
@@ -78,7 +93,6 @@ export function useSessionProviderAuth(input: UseSessionProviderAuthInput) {
   const checkDesktopRestriction = useCheckDesktopRestriction();
   const reloadCoordinator = useReloadCoordinator();
   const { markReloadRequired } = reloadCoordinator;
-  const onboardingProviderAuthPendingRef = useRef(false);
   const policyProviderReconcileInFlightRef = useRef(false);
   const [denSettingsVersion, bumpDenSettingsVersion] = useReducer((value: number) => value + 1, 0);
 
@@ -299,20 +313,13 @@ export function useSessionProviderAuth(input: UseSessionProviderAuthInput) {
     };
   }, [cloudProviderSyncContext, loadCloudProviderSync]);
 
+  const profileReady = useProfileReady();
   useEffect(() => {
-    const hash = window.location.hash;
-    if (!hash.includes("onboarding=1")) return;
-    window.location.hash = hash.replace(/[?&]onboarding=1/, "");
-    onboardingProviderAuthPendingRef.current = true;
-  }, []);
-
-  useEffect(() => {
-    if (!onboardingProviderAuthPendingRef.current) return;
-    if (!selectedWorkspaceEndpoint) return;
-    onboardingProviderAuthPendingRef.current = false;
-    if (store.isProviderAddRestricted()) return;
+    if (launchSignInChecked || !profileReady || !selectedWorkspaceEndpoint || providers.length === 0) return;
+    launchSignInChecked = true;
+    if (!needsProviderSignIn(providers, providerConnectedIds) || store.isProviderAddRestricted()) return;
     void store.openProviderAuthModal({ returnFocusTarget: "composer" });
-  }, [selectedWorkspaceEndpoint, store]);
+  }, [profileReady, providerConnectedIds, providers, selectedWorkspaceEndpoint, store]);
 
   useCloudProviderAutoSync(refreshCloudProviderSync);
   const snapshot = useProviderAuthStoreSnapshot(store);

@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { openWorkServiceEnabled } from "@/app/lib/openwork-services";
 import { createContext, useCallback, use, useMemo, useState, type ReactNode } from "react";
 
 export type ShellConfig = {
@@ -22,7 +23,7 @@ export const DEFAULT_SHELL_CONFIG: ShellConfig = {
   sidebar: true,
   docsButton: true,
   feedbackButton: true,
-  cloudSignin: true,
+  cloudSignin: openWorkServiceEnabled("cloud"),
   welcomePage: true,
   starterCards: true,
   modelPicker: true,
@@ -39,7 +40,8 @@ function readShellConfig(): ShellConfig {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SHELL_CONFIG;
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_SHELL_CONFIG, ...parsed };
+    const config = { ...DEFAULT_SHELL_CONFIG, ...parsed };
+    return openWorkServiceEnabled("cloud") ? config : { ...config, cloudSignin: false };
   } catch {
     return DEFAULT_SHELL_CONFIG;
   }

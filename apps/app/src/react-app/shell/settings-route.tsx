@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { openWorkServiceEnabled } from "@/app/lib/openwork-services";
 import { useChatEngineClient } from "@/react-app/domains/models/use-chat-engine-client";
 import { cloudMcpModelContext } from "@/react-app/domains/connections/cloud-mcp-model-context";
 import { orgDefaultModelForEngine } from "@/react-app/domains/models/org-default-model";
@@ -1097,7 +1098,7 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
     openworkServerClient: autoClient, workspaceId: selectedWorkspaceId ?? "",
   });
   const autoSwitchedOff = (autoAccessQuery.isPending && autoAccessQuery.fetchStatus !== "idle") || freeAutoSwitchedOff(autoAccessQuery.data);
-  const visibleAutoPreferences = autoSwitchedOff ? null : autoPreferences;
+  const visibleAutoPreferences = autoSwitchedOff || !openWorkServiceEnabled("models") ? null : autoPreferences;
   const [autoBusy, setAutoBusy] = useState(false);
   const [autoError, setAutoError] = useState<string | null>(null);
   const autoGeneration = useRef(0);

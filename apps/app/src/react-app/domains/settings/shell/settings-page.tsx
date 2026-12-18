@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { openWorkServiceEnabled } from "@/app/lib/openwork-services";
 import type * as React from "react";
 import {
   ArrowLeft,
@@ -223,7 +224,7 @@ export function getGlobalSettingsTabs(
   options: { desktop?: boolean } = {},
 ): SettingsTab[] {
   const tabs: SettingsTab[] = ["ai", "ollama", "appearance", "shortcuts", "environment"];
-  if (options.desktop) tabs.push("computer");
+  if (options.desktop && openWorkServiceEnabled("computers")) tabs.push("computer");
   if (capabilities.autoUpdate) tabs.push("updates");
   if (developerMode) tabs.push("debug");
   return tabs;
@@ -282,7 +283,7 @@ export function getSettingsNavGroups(input: {
     hub: allowed(["general"]),
     workspace: allowed(getWorkspaceSettingsTabs()),
     global: allowed(getGlobalSettingsTabs(input.developerMode, input.capabilities, { desktop: isElectronRuntime() })),
-    cloud: allowed([...CLOUD_SETTINGS_TABS, "devices"]),
+    cloud: openWorkServiceEnabled("cloud") ? allowed([...CLOUD_SETTINGS_TABS, "devices"]) : [],
   };
 }
 

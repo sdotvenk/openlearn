@@ -38,7 +38,6 @@ import {
   useWorkspaceServerClient,
 } from "@/react-app/infra/workspace-server-client";
 import { useLocal } from "@/react-app/kernel/local-provider";
-import { useDenAuth } from "@/react-app/domains/cloud/den-auth-provider";
 import { useBootState } from "./boot-state";
 import {
   ensureDesktopLocalOpenworkConnection,
@@ -136,7 +135,6 @@ export function useWorkspaceRouteState(input: UseWorkspaceRouteStateInput) {
   const navigate = useNavigate();
   const location = useLocation();
   const local = useLocal();
-  const denAuth = useDenAuth();
   const params = useParams<{ workspaceId?: string; sessionId?: string }>();
   const routeWorkspaceId = params.workspaceId?.trim() || "";
   const routeSessionId = params.sessionId?.trim() || null;
@@ -1041,16 +1039,6 @@ export function useWorkspaceRouteState(input: UseWorkspaceRouteStateInput) {
     selectedWorkspaceId,
     workspaces,
   ]);
-
-  useEffect(() => {
-    if (isDesktopRuntime()) return;
-    if (loading) return;
-    if (workspaces.length > 0) return;
-    if (input.preservePendingConversationRoute || local.prefs.hasCompletedOnboarding) return;
-    if (denAuth.status === "checking") return;
-    if (denAuth.isSignedIn) return;
-    navigate("/welcome", { replace: true });
-  }, [denAuth.isSignedIn, denAuth.status, input.preservePendingConversationRoute, loading, local.prefs.hasCompletedOnboarding, navigate, workspaces.length]);
 
   useEffect(() => {
     if (client && !connectionPending) {

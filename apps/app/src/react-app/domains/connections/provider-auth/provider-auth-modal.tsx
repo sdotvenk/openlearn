@@ -233,6 +233,7 @@ export default function ProviderAuthModal(props: ProviderAuthModalProps) {
       .flatMap((id) => {
         const provider = providersById.get(id);
         const entryMethods = (methods[id] ?? []).filter((method) => {
+          if (method.type === "external") return false;
           if (isAnthropicProvider(id, provider?.name) && isClaudeProMaxMethod(method)) {
             return false;
           }

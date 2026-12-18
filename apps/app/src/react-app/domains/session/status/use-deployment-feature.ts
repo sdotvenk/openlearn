@@ -2,6 +2,7 @@ import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { createDenClient, readDenSettings } from "@/app/lib/den"
+import { openWorkServiceEnabled } from "@/app/lib/openwork-services"
 
 const FEATURE_STALE_MS = 5 * 60_000
 
@@ -17,8 +18,10 @@ export function useDeploymentFeature(key: "remoteDesktopDeviceLogin"): Deploymen
     staleTime: FEATURE_STALE_MS,
     refetchInterval: FEATURE_STALE_MS,
     refetchIntervalInBackground: true,
+    enabled: openWorkServiceEnabled("cloud"),
     retry: false,
     select: (features) => typeof features[key] === "boolean" ? features[key] : undefined,
   })
+  if (!openWorkServiceEnabled("cloud")) return { enabled: false, updatedAt: 0 }
   return { enabled: deployment.isError || deployment.isPending ? undefined : deployment.data, updatedAt: deployment.dataUpdatedAt }
 }

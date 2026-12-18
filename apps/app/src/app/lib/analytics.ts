@@ -5,6 +5,7 @@ import { externalTelemetryAllowed } from "./enterprise-activation";
 import { analyticsLaunchProperties, analyticsRuntimeProperties, recordAnalyticsLaunch, createRunQualityTracker, createFeatureAnalytics, createFeatureToolObserver, recordDesktopAutomationLifecycle, createUpdateAnalytics } from "@openwork/product-analytics";
 import { recordInspectorEvent } from "./app-inspector";
 import { resolvePosthogKey } from "./analytics-key";
+import { openWorkServiceEnabled } from "./openwork-services";
 
 const ENV_POSTHOG_HOST = String(import.meta.env.VITE_OPENWORK_POSTHOG_HOST ?? "").trim();
 const ENV_APP_VERSION = String(import.meta.env.VITE_OPENWORK_APP_VERSION ?? "").trim();
@@ -45,6 +46,7 @@ function telemetryAllowedForInstall(): boolean {
 
 export function isAnalyticsEnabled(): boolean {
   if (typeof window === "undefined") return false;
+  if (!openWorkServiceEnabled("analytics")) return false;
   if (!telemetryAllowedForInstall()) return false;
   try {
     const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);

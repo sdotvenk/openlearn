@@ -2,6 +2,7 @@ import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { createDenClient, readDenSettings } from "@/app/lib/den"
+import { openWorkServiceEnabled } from "@/app/lib/openwork-services"
 import { useDenAuth } from "@/react-app/domains/cloud/den-auth-provider"
 import { useOrgFeatureState } from "@/react-app/domains/cloud/use-org-feature"
 import { useAutomationsDenContext } from "@/react-app/domains/automations/use-automations"
@@ -19,12 +20,13 @@ export function useDesktopFeature(key: DesktopFeatureKey): boolean {
   const deployment = useQuery({
     queryKey: ["den", "deployment-features", baseUrl],
     queryFn: () => deploymentClient.getDeploymentFeatures(),
-    enabled: !context.ready && denAuth.status === "signed_out",
+    enabled: openWorkServiceEnabled("cloud") && !context.ready && denAuth.status === "signed_out",
     staleTime: FEATURE_STALE_MS,
     refetchInterval: FEATURE_STALE_MS,
     refetchIntervalInBackground: true,
     retry: false,
     select: (features) => features[key] === true,
   })
+  if (!openWorkServiceEnabled("cloud")) return false
   return context.ready ? organization.enabled : denAuth.status === "signed_out" && !deployment.isError && deployment.data === true
 }

@@ -1,8 +1,30 @@
 /** @jsxImportSource react */
 import { useEffect, useState } from "react";
 
-import { isOpaqueProviderId, providerLogoCandidates } from "./provider-logo-src";
+import { MODELS_DEV_LOGO_IDS } from "./models-dev-logo-ids";
+import { isOpaqueProviderId, modelsDevLogoId, providerLogoCandidates } from "./provider-logo-src";
 import { OpenWorkMark } from "./openwork-mark";
+
+let modelsDevLogos: Readonly<Record<string, string>> | null = null;
+let modelsDevLogosLoad: Promise<Readonly<Record<string, string>>> | null = null;
+
+/** Loads the models.dev logo set once; ProviderIcon calls it on first use. */
+export function loadModelsDevLogos() {
+  modelsDevLogosLoad ??= import("./models-dev-logos").then((module) => (modelsDevLogos = module.MODELS_DEV_LOGOS));
+  return modelsDevLogosLoad;
+}
+
+function ModelsDevLogo(props: { id: string; svg: string | undefined; size: number }) {
+  const style = { width: `${props.size}px`, height: `${props.size}px` };
+  if (!props.svg) return <span aria-hidden="true" data-logo-source="models.dev" style={style} />;
+  const uri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(props.svg)}`;
+  const followsTextColour = props.svg.includes("currentColor");
+  if (followsTextColour) {
+    const mask = `url("${uri}") center / contain no-repeat`;
+    return <span role="img" aria-label={props.id} data-logo-source="models.dev" style={{ ...style, display: "inline-block", backgroundColor: "currentColor", mask, WebkitMask: mask }} />;
+  }
+  return <img src={uri} alt="" data-logo-source="models.dev" width={props.size} height={props.size} style={{ ...style, objectFit: "contain" }} />;
+}
 
 export type ProviderIconProps = {
   providerId?: string | null;
@@ -33,7 +55,16 @@ export function ProviderIcon(props: ProviderIconProps) {
   const hasInlineMark = isAnthropic || isOpenAI || isOpenCode || isOpenWork
     || isBedrock || isAzure || isLiteLLM || isTrueFoundry;
 
-  const candidates = hasInlineMark
+  const modelsDevId = isOpenWork ? null : modelsDevLogoId({ providerId: props.providerId, providerName: props.providerName }, MODELS_DEV_LOGO_IDS);
+  const [, setModelsDevLoaded] = useState(Boolean(modelsDevLogos));
+  useEffect(() => {
+    if (!modelsDevId || modelsDevLogos) return;
+    let live = true;
+    void loadModelsDevLogos().then(() => { if (live) setModelsDevLoaded(true); }, () => {});
+    return () => { live = false; };
+  }, [modelsDevId]);
+
+  const candidates = hasInlineMark || modelsDevId
     ? []
     : providerLogoCandidates({ providerId: props.providerId, providerName: props.providerName, baseUrl: props.baseUrl });
   const [candidateIndex, setCandidateIndex] = useState(0);
@@ -65,7 +96,9 @@ export function ProviderIcon(props: ProviderIconProps) {
       className={props.className}
       style={{ display: "flex", flexShrink: 0, alignItems: "center", justifyContent: "center", borderRadius: 6, width: `${size}px`, height: `${size}px` }}
     >
-      {isBedrock ? (
+      {modelsDevId ? (
+        <ModelsDevLogo id={modelsDevId} svg={modelsDevLogos?.[modelsDevId]} size={size} />
+      ) : isBedrock ? (
         <svg viewBox="0 0 24 24" role="img" width={size} height={size}>
           <text
             x="12"

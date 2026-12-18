@@ -3,9 +3,9 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { assertChapterFile, citationsNear, elementRange, keepInBook, listChapters, sectionText } from "../src/openlearn/book.js";
+import { assertChapterFile, citationsNear, elementRange, keepInBook, listChapters, repairSpecAttributes, sectionText } from "../src/openlearn/book.js";
 import { readScene, recordStudentEvent, waitForStudentEvent, writeScene } from "../src/openlearn/canvas-store.js";
-import { extractFragment } from "../src/openlearn/transform.js";
+import { extractFragment, transformPrompt } from "../src/openlearn/transform.js";
 import { spokenText, voicePrompt, voiceTurnSchema } from "../src/openlearn/voice.js";
 
 const CHAPTER = `<!doctype html><html><head><title>Limits</title></head><body>
@@ -55,6 +55,23 @@ test("keeping a transform inserts it after the passage, strips active content an
 test("model replies are reduced to a safe fragment", () => {
   assert.equal(extractFragment("Here you go:\n```html\n<p>Hi</p>\n```"), "<p>Hi</p>");
   assert.equal(extractFragment("<html><body><p>Body</p><embed src=x></body></html>"), "<p>Body</p>");
+});
+
+test("apostrophes inside a single-quoted block spec are escaped so the block survives", () => {
+  const broken = `<p>Intro</p><ol-steps data-spec='{"title":"Newton's second law","steps":[{"title":"Use F = ma","body":"It's linear: {a} [b]"}]}'></ol-steps><ol-quiz data-spec='{"title":"Fine"}'></ol-quiz>`;
+  const fixed = repairSpecAttributes(broken);
+  assert.equal(fixed, `<p>Intro</p><ol-steps data-spec='{"title":"Newton&#39;s second law","steps":[{"title":"Use F = ma","body":"It&#39;s linear: {a} [b]"}]}'></ol-steps><ol-quiz data-spec='{"title":"Fine"}'></ol-quiz>`);
+  assert.equal(repairSpecAttributes(fixed), fixed);
+  assert.equal(repairSpecAttributes(`<ol-graph data-spec='not json'></ol-graph><p>Don't</p>`), `<ol-graph data-spec='not json'></ol-graph><p>Don't</p>`);
+  assert.equal(extractFragment(`<ol-steps data-spec='{"title":"Euler's method","steps":[]}'></ol-steps>`), `<ol-steps data-spec='{"title":"Euler&#39;s method","steps":[]}'></ol-steps>`);
+});
+
+test("the tutor is asked for blocks as markup, with live controls", () => {
+  const prompt = transformPrompt({ file: "01-a.html", olId: "p1", selection: "x", action: "graph" }, { section: "", citations: [], mastery: "", preferences: [] });
+  assert.match(prompt, /<ol-step title=/);
+  assert.match(prompt, /<ol-slider name="k"/);
+  assert.match(prompt, /<ol-plot /);
+  assert.doesNotMatch(prompt, /data-spec/);
 });
 
 test("student answers on the canvas land on the scene and wake a waiting program", async () => {

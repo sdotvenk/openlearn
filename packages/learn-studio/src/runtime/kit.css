@@ -1,0 +1,33 @@
+ol-row, ol-stack, ol-grid, ol-panel, ol-plot { display: block; }
+ol-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+ol-stack { display: flex; flex-direction: column; gap: 12px; }
+ol-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; align-items: start; }
+ol-panel { padding: 14px 16px; border: 1px solid var(--rule); border-radius: var(--radius, 10px); background: var(--card, Canvas); min-width: 0; }
+ol-row > *, ol-stack > *, ol-grid > * { min-width: 0; }
+ol-slider, ol-number, ol-toggle, ol-select { display: block; min-width: 0; font-family: var(--font-ui, system-ui, sans-serif); font-size: 14px; }
+ol-row > ol-slider { flex: 1 1 220px; }
+ol-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+ol-show[hidden] { display: none; }
+.ol-control { display: grid; grid-template-columns: clamp(6.5em, 28%, 10em) minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 36px; }
+.ol-control-label { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ol-control output, .ol-control-unit { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.ol-control input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); }
+.ol-control input[type="number"], .ol-control select { width: 100%; min-width: 0; height: 34px; box-sizing: border-box; padding: 0 10px; font: inherit; color: inherit; background: var(--card, Canvas); border: 1px solid var(--rule); border-radius: 8px; }
+.ol-toggle-row { grid-template-columns: auto minmax(0, 1fr); }
+.ol-toggle-row .ol-control-label { color: var(--ink); }
+.ol-toggle-row input { appearance: none; position: relative; width: 36px; height: 20px; margin: 0; border-radius: 10px; background: color-mix(in srgb, var(--ink) 22%, transparent); cursor: pointer; transition: background 160ms ease-out; }
+.ol-toggle-row input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 8px; background: var(--chalk, #fff); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 160ms ease-out; }
+.ol-toggle-row input:checked { background: var(--accent); }
+.ol-toggle-row input:checked::after { transform: translateX(16px); }
+.ol-control[role="radiogroup"] { grid-template-columns: clamp(6.5em, 28%, 10em) minmax(0, 1fr); }
+.ol-segments { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 10px; background: var(--surface); justify-self: start; }
+.ol-segments button { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.ol-segments button.on { background: color-mix(in srgb, var(--hl, var(--accent)) 30%, var(--card, Canvas)); color: var(--ink); }
+.ol-plot-figure { margin: 0; }
+.ol-plot-figure h1 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.ol-plot-figure svg { display: block; width: 100%; height: auto; }
+.ol-plot-figure .tick, .ol-plot-figure .axis-label { fill: var(--muted); font-size: 11px; }
+.ol-plot-figure text { fill: var(--ink); }
+ol-plot { font-family: var(--font-ui, system-ui, sans-serif); font-size: 13px; line-height: 1.4; }
+.ol-plot-figure .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; color: var(--muted); font-size: 12px; }
+.ol-plot-figure .swatch { display: inline-block; width: 14px; height: 3px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }

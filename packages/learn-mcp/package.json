@@ -28,6 +28,14 @@
       "types": "./src/spec.ts",
       "default": "./src/spec.ts"
     },
+    "./expression": {
+      "types": "./src/expression.ts",
+      "default": "./src/expression.ts"
+    },
+    "./layout": {
+      "types": "./src/layout.ts",
+      "default": "./src/layout.ts"
+    },
     "./canvas": {
       "types": "./src/canvas.ts",
       "default": "./src/canvas.ts"

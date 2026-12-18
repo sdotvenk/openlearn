@@ -1,0 +1,17 @@
+:where(body) { margin: 0; padding: 20px; font-family: var(--font-ui, system-ui, sans-serif); font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--card, Canvas); }
+:where(h1, h2, h3) { margin: 0 0 8px; font-family: var(--font-head, inherit); font-weight: 600; line-height: 1.2; }
+:where(h1) { font-size: 22px; }
+:where(h2) { font-size: 17px; }
+:where(h3) { font-size: 15px; }
+:where(p) { margin: 0 0 10px; }
+:where(button) { height: 34px; padding: 0 14px; font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--rule); border-radius: 8px; cursor: pointer; }
+:where(button.primary) { color: var(--chalk, Canvas); background: var(--board, var(--ink)); border-color: transparent; }
+:where(button:disabled) { opacity: 0.5; cursor: default; }
+:where(input:not([type]), input[type="text"], input[type="number"], select, textarea) { box-sizing: border-box; min-height: 34px; padding: 6px 10px; font: inherit; color: inherit; background: var(--card, Canvas); border: 1px solid var(--rule); border-radius: 8px; }
+:where(input[type="range"], input[type="checkbox"], input[type="radio"]) { accent-color: var(--accent); }
+:where(table) { border-collapse: collapse; width: 100%; }
+:where(th, td) { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--rule); }
+:where(code, pre) { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; }
+:where(pre) { padding: 10px 12px; overflow-x: auto; background: var(--surface); border-radius: 8px; }
+:where(svg, canvas, img) { max-width: 100%; }
+.ol-block { background: var(--card, Canvas); font-family: var(--font-ui, inherit); }

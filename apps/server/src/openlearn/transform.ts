@@ -1,7 +1,8 @@
 import { createHeadlessThreadClient } from "@openwork/headless-threads";
 import { z } from "zod";
 import type { ServerConfig } from "../types.js";
-import { citationsNear, readChapter, sectionText, stripActiveContent } from "./book.js";
+import { KIT_MARKUP, VIEW_MARKUP } from "./block-markup.js";
+import { citationsNear, readChapter, repairSpecAttributes, sectionText, stripActiveContent } from "./book.js";
 import { readLearnerModel, readMastery } from "./course-state.js";
 
 export const transformRequestSchema = z.object({
@@ -14,17 +15,15 @@ export const transformRequestSchema = z.object({
 
 export type TransformRequest = z.infer<typeof transformRequestSchema>;
 
-const ELEMENTS = `You may use these ready-made elements; put the JSON spec in a data-spec attribute with single quotes outside:
-- <ol-graph data-spec='{"title":"…","domain":[-5,5],"functions":[{"expr":"a*sin(k*x)"}],"params":[{"name":"a","min":0,"max":2,"value":1}]}'></ol-graph> (expressions use x, + - * / ^, sin cos tan exp ln sqrt abs, pi, e and parameter names)
-- <ol-steps data-spec='{"title":"…","steps":[{"title":"…","body":"…","work":"…"}]}'></ol-steps>
-- <ol-quiz data-spec='{"title":"…","questions":[{"prompt":"…","kind":"choice","choices":["…","…"],"answer":0,"explanation":"…"}]}'></ol-quiz> (kind choice, numeric with answer and tolerance, or short with modelAnswer)
-- <ol-diagram data-spec='{"title":"…","nodes":[{"id":"a","label":"…"}],"edges":[{"from":"a","to":"b"}]}'></ol-diagram>
+const ELEMENTS = `You may use these ready-made elements, written as markup (attributes and child tags):
+${VIEW_MARKUP}
+${KIT_MARKUP}
 - Math as LaTeX inside \\( … \\) or \\[ … \\].
 You can also write any HTML, inline SVG, or a <canvas> with an inline <script>; there is no network.`;
 
 const ACTIONS: Record<TransformRequest["action"], string> = {
   explain: "Explain the selected passage more clearly, in two to four short paragraphs, with one concrete example.",
-  graph: "Make a graph that shows the idea in the selected passage, using <ol-graph> with sliders when a parameter matters, plus one or two sentences on what to notice.",
+  graph: "Make a graph that shows the idea in the selected passage, using <ol-graph> (or <ol-slider> controls with an <ol-plot> when a parameter matters), plus one or two sentences on what to notice.",
   simpler: "Rewrite the selected passage more simply for a student who is lost, keeping it correct. Use short sentences and an everyday analogy.",
   example: "Give one fully worked example of the selected idea, using <ol-steps>.",
   quiz: "Write a three-question check on the selected passage using <ol-quiz>, mixing question kinds, each with an explanation.",
@@ -50,7 +49,7 @@ export function extractFragment(text: string): string {
   const fenced = /```(?:html)?\s*([\s\S]*?)```/i.exec(text);
   const body = (fenced?.[1] ?? text).trim();
   const inner = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(body);
-  return stripActiveContent((inner?.[1] ?? body).trim());
+  return repairSpecAttributes(stripActiveContent((inner?.[1] ?? body).trim()));
 }
 
 export async function runTransform(config: ServerConfig, workspace: { id: string; path: string }, request: TransformRequest, signal?: AbortSignal): Promise<{ html: string; threadId: string }> {

@@ -64,6 +64,43 @@ export function citationsNear(html: string, olId: string): string[] {
   return [...new Set([...slice.matchAll(/data-cite=["']([^"']{1,300})["']/g)].map((match) => match[1] ?? "").filter(Boolean))].slice(0, 12);
 }
 
+export function repairSpecAttributes(html: string): string {
+  const opener = /data-spec\s*=\s*'/g;
+  let out = "";
+  let from = 0;
+  for (let match = opener.exec(html); match; match = opener.exec(html)) {
+    const start = match.index + match[0].length;
+    if (html[start] !== "{" && html[start] !== "[") continue;
+    let depth = 0;
+    let quoted = false;
+    let end = -1;
+    for (let index = start; index < html.length; index += 1) {
+      const char = html[index];
+      if (quoted) {
+        if (char === "\\") index += 1;
+        else if (char === "\"") quoted = false;
+        continue;
+      }
+      if (char === "\"") quoted = true;
+      else if (char === "{" || char === "[") depth += 1;
+      else if (char === "}" || char === "]") {
+        depth -= 1;
+        if (depth === 0) {
+          end = index + 1;
+          break;
+        }
+      }
+    }
+    if (end < 0 || html[end] !== "'") continue;
+    const json = html.slice(start, end);
+    if (!json.includes("'")) continue;
+    out += html.slice(from, start) + json.replace(/'/g, "&#39;");
+    from = end;
+    opener.lastIndex = end;
+  }
+  return out + html.slice(from);
+}
+
 export function stripActiveContent(fragment: string): string {
   return fragment.replace(/<(iframe|object|embed|base|meta|link)\b[^>]*>/gi, "").replace(/<\/(iframe|object|embed)>/gi, "");
 }

@@ -3,6 +3,7 @@ import { voiceCommandsSchema, type VoiceArgs, type VoiceCommand } from "@openwor
 import { z } from "zod"
 import { api, apiParsed, StudioApiError } from "./api.js"
 import { createPython } from "./python.js"
+import { bookRuntimeSource } from "../dist/book-runtime.js"
 import { FONT_FACES } from "./theme.js"
 
 export const COURSE_OPS = ["chapters", "chapterDocument", "asset", "decks", "due", "review", "addCards"] as const
@@ -27,6 +28,7 @@ const messageSchema = z.discriminatedUnion("type", [
   z.object({ source: z.literal("openlearn-app"), type: z.literal("exec"), requestId: z.string(), command: z.array(z.string().min(1).max(2_000)).min(1).max(40), stdin: z.string().max(200_000).optional(), timeoutSeconds: z.number().int().min(1).max(300).optional() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("voice"), commands: z.unknown(), targets: z.array(z.string().max(64)).max(60), screen: z.string().max(2000).optional() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("say"), text: z.string().max(600) }),
+  z.object({ source: z.literal("openlearn-app"), type: z.literal("kit-state"), value: z.record(z.string().max(32), z.union([z.number(), z.string().max(400), z.boolean()])) }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("point"), rect: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).nullable(), label: z.string().max(80).optional(), nonce: z.number() }),
 ])
 const execApprovalSchema = z.object({ needsApproval: z.literal(true), command: z.array(z.string()), folder: z.string(), app: z.string() })
@@ -55,6 +57,11 @@ const BRIDGE = `(() => {
   addEventListener("message", (event) => {
     if (event.source !== parent || !event.data || event.data.source !== "openlearn-studio") return;
     if (event.data.type === "course-changed") changeListeners.forEach((fn) => fn(event.data.revision));
+    if (event.data.type === "theme") {
+      const theme = document.getElementById("ol-theme");
+      if (theme && typeof event.data.css === "string") theme.textContent = event.data.css;
+      if (typeof event.data.chapterCss === "string") document.querySelectorAll("iframe").forEach((inner) => inner.contentWindow && inner.contentWindow.postMessage({ type: "theme", css: event.data.chapterCss }, "*"));
+    }
     if (event.data.type === "context") { context = event.data.context || {}; listeners.forEach((fn) => fn(context)); }
     if (event.data.type === "reply") {
       const entry = waiting.get(event.data.requestId);
@@ -122,12 +129,25 @@ const BRIDGE = `(() => {
   }, true);
 })();`
 
-export function appDocument(html: string, variables: Record<string, string>): string {
+function themeCss(variables: Record<string, string>): string {
   const declarations = Object.entries(variables).filter(([name]) => name.startsWith("--")).map(([name, value]) => `${name}: ${value};`).join(" ")
-  const style = `${FONT_FACES}:root { ${declarations} color-scheme: ${variables["color-scheme"] ?? "light"}; } html, body { margin: 0; background: var(--card); color: var(--ink); font-family: var(--font-ui); }`
-  const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${APP_CSP}"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${style.replace(/<\/style/gi, "<\\/style")}</style><script>${BRIDGE}</script>`
+  return `:root { ${declarations} color-scheme: ${variables["color-scheme"] ?? "light"}; } html, body { margin: 0; background: var(--card); color: var(--ink); font-family: var(--font-ui); }`.replace(/<\/style/gi, "<\\/style")
+}
+
+const script = (source: string) => `<script>${source.replace(/<(!--|\/?script)/gi, (_match, tag: string) => `\\x3C${tag}`)}</script>`
+
+/** Apps that use OpenLearn's building blocks (any <ol-…> element) get the block runtime, with the values the learner last set. */
+export function usesKit(html: string): boolean {
+  return /<ol-[a-z]|createElement\(\s*["'`]ol-[a-z]/i.test(html)
+}
+
+export function appDocument(html: string, variables: Record<string, string>, kitState?: Record<string, unknown>): string {
+  const kit = usesKit(html) ? `${script(`window.__olKitState = ${JSON.stringify(kitState ?? {})};`)}${script(bookRuntimeSource)}` : ""
+  const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${APP_CSP}"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${FONT_FACES}</style><style id="ol-theme">${themeCss(variables)}</style><script>${BRIDGE}</script>${kit}`
   return /<head(\s[^>]*)?>/i.test(html) ? html.replace(/<head(\s[^>]*)?>/i, (_match, attributes: string | undefined) => `<head${attributes ?? ""}>${head}`) : `<!doctype html><html><head>${head}</head><body>${html}</body></html>`
 }
+
+const kitStates = new Map<string, Record<string, unknown>>()
 
 export function useApps(): { apps: AppSummary[]; refresh: () => Promise<void> } {
   const [apps, setApps] = useState<AppSummary[]>([])
@@ -141,7 +161,7 @@ export const resetApp = (id: string) => api(`/apps/${encodeURIComponent(id)}/res
 export const deleteApp = (id: string) => api(`/apps/${encodeURIComponent(id)}`, { method: "DELETE" })
 
 export type AppSelection = { appId: string; olId: string; label: string }
-export type AppHost = { variables: Record<string, string>; context: AppContext; openChapter: (file: string) => void; revision: (id: string) => string; onSelect?: (selection: AppSelection) => void; course?: (op: CourseOp, args: Record<string, unknown>) => Promise<unknown>; courseRevision?: number; onAsk?: (text: string, appId: string) => void }
+export type AppHost = { variables: Record<string, string>; chapterCss?: string; context: AppContext; openChapter: (file: string) => void; revision: (id: string) => string; onSelect?: (selection: AppSelection) => void; course?: (op: CourseOp, args: Record<string, unknown>) => Promise<unknown>; courseRevision?: number; onAsk?: (text: string, appId: string) => void }
 export const AppHostContext = createContext<AppHost>({ variables: {}, context: {}, openChapter: () => undefined, revision: () => "" })
 export const AppSelectContext = createContext<((selection: AppSelection) => void) | null>(null)
 
@@ -149,10 +169,10 @@ export function HostedApp(props: { id: string }) {
   const host = useContext(AppHostContext)
   const local = useContext(AppSelectContext)
   const onSelect = local ?? host.onSelect
-  return <AppFrame key={`${props.id}:${host.revision(props.id)}`} id={props.id} variables={host.variables} context={host.context} onOpenChapter={host.openChapter} onSelect={onSelect} course={host.course} courseRevision={host.courseRevision} onAsk={host.onAsk} />
+  return <AppFrame key={`${props.id}:${host.revision(props.id)}`} id={props.id} variables={host.variables} chapterCss={host.chapterCss} context={host.context} onOpenChapter={host.openChapter} onSelect={onSelect} course={host.course} courseRevision={host.courseRevision} onAsk={host.onAsk} />
 }
 
-export function AppFrame(props: { id: string; variables: Record<string, string>; context: AppContext; onOpenChapter: (file: string) => void; onSelect?: (selection: AppSelection) => void; course?: (op: CourseOp, args: Record<string, unknown>) => Promise<unknown>; courseRevision?: number; onAsk?: (text: string, appId: string) => void; onVoice?: (voice: AppVoice) => void; onSay?: (text: string) => void; link?: MutableRefObject<AppLink | null> }) {
+export function AppFrame(props: { id: string; variables: Record<string, string>; chapterCss?: string; context: AppContext; onOpenChapter: (file: string) => void; onSelect?: (selection: AppSelection) => void; course?: (op: CourseOp, args: Record<string, unknown>) => Promise<unknown>; courseRevision?: number; onAsk?: (text: string, appId: string) => void; onVoice?: (voice: AppVoice) => void; onSay?: (text: string) => void; link?: MutableRefObject<AppLink | null> }) {
   const selectRef = useRef(props.onSelect)
   selectRef.current = props.onSelect
   const courseRef = useRef(props.course)
@@ -193,7 +213,10 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
   }, [props.id])
 
   const variablesKey = JSON.stringify(props.variables)
-  const srcDoc = useMemo(() => (detail ? appDocument(detail.app.html, props.variables) : undefined), [detail, variablesKey])
+  const variablesRef = useRef(props.variables)
+  variablesRef.current = props.variables
+  const srcDoc = useMemo(() => (detail ? appDocument(detail.app.html, variablesRef.current, kitStates.get(props.id)) : undefined), [detail])
+  useEffect(() => { frame.current?.contentWindow?.postMessage({ source: "openlearn-studio", type: "theme", css: themeCss(props.variables), chapterCss: props.chapterCss }, "*") }, [variablesKey, props.chapterCss])
   const sendContext = () => frame.current?.contentWindow?.postMessage({ source: "openlearn-studio", type: "context", context: props.context }, "*")
   useEffect(sendContext, [JSON.stringify(props.context)])
   useEffect(() => { if (props.courseRevision) frame.current?.contentWindow?.postMessage({ source: "openlearn-studio", type: "course-changed", revision: props.courseRevision }, "*") }, [props.courseRevision])
@@ -238,6 +261,7 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
         voiceRef.current.onVoice?.({ commands: commands.success ? commands.data : [], targets: data.targets, ...(data.screen ? { screen: data.screen } : {}) })
       }
       if (data.type === "say") voiceRef.current.onSay?.(data.text)
+      if (data.type === "kit-state") kitStates.set(props.id, data.value)
       if (data.type === "point") setPoint((current) => (data.rect ? { rect: data.rect, ...(data.label ? { label: data.label } : {}), nonce: data.nonce } : current?.nonce === data.nonce ? null : current))
     }
     window.addEventListener("message", onMessage)

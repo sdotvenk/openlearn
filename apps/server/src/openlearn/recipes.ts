@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { KIT_MARKUP, VIEW_MARKUP } from "./block-markup.js";
 
 export type Recipe = { id: string; title: string; glyph: string; starter: boolean; guide: string; html?: string };
 
@@ -23,6 +24,12 @@ const STYLE_RULES = `Follow the studio style guide (packages/learn-studio/DESIGN
 - No explanatory subtext about how to use the app. Few controls, aligned on one baseline, at least 36px tall.
 - Content fits its container at any size, from a phone to a full window, a split pane or a card on the canvas.`;
 
+const BUILDING_BLOCKS = `Build with OpenLearn's building blocks before writing your own controls, plots or layout. They already follow the course theme and the style rules, take far less code, and keep the values the student set when you save a new version of the app:
+${KIT_MARKUP}
+${VIEW_MARKUP}
+- Script reads and sets the same values with olState.get(name), olState.set(name, value) and olState.watch(fn). Blocks added by script are drawn as they appear.
+Write your own canvas, SVG or HTML only for what the blocks cannot show, and keep it inside the same layout.`;
+
 const SKILL = `---
 name: "${RECIPES_SKILL}"
 description: "Recipes for building course apps. Read this before app_save, and start every new app from the closest recipe."
@@ -46,6 +53,8 @@ Recipes shipped with the course:
 - drill: endless practice on one skill.
 
 ${BRIDGE_REFERENCE}
+
+${BUILDING_BLOCKS}
 
 ${STYLE_RULES}
 `;
@@ -80,9 +89,9 @@ An interactive model of one idea: sliders or a draggable diagram on one side, a 
 
 Shape:
 - One idea per simulator. Name it after the idea, not the technique.
-- Draw with canvas or SVG. Recompute on every input event; keep it under 16 ms.
+- Start from the building blocks: <ol-slider> controls in an <ol-panel> beside an <ol-plot>, and an <ol-value> readout. Draw with canvas or SVG only what a plot cannot show, driven by olState.watch; keep each redraw under 16 ms.
 - Give each meaningful part data-ol-id and data-ol-label, so the student can point at it and ask.
-- Save the last settings with openlearn.save.
+- Save the last settings with openlearn.save, so they are there next time the course opens.
 - Use openlearn.runPython only when the maths needs numpy; draw from the returned numbers yourself.
 `;
 

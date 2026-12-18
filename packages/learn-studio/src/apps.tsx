@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react"
+import { voiceCommandsSchema, type VoiceArgs, type VoiceCommand } from "@openwork/learn-mcp/voice"
 import { z } from "zod"
 import { api, apiParsed, StudioApiError } from "./api.js"
 import { createPython } from "./python.js"
@@ -24,12 +25,18 @@ const messageSchema = z.discriminatedUnion("type", [
   z.object({ source: z.literal("openlearn-app"), type: z.literal("ask"), text: z.string().min(1).max(4000) }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("run-python"), requestId: z.string(), code: z.string().max(200_000), timeoutSeconds: z.number().int().min(1).max(600).optional() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("exec"), requestId: z.string(), command: z.array(z.string().min(1).max(2_000)).min(1).max(40), stdin: z.string().max(200_000).optional(), timeoutSeconds: z.number().int().min(1).max(300).optional() }),
+  z.object({ source: z.literal("openlearn-app"), type: z.literal("voice"), commands: z.unknown(), targets: z.array(z.string().max(64)).max(60), screen: z.string().max(2000).optional() }),
+  z.object({ source: z.literal("openlearn-app"), type: z.literal("say"), text: z.string().max(600) }),
+  z.object({ source: z.literal("openlearn-app"), type: z.literal("point"), rect: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).nullable(), label: z.string().max(80).optional(), nonce: z.number() }),
 ])
 const execApprovalSchema = z.object({ needsApproval: z.literal(true), command: z.array(z.string()), folder: z.string(), app: z.string() })
 type ExecRequest = { command: string[]; stdin?: string; timeoutSeconds?: number }
 type PendingExec = { approval: z.infer<typeof execApprovalSchema>; request: ExecRequest; resolve: (value: unknown) => void; reject: (error: Error) => void }
 
 export type AppSummary = z.infer<typeof summarySchema>
+export type AppVoice = { commands: VoiceCommand[]; targets: string[]; screen?: string }
+export type AppLink = { command: (command: string, args: VoiceArgs, heard: string) => void; point: (target: string, label?: string) => void }
+type Point = { rect: { x: number; y: number; w: number; h: number }; label?: string; nonce: number }
 export type CourseOp = (typeof COURSE_OPS)[number]
 export type AppContext = { chapter?: string; selection?: string; concept?: string }
 
@@ -56,6 +63,37 @@ const BRIDGE = `(() => {
       event.data.ok ? entry.resolve(event.data.value) : entry.reject(new Error(event.data.error));
     }
   });
+  let commands = [];
+  let screen;
+  const voiceListeners = [];
+  const targets = () => Array.from(document.querySelectorAll("[data-ol-target]")).map((element) => element.getAttribute("data-ol-target")).filter(Boolean).slice(0, 60);
+  const announce = () => parent.postMessage({ source: "openlearn-app", type: "voice", commands, targets: targets(), screen }, "*");
+  let pointed = null;
+  let pointNonce = 0;
+  const sendPoint = () => {
+    if (!pointed) return;
+    const box = pointed.element.getBoundingClientRect();
+    parent.postMessage({ source: "openlearn-app", type: "point", rect: { x: box.left, y: box.top, w: box.width, h: box.height }, label: pointed.label, nonce: pointed.nonce }, "*");
+  };
+  const point = (name, label) => {
+    const element = document.querySelector('[data-ol-target="' + CSS.escape(String(name)) + '"]');
+    pointNonce += 1;
+    if (!element) { pointed = null; parent.postMessage({ source: "openlearn-app", type: "point", rect: null, nonce: pointNonce }, "*"); return false; }
+    element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    pointed = { element, label: label ? String(label).slice(0, 80) : undefined, nonce: pointNonce };
+    sendPoint();
+    setTimeout(sendPoint, 320);
+    return true;
+  };
+  addEventListener("scroll", sendPoint, true);
+  addEventListener("resize", sendPoint);
+  addEventListener("message", (event) => {
+    if (event.source !== parent || !event.data || event.data.source !== "openlearn-studio") return;
+    if (event.data.type === "voice") voiceListeners.forEach((fn) => { try { fn({ command: event.data.command, args: event.data.args || {}, heard: event.data.heard || "" }); } catch (error) { console.error(error); } });
+    if (event.data.type === "point-at") point(event.data.target, event.data.label);
+    if (event.data.type === "unpoint") pointed = null;
+  });
+  addEventListener("DOMContentLoaded", announce);
   window.openlearn = {
     get context() { return context; },
     onContext(fn) { listeners.push(fn); },
@@ -64,6 +102,13 @@ const BRIDGE = `(() => {
     openChapter: (file) => parent.postMessage({ source: "openlearn-app", type: "open-chapter", file }, "*"),
     runPython: (code, options) => ask("run-python", { code, timeoutSeconds: options && options.timeoutSeconds }),
     exec: (command, options) => ask("exec", { command, stdin: options && options.stdin, timeoutSeconds: options && options.timeoutSeconds }),
+    say: (text) => parent.postMessage({ source: "openlearn-app", type: "say", text: String(text).slice(0, 600) }, "*"),
+    point,
+    voice: {
+      commands(list) { commands = Array.isArray(list) ? list : []; announce(); },
+      on(fn) { voiceListeners.push(fn); },
+      describe(text) { screen = text ? String(text).slice(0, 2000) : undefined; announce(); },
+    },
     course: (op, args) => ask("course", { op, args: args || {} }),
     ask: (text) => parent.postMessage({ source: "openlearn-app", type: "ask", text: String(text).slice(0, 4000) }, "*"),
     onCourseChange(fn) { changeListeners.push(fn); },
@@ -107,7 +152,7 @@ export function HostedApp(props: { id: string }) {
   return <AppFrame key={`${props.id}:${host.revision(props.id)}`} id={props.id} variables={host.variables} context={host.context} onOpenChapter={host.openChapter} onSelect={onSelect} course={host.course} courseRevision={host.courseRevision} onAsk={host.onAsk} />
 }
 
-export function AppFrame(props: { id: string; variables: Record<string, string>; context: AppContext; onOpenChapter: (file: string) => void; onSelect?: (selection: AppSelection) => void; course?: (op: CourseOp, args: Record<string, unknown>) => Promise<unknown>; courseRevision?: number; onAsk?: (text: string, appId: string) => void }) {
+export function AppFrame(props: { id: string; variables: Record<string, string>; context: AppContext; onOpenChapter: (file: string) => void; onSelect?: (selection: AppSelection) => void; course?: (op: CourseOp, args: Record<string, unknown>) => Promise<unknown>; courseRevision?: number; onAsk?: (text: string, appId: string) => void; onVoice?: (voice: AppVoice) => void; onSay?: (text: string) => void; link?: MutableRefObject<AppLink | null> }) {
   const selectRef = useRef(props.onSelect)
   selectRef.current = props.onSelect
   const courseRef = useRef(props.course)
@@ -120,7 +165,24 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
   const stateRef = useRef<unknown>(null)
   const python = useMemo(() => createPython(), [props.id])
   const [pending, setPending] = useState<PendingExec | null>(null)
+  const [point, setPoint] = useState<Point | null>(null)
   useEffect(() => () => python.stop(), [python])
+  const voiceRef = useRef({ onVoice: props.onVoice, onSay: props.onSay })
+  voiceRef.current = { onVoice: props.onVoice, onSay: props.onSay }
+  useEffect(() => {
+    if (!props.link) return
+    const post = (message: Record<string, unknown>) => frame.current?.contentWindow?.postMessage({ source: "openlearn-studio", ...message }, "*")
+    props.link.current = {
+      command: (command, args, heard) => { setPoint(null); post({ type: "unpoint" }); post({ type: "voice", command, args, heard }) },
+      point: (target, label) => post({ type: "point-at", target, label }),
+    }
+    return () => { if (props.link) props.link.current = null }
+  }, [props.link])
+  useEffect(() => {
+    if (!point) return
+    const timer = window.setTimeout(() => { setPoint(null); frame.current?.contentWindow?.postMessage({ source: "openlearn-studio", type: "unpoint" }, "*") }, 5000)
+    return () => window.clearTimeout(timer)
+  }, [point?.nonce])
 
   useEffect(() => {
     setDetail(null)
@@ -171,6 +233,12 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
       if (data.type === "ask") askRef.current?.(data.text, props.id)
       if (data.type === "run-python") void reply(data.requestId, python.run(data.code, data.timeoutSeconds))
       if (data.type === "exec") void reply(data.requestId, exec({ command: data.command, stdin: data.stdin, timeoutSeconds: data.timeoutSeconds }, false))
+      if (data.type === "voice") {
+        const commands = voiceCommandsSchema.safeParse(data.commands)
+        voiceRef.current.onVoice?.({ commands: commands.success ? commands.data : [], targets: data.targets, ...(data.screen ? { screen: data.screen } : {}) })
+      }
+      if (data.type === "say") voiceRef.current.onSay?.(data.text)
+      if (data.type === "point") setPoint((current) => (data.rect ? { rect: data.rect, ...(data.label ? { label: data.label } : {}), nonce: data.nonce } : current?.nonce === data.nonce ? null : current))
     }
     window.addEventListener("message", onMessage)
     return () => window.removeEventListener("message", onMessage)
@@ -181,6 +249,11 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
   return (
     <div className="app-host">
       <iframe ref={frame} className="app-frame" title={detail?.app.title ?? "App"} sandbox="allow-scripts" srcDoc={srcDoc} onLoad={sendContext} />
+      {point ? (
+        <div className={point.rect.y < 44 ? "app-point below" : "app-point"} aria-hidden="true" style={{ left: point.rect.x - 6, top: point.rect.y - 6, width: point.rect.w + 12, height: point.rect.h + 12 }}>
+          {point.label ? <span className="app-point-label">{point.label}</span> : null}
+        </div>
+      ) : null}
       {pending ? (
         <div className="app-ask" role="alertdialog" aria-label="Allow this command?">
           <div className="app-ask-card">

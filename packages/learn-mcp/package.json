@@ -35,6 +35,10 @@
     "./media": {
       "types": "./src/media.ts",
       "default": "./src/media.ts"
+    },
+    "./voice": {
+      "types": "./src/voice.ts",
+      "default": "./src/voice.ts"
     }
   },
   "files": [

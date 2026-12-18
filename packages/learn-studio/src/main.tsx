@@ -12,7 +12,7 @@ import "./studio.css"
 import { api, apiAssetDataUrl, apiParsed, launch, learnerSchema, studioStateSchema, type Handoff, type Shape, type StudioState } from "./api.js"
 import { BookView, chapterDocument } from "./book.js"
 import { CanvasView } from "./canvas.js"
-import { VoiceView } from "./voice.js"
+import { VoiceView, type VoiceControl, type VoiceStatus } from "./voice.js"
 import { MediaView } from "./media.js"
 import { SourcesView } from "./sources.js"
 import { MapView } from "./map.js"
@@ -127,6 +127,8 @@ function Studio() {
   const theme = useTheme(workspace)
   const [reading, setReading] = useReading(workspace)
   const { apps, refresh: refreshApps } = useApps()
+  const voiceControl = useRef<VoiceControl | null>(null)
+  const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("idle")
   const outline = useOutline(outlineRevision)
   const files = useMaterials()
   const codeProjects = useCode(0)
@@ -468,7 +470,7 @@ function Studio() {
         {tab === "sources" ? <div className="sheet-wrap"><div className="pad"><SourcesView /></div></div> : null}
         {tab === "media" ? <div className="sheet-wrap"><MediaView key={mediaId ?? ""} initial={mediaId} sound={sound} /></div> : null}
         {tab === "study" ? <div className="sheet-wrap"><StudyView pomodoro={pomodoro} onFocus={enterFocus} /></div> : null}
-        {tab === "voice" ? <div className="sheet-wrap voice-wrap"><VoiceView sound={sound} moving={choices.moving} onSaved={() => void reportContext(choices).then((result) => setHandoffs(result.handoffs), () => undefined)} /></div> : null}
+        {tab === "voice" ? <div className="sheet-wrap voice-wrap"><VoiceView sound={sound} moving={choices.moving} apps={apps} docked={adaptive} control={voiceControl} onStatus={setVoiceStatus} initialStage={launch.get("stage") ?? undefined} onAppsChanged={() => { void refreshApps(); setSceneRevision((value) => value + 1) }} onSaved={() => void reportContext(choices).then((result) => setHandoffs(result.handoffs), () => undefined)} /></div> : null}
     </>
   )
   return (
@@ -576,7 +578,7 @@ function Studio() {
       {adaptive && !focus ? (
         <>
           {dockMenu ? <SectionsMenu sections={menuSections} tools={menuTools} onClose={() => setDockMenu(false)} /> : null}
-          <Dock current={tab} recent={recent.map((entry): DockItem => ({ id: entry, label: LABELS[entry] }))} title={stage ? windowLabel(stage) : dockTitle} menuOpen={dockMenu} onMenu={() => setDockMenu(!dockMenu)} onGo={go} onSend={(text, role) => askFromDock(text, role, canvasPick ?? undefined)} busy={chat.busy} placeholder={canvasPick ? `Ask about ${canvasPick.label}` : tab === "book" && selection ? "Ask about this passage" : "Ask or say anything"} pickLabel={canvasPick?.label} onClearPick={() => setCanvasPick(null)} narrow={narrow} focusNonce={focusNonce} pins={dockPins} onPin={(key, anchor) => showOpenMenu(key, anchor, false)} onTitle={(anchor) => showOpenMenu(currentKey, anchor, true)} titleOpen={openFor?.current === true} currentPinned={pins.includes(currentKey)} />
+          <Dock current={tab} recent={recent.map((entry): DockItem => ({ id: entry, label: LABELS[entry] }))} title={stage ? windowLabel(stage) : dockTitle} menuOpen={dockMenu} onMenu={() => setDockMenu(!dockMenu)} onGo={go} onSend={(text, role) => (tab === "voice" && voiceControl.current ? voiceControl.current.say(text) : askFromDock(text, role, canvasPick ?? undefined))} talk={tab === "voice" ? { active: voiceStatus === "listening" || voiceStatus === "speaking", toggle: () => voiceControl.current?.toggle() } : undefined} busy={chat.busy} placeholder={tab === "voice" ? "Talk, or type here" : canvasPick ? `Ask about ${canvasPick.label}` : tab === "book" && selection ? "Ask about this passage" : "Ask or say anything"} pickLabel={canvasPick?.label} onClearPick={() => setCanvasPick(null)} narrow={narrow} focusNonce={focusNonce} pins={dockPins} onPin={(key, anchor) => showOpenMenu(key, anchor, false)} onTitle={(anchor) => showOpenMenu(currentKey, anchor, true)} titleOpen={openFor?.current === true} currentPinned={pins.includes(currentKey)} />
           {openFor ? <div className="open-menu-wrap" style={{ left: openFor.left }}><OpenMenu title={windowLabel(openFor.key)} anchor=".dock-title, .now-icon.pinned" current={openFor.current || openFor.key === currentKey} pinned={pins.includes(openFor.key)} canSplit={!narrow && openFor.key !== side && !openFor.current} canCanvas={canPlace(openFor.key)} onOpen={(mode) => openWindow(openFor.key, mode)} onPin={() => togglePin(openFor.key)} onClose={() => setOpenFor(null)} /></div> : null}
         </>
       ) : null}

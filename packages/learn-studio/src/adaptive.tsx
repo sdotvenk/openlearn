@@ -241,6 +241,7 @@ export function Dock(props: {
   onTitle: (anchor: HTMLElement) => void
   titleOpen: boolean
   currentPinned: boolean
+  talk?: { active: boolean; toggle: () => void }
 }) {
   const [text, setText] = useState("")
   const [role, setRoleState] = useState<Role>(() => {
@@ -300,7 +301,7 @@ export function Dock(props: {
               {ROLES.map((entry) => <button key={entry} type="button" role="radio" aria-checked={entry === role} className="menu-row" onClick={() => setRole(entry)}>{ROLE_LABELS[entry]}</button>)}
             </span>
           ) : undefined} />
-          {voice.supported ? <button type="button" className={voice.listening ? "dock-round talk on" : "dock-round talk"} aria-label={voice.listening ? "Stop" : "Talk"} aria-pressed={voice.listening} onClick={() => (voice.listening ? voice.stop() : voice.start())}><Icon name="mic" /></button> : null}
+          {props.talk ? <button type="button" className={props.talk.active ? "dock-round talk on" : "dock-round talk"} aria-label={props.talk.active ? "Stop" : "Talk"} aria-pressed={props.talk.active} onClick={props.talk.toggle}><Icon name="mic" /></button> : voice.supported ? <button type="button" className={voice.listening ? "dock-round talk on" : "dock-round talk"} aria-label={voice.listening ? "Stop" : "Talk"} aria-pressed={voice.listening} onClick={() => (voice.listening ? voice.stop() : voice.start())}><Icon name="mic" /></button> : null}
           {voice.listening ? null : <button type="submit" className="dock-round send" aria-label="Send" disabled={!text.trim() || props.busy}><Icon name="send" /></button>}
         </form>
       </nav>

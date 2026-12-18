@@ -17,3 +17,4 @@ These rules apply to the learn studio and follow the repository's `DESIGN.md`. W
 - **The canvas is the board.** In the adaptive layout, objects sit on the board as cards with their names. When the agent moves something, it animates, leaves a brief outline of where it was and says what changed in one line.
 - **Ask about anything you can point at.** Selecting a canvas object, or any element an app marks with data-ol-id, asks about that exact thing.
 - **Sources are the truth.** A concept that no source backs is shown dashed, and the tutor says so.
+- **Voice makes things you can talk to.** When a spoken question is better answered by something to see, the tutor builds an app that opens full screen in Voice. Apps declare what can be said to them; those commands run the moment they are heard, and only the rest goes to the tutor, which can drive the app and point at parts of it while it speaks. Voice never adds on-screen instructions: the tutor says what to try.

@@ -3,6 +3,7 @@ import { ApiError } from "../errors.js";
 import { readCourseManifest } from "../openlearn/course.js";
 import { courseFromChat, courseFromChatSchema } from "../openlearn/course-from-chat.js";
 import { recordActivity } from "../openlearn/preferences.js";
+import { learnerProfileSchema, readLearnerProfile, writeLearnerProfile } from "../openlearn/profile.js";
 import { studioToken } from "../openlearn/studio-host.js";
 import {
   activityInputSchema,
@@ -73,6 +74,16 @@ export function registerOpenLearnRoutes(options: RegisterOpenLearnRoutesOptions)
       if (error instanceof ApiError) throw error;
       throw new ApiError(400, "course_from_chat_failed", error instanceof Error ? error.message : String(error));
     }
+  });
+
+  addRoute(routes, "GET", "/openlearn/profile", "client", async () => {
+    return jsonResponse({ profile: await readLearnerProfile() });
+  });
+
+  addRoute(routes, "PUT", "/openlearn/profile", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "collaborator");
+    return jsonResponse({ profile: await writeLearnerProfile(parseBody(learnerProfileSchema, await readJsonBody(ctx.request))) });
   });
 
   addRoute(routes, "GET", "/workspace/:id/openlearn/state", "client", async (ctx) => {

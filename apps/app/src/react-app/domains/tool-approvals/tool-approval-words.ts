@@ -77,7 +77,7 @@ export function approvalWords(approval: ToolApproval): { title: string; line?: s
   const automation = approval.context.kind === "automation";
   return {
     title: t("tool_approvals.title", {
-      who: automation ? automationApprovalName(approval.context) : "OpenWork",
+      who: automation ? automationApprovalName(approval.context) : "OpenLearn",
       tool: approval.toolTitle || t("tool_approvals.tool_fallback"),
       connection: approval.connectionName || t("tool_approvals.connection_fallback"),
     }),

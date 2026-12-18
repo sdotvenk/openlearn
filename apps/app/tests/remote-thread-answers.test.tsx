@@ -215,7 +215,7 @@ test("an offline computer shows the fix; Try again sends the same answer and res
     const { send } = transport(async () => ({ state: "answered" }))
     send.mockRejectedValueOnce(new den.DenApiError(503, "desktop_offline", "unreachable"))
     await act(async () => { button(container, "Deny").click() })
-    expect(alert(container)?.textContent).toContain("Studio Mac isn't connected. Open OpenWork there, then try again.")
+    expect(alert(container)?.textContent).toContain("Studio Mac isn't connected. Open OpenLearn there, then try again.")
     expect(receipt(container, permission.requestId)).toBeNull()
     expect(button(container, "Allow once").disabled).toBe(false)
     await act(async () => { button(container, "Try again").click() })

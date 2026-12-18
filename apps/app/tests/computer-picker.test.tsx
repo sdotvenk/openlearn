@@ -22,7 +22,7 @@ afterEach(async () => {
 const now = Date.parse("2026-12-08T12:00:00Z");
 const daysAgo = (days: number) => new Date(now - days * 86_400_000).toISOString();
 const busyReason = "Wait for this chat to finish before changing where it runs.";
-const unverifiedReason = "OpenWork couldn't verify where this chat runs.";
+const unverifiedReason = "OpenLearn couldn't verify where this chat runs.";
 const requiredReason = t("composer.computer_picker_lock_sandbox_required_detail");
 const sandboxToolsReason = t("composer.computer_picker_lock_sandbox_tools");
 
@@ -193,8 +193,8 @@ test("the solid menu pins the heading, lock notice, and Add a computer around it
 });
 
 test.each([
-  { connection: "connected", status: "OpenWork is connected", dotClass: "bg-green-9" },
-  { connection: "disconnected", status: "OpenWork is not connected", dotClass: "bg-amber-9" },
+  { connection: "connected", status: "OpenLearn is connected", dotClass: "bg-green-9" },
+  { connection: "disconnected", status: "OpenLearn is not connected", dotClass: "bg-amber-9" },
 ] as const)("the trigger exposes $connection in the label, tooltip and dot", async ({ connection, status, dotClass }) => {
   const { trigger } = await mount({ connection, selectedId: THIS_COMPUTER_ID });
   expect(trigger.getAttribute("aria-label")).toBe(`Where this chat runs: This computer. ${status}.`);
@@ -214,7 +214,7 @@ test("hovering the trigger only shows the tooltip when the menu is closed", asyn
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   await act(async () => { trigger.dispatchEvent(new MouseEvent("mouseleave")); });
   await hover();
-  expect(element(tooltipSelector).textContent).toBe("Runs on Studio Mac · OpenWork is connected");
+  expect(element(tooltipSelector).textContent).toBe("Runs on Studio Mac · OpenLearn is connected");
 });
 
 test("same-name selectable options give the Mac and Daytona VM distinct labels", async () => {
@@ -370,7 +370,7 @@ test("the optional sandbox lock offers settings and keeps the Add a computer foo
   expect(description(popup)?.classList.contains("sr-only")).toBe(true);
   expect(settings.getAttribute("role")).toBe("menuitem");
   expect(settings.getAttribute("aria-disabled")).not.toBe("true");
-  expect(settings.textContent).toContain("OpenWork Sandbox is on");
+  expect(settings.textContent).toContain("OpenLearn Sandbox is on");
   expect(settings.textContent).toContain("Sandbox settings");
   expect(settings.getAttribute("aria-description")).toBe(sandboxToolsReason);
   expect(settings.title).toBe(sandboxToolsReason);
@@ -419,7 +419,7 @@ test("a load error offers Retry without closing the menu and keeps Add a compute
   const onRetry = mock(() => {});
   const { open, trigger } = await mount({ computers: [], selectedId: null, error: "Network request failed", onRetry });
   const popup = await open();
-  expect(element('[role="alert"]', popup).textContent).toBe("OpenWork couldn't load your computers.");
+  expect(element('[role="alert"]', popup).textContent).toBe("OpenLearn couldn't load your computers.");
   const retry = element<HTMLButtonElement>('button[role="menuitem"]', popup);
   expect(retry.textContent).toBe("Try again");
   expectPinnedFooter(popup);

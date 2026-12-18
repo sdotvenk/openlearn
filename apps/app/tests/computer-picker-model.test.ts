@@ -254,7 +254,7 @@ describe("computer picker rows", () => {
       reason: t("composer.computer_picker_hint_vm_not_allowed", { setting: t("settings.devices.run_work") }),
       action: "devices_settings",
     }]);
-    expect(recent[0]?.reason).toMatch(/Settings > Devices.*Allow my OpenWork apps to access this entire computer/);
+    expect(recent[0]?.reason).toMatch(/Settings > Devices.*Allow my OpenLearn apps to access this entire computer/);
   });
 
   test("offers Allow access directly when a cloud computer can be granted access", () => {
@@ -268,7 +268,7 @@ describe("computer picker rows", () => {
     expect(recent).toMatchObject([{
       disabled: true,
       status: "Not allowed",
-      reason: `Not allowed yet. Choose "Allow access" to let your OpenWork apps use this computer.`,
+      reason: `Not allowed yet. Choose "Allow access" to let your OpenLearn apps use this computer.`,
       action: "allow_access",
     }]);
   });
@@ -277,7 +277,7 @@ describe("computer picker rows", () => {
     ["source_not_allowed", `Doesn't take work from this computer yet. On Work laptop, open Settings > Devices and turn on this computer under "Who can run code here".`],
     ["nothing_shared", `No folder is shared yet. On Work laptop, open Settings > Devices and choose "Share a folder".`],
     ["organization_off", "Your organization has turned this off. An admin can turn it on."],
-    ["sandbox_unavailable", "Work laptop can't run the OpenWork sandbox, so it can't take work from other computers."],
+    ["sandbox_unavailable", "Work laptop can't run the OpenLearn sandbox, so it can't take work from other computers."],
     ["connecting", t("composer.computer_picker_hint_connecting")],
     ["offline", t("composer.computer_picker_hint_offline", { computer: "Work laptop" })],
   ] as const)("shows a localized next step for %s", (unavailableCode, reason) => {
@@ -402,8 +402,8 @@ describe("computer picker rows", () => {
 
   test.each([
     ["no lock", undefined, undefined, false],
-    ["sandbox", "OpenWork Sandbox is on.", "local_sandbox", false],
-    ["required sandbox", "OpenWork Sandbox is required.", "local_sandbox_required", true],
+    ["sandbox", "OpenLearn Sandbox is on.", "local_sandbox", false],
+    ["required sandbox", "OpenLearn Sandbox is required.", "local_sandbox_required", true],
     ["busy", "Start a new chat to change computers.", "busy", true],
     ["unverified", "Couldn't verify computer access.", "unverified", true],
     ["no lock with a code", undefined, "busy", false],

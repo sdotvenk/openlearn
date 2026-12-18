@@ -266,7 +266,7 @@ test("expired push shows an inline recovery line and stops polling", async () =>
   await render(<f.Harness />);
   await click("Allow once");
   await tick(3_000);
-  expect(host.textContent).toContain("The push didn't finish. Ask OpenWork to try again.");
+  expect(host.textContent).toContain("The push didn't finish. Ask OpenLearn to try again.");
   await tick(15_000);
   expect(f.scope.client.getCloudCodingApproval).toHaveBeenCalledTimes(1);
 });
@@ -279,7 +279,7 @@ test("status polling times out even if a status request never settles", async ()
   await tick(299_900);
   expect(host.textContent).toContain("Allowed. Pushing improve-checkout…");
   await tick(100);
-  expect(host.textContent).toContain("The push didn't finish. Ask OpenWork to try again.");
+  expect(host.textContent).toContain("The push didn't finish. Ask OpenLearn to try again.");
   expect(f.scope.client.getCloudCodingApproval.mock.calls.length).toBeGreaterThan(1);
 });
 
@@ -327,7 +327,7 @@ test("losing connectivity after Allow cannot leave an unbounded pushing banner",
     await render(<f.Harness />);
     await click("Allow once");
     await tick(300_000);
-    expect(host.textContent).toContain("The push didn't finish. Ask OpenWork to try again.");
+    expect(host.textContent).toContain("The push didn't finish. Ask OpenLearn to try again.");
   } finally {
     await act(async () => onlineManager.setOnline(true));
   }

@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { OwDotTicker } from "./dot-ticker";
+import { BRAND, BRAND_BUTTON_QUIET, BrandBoard } from "./brand-board";
 import { formatCloudWorkspaceElapsed } from "./cloud-workspace-status";
 
 export function WorkspaceStartupStatus(props: {
@@ -35,10 +36,13 @@ export function WebStartupScreen({ message }: { message: string }) {
     return () => window.clearTimeout(timer);
   }, []);
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-background px-6 py-16 text-foreground" data-testid="web-startup-screen">
-      <WorkspaceStartupStatus message={slow ? "OpenWork is taking longer than usual to start" : message}>
-        {slow ? <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Reload</Button> : null}
-      </WorkspaceStartupStatus>
-    </main>
+    <BrandBoard as="main" testId="web-startup-screen">
+      <>
+        <p role="status" aria-live="polite" className="text-sm" style={{ color: BRAND.chalk }}>
+          {slow ? "OpenLearn is taking longer than usual to start" : message}
+        </p>
+        {slow ? <button type="button" className={BRAND_BUTTON_QUIET} onClick={() => window.location.reload()}>Reload</button> : null}
+      </>
+    </BrandBoard>
   );
 }

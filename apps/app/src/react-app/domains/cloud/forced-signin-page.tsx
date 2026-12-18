@@ -64,7 +64,7 @@ export function ForcedSigninPage({ developerMode, updateNotice }: ForcedSigninPa
   const { markRouteReady } = useBootState();
 
   const bootstrap = readDenBootstrapConfig();
-  const appName = bootstrap.brandAppName?.trim() || "OpenWork";
+  const appName = bootstrap.brandAppName?.trim() || "OpenLearn";
   const initialBaseUrl = signinWebBaseUrl(readDenSettings().baseUrl, bootstrap.enterpriseActivation);
 
   const [baseUrl, setBaseUrl] = useState(initialBaseUrl);

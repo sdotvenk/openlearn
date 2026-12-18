@@ -1,10 +1,10 @@
 {
-  "name": "OpenWork",
-  "short_name": "OpenWork",
-  "description": "Local-first agent workspace",
+  "name": "OpenLearn",
+  "short_name": "OpenLearn",
+  "description": "Learn anything, at your own pace",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
+  "background_color": "#22634B",
   "theme_color": "#f8fafc",
   "icons": [
     {
@@ -13,7 +13,7 @@
       "type": "image/png"
     },
     {
-      "src": "/openwork-mark.svg",
+      "src": "/openlearn-logo-square.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"

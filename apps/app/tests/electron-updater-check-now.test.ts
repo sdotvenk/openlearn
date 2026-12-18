@@ -777,10 +777,10 @@ describe("Settings staged-update discovery", () => {
     expect(updater.updateStatus).toMatchObject({
       state: "unsupported",
       version: newerVersion,
-      message: "This version of macOS is no longer supported by new OpenWork updates.",
+      message: "This version of macOS is no longer supported by new OpenLearn updates.",
     });
     expect(host.querySelector('[data-testid="updates-status"]')?.textContent).toBe(
-      "This version of macOS is no longer supported by new OpenWork updates.",
+      "This version of macOS is no longer supported by new OpenLearn updates.",
     );
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(button("Download").disabled).toBe(true);
@@ -795,7 +795,7 @@ describe("Settings staged-update discovery", () => {
     downloadResult = async () => ({
       ok: false,
       unsupportedOs: true,
-      reason: "This version of macOS is no longer supported by new OpenWork updates.",
+      reason: "This version of macOS is no longer supported by new OpenLearn updates.",
     });
     await click("Download");
     expect(updater.updateStatus?.state).toBe("unsupported");

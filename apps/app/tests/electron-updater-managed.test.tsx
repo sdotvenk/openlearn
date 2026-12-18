@@ -266,12 +266,12 @@ describe("IT-managed desktop updates UI and state", () => {
     expect(button("Install & restart")).toBeNull();
   });
 
-  test("shows your OpenWork admin as the source of Den-managed updates", async () => {
+  test("shows your OpenLearn admin as the source of Den-managed updates", async () => {
     managed = true;
     policySource = "den";
     await act(async () => { root.render(createElement(Harness)); });
     expect(updater.updateEnv?.policySource).toBe("den");
-    expect(host.querySelector('[data-testid="updates-managed"]')?.textContent).toContain("via your OpenWork admin");
+    expect(host.querySelector('[data-testid="updates-managed"]')?.textContent).toContain("via your OpenLearn admin");
   });
 
   test("keeps unmanaged self-update flow intact when policy is off", async () => {

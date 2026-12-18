@@ -2,13 +2,10 @@
 import { useState, type Ref } from "react";
 
 import {
-  PageBackground,
-  PageDescription,
-  PageHeader,
-  PageTitle,
   PageTitlebarRegion,
 } from "@/components/page";
 import { Button } from "@/components/ui/button";
+import { BOARD_STYLE, BRAND_ROW, BrandHeading, BrandSheet, BrandTopBar } from "../../shell/brand-board";
 import { Textarea } from "@/components/ui/textarea";
 import {
   BotIcon,
@@ -29,7 +26,6 @@ export type AttributionSource =
 type AttributionOption = {
   source: AttributionSource;
   label: string;
-  description: string;
   icon: typeof BotIcon;
 };
 
@@ -37,31 +33,26 @@ const options: AttributionOption[] = [
   {
     source: "ai_assistant",
     label: "An AI assistant",
-    description: "ChatGPT, Claude, Gemini, Perplexity...",
     icon: BotIcon,
   },
   {
     source: "search",
     label: "Search",
-    description: "Google, Bing, DuckDuckGo...",
     icon: SearchIcon,
   },
   {
     source: "social",
     label: "Social media",
-    description: "X, LinkedIn, YouTube, Reddit...",
     icon: MessageCircleIcon,
   },
   {
     source: "github",
     label: "GitHub or open source community",
-    description: "Repos, stars, awesome lists...",
     icon: GithubIcon,
   },
   {
     source: "friend_or_colleague",
     label: "A friend or colleague",
-    description: "Someone recommended it directly.",
     icon: UsersIcon,
   },
 ];
@@ -77,21 +68,15 @@ export function AttributionStep({ ref, onSubmit, onSkip }: AttributionStepProps)
   const [aiPrompt, setAiPrompt] = useState("");
 
   return (
-    <div ref={ref} className="fixed inset-0 z-50 flex items-center justify-center bg-background">
-      <PageBackground />
+    <div ref={ref} className="fixed inset-0 z-50 flex flex-col overflow-y-auto font-sans" style={BOARD_STYLE}>
       <PageTitlebarRegion />
-
-      <div className="relative z-10 mx-6 w-full max-w-md rounded-3xl border border-border bg-background px-8 py-10">
-        <PageHeader className="mb-8 text-center">
-          <PageTitle>How did you hear about OpenWork?</PageTitle>
-          <PageDescription>
-            One quick question — it helps us know where to show up.
-          </PageDescription>
-        </PageHeader>
+      <BrandTopBar />
+      <BrandSheet>
+        <BrandHeading>How did you hear about OpenLearn?</BrandHeading>
 
         {aiSelected ? (
-          <div className="space-y-3">
-            <div className="text-sm font-medium text-foreground">
+          <div className="flex max-w-[420px] flex-col gap-3">
+            <div className="text-sm font-medium text-[#1B2320]">
               What did you ask the AI?
             </div>
             <Textarea
@@ -115,12 +100,12 @@ export function AttributionStep({ ref, onSubmit, onSkip }: AttributionStepProps)
             </div>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="flex max-w-[420px] flex-col gap-3">
             {options.map((option) => (
               <button
                 key={option.source}
                 type="button"
-                className="flex w-full items-start gap-4 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:bg-accent"
+                className={BRAND_ROW}
                 onClick={() => {
                   if (option.source === "ai_assistant") {
                     setAiSelected(true);
@@ -129,19 +114,16 @@ export function AttributionStep({ ref, onSubmit, onSkip }: AttributionStepProps)
                   onSubmit(option.source);
                 }}
               >
-                <option.icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+                <option.icon className="size-5 shrink-0 text-[#5A645F]" />
                 <div>
-                  <div className="text-sm font-medium text-foreground">
+                  <div>
                     {option.label}
-                  </div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">
-                    {option.description}
                   </div>
                 </div>
               </button>
             ))}
 
-            <div className="pt-1 text-center">
+            <div className="pt-1">
               <Button variant="ghost" size="sm" onClick={onSkip}>
                 <SkipForwardIcon className="mr-1.5 size-3.5" />
                 Skip
@@ -149,7 +131,7 @@ export function AttributionStep({ ref, onSubmit, onSkip }: AttributionStepProps)
             </div>
           </div>
         )}
-      </div>
+      </BrandSheet>
     </div>
   );
 }

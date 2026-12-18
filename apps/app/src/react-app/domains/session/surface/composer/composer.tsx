@@ -1695,7 +1695,7 @@ export const ReactSessionComposer = memo(function ReactSessionComposer(props: Co
         {owner ? (
           <AgentFace name={owner.name} size="sm" className="mt-0.5 size-4 text-[9px]" />
         ) : (
-          <img src={resolveExtensionIconSrc("/openwork-sidebar-mark.svg")} alt="" aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 object-contain opacity-80 dark:invert" />
+          <img src={resolveExtensionIconSrc("/openlearn-sidebar-mark.svg")} alt="" aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 object-contain" />
         )}
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-3">

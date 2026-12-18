@@ -7,6 +7,7 @@ import { indexMaterials, loadIndex, outlineOf, readUnit, saveTranscript, searchI
 import { readExamSessions, activitiesSummaryText, activityObjectSchema, activityStatusSchema, activitySummaries, readActivity, readAttempts, recordAttempt, saveActivity, setActivityStatus, summarize } from "../openlearn/activities.js";
 import { conceptStatusSchema, learningMapObjectSchema, mapSummary, mapView, saveLearningMap, setConceptStatus } from "../openlearn/learning-map.js";
 import { recordActivity } from "../openlearn/preferences.js";
+import { learnerProfileInstructions, readLearnerProfile } from "../openlearn/profile.js";
 import { addCards, cardInputSchema, flashcardSummary, listDecks } from "../openlearn/flashcards.js";
 import {
   activityInputSchema,
@@ -159,6 +160,8 @@ export const OpenLearnMaterials = async (factoryInput?: unknown) => {
   const factoryContext = normalizeOpenCodeContext(factoryInput);
   return {
     "experimental.chat.system.transform": async (_input: unknown, output: { system: string[] }) => {
+      const learner = learnerProfileInstructions(await readLearnerProfile());
+      if (learner) appendAgentInstructions(output.system, createInstructionSection("openlearn-learner", learner));
       if (!factoryContext.directory) return;
       const manifest = await readCourseManifest(factoryContext.directory).catch(() => null);
       if (manifest) appendAgentInstructions(output.system, createInstructionSection("openlearn-course", courseInstructions(manifest)));

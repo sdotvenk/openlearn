@@ -5,6 +5,7 @@ import { formatCrashDiagnostic } from "@/app/lib/crash-diagnostics";
 import { openworkServerInfo, readDesktopDistributionInfo, revealDesktopItemInDir } from "@/app/lib/desktop";
 import { reportCaughtWebError } from "@/app/lib/error-monitoring";
 import { getOpenWorkDeployment } from "@/app/lib/openwork-deployment";
+import { BRAND_BUTTON_PAPER, BRAND_BUTTON_PRIMARY, BrandBoard, BrandHeading } from "./brand-board";
 
 const APP_VERSION = String(import.meta.env.VITE_OPENWORK_APP_VERSION ?? "").trim();
 
@@ -31,7 +32,7 @@ export function describeCrash(thrown: unknown): CrashDetails {
 }
 
 export function buildCrashReport(crash: CrashDetails, context: CrashContext): string {
-  const header = `OpenWork ${context.version} (${context.deployment}, ${context.flavor})`;
+  const header = `OpenLearn ${context.version} (${context.deployment}, ${context.flavor})`;
   return [header, crash.message, crash.stack].filter((line) => line.length > 0).join("\n\n");
 }
 
@@ -88,66 +89,47 @@ function RecoveryScreen({ crash }: { crash: CrashDetails }) {
   };
 
   return (
-    <div className="flex h-screen w-screen items-center justify-center bg-background p-6" role="alert">
-      <div className="flex w-full max-w-lg flex-col gap-4 text-sm">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-lg font-semibold text-foreground">OpenWork hit an unexpected error</h1>
-          <p className="text-muted-foreground">
-            The window recovered instead of going blank. Reloading usually clears it.
-          </p>
-        </div>
-
-        <div>
-          <button
-            type="button"
-            className="rounded-md bg-primary px-3 py-2 font-medium text-primary-foreground"
-            onClick={() => window.location.reload()}
-          >
-            Reload
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-            className="flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <span aria-hidden="true" className={open ? "inline-block rotate-90" : "inline-block"}>›</span>
-            Technical details
-          </button>
-          {open ? (
-            <div className="flex flex-col gap-2 rounded-lg bg-muted p-3 text-xs">
-              <p className="break-words font-medium text-foreground">{crash.message}</p>
-              {crash.stack ? (
-                <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-muted-foreground">{crash.stack}</pre>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="rounded-md border border-border px-3 py-1.5 font-medium text-foreground"
-                  onClick={copy}
-                >
-                  {copied ? "Copied" : "Copy details"}
-                </button>
-                {logFilePath ? (
-                  <button
-                    type="button"
-                    className="rounded-md border border-border px-3 py-1.5 font-medium text-foreground"
-                    onClick={() => openLogs(logFilePath)}
-                  >
-                    Open logs folder
-                  </button>
+    <BrandBoard role="alert" sheet>
+        <div className="flex flex-col gap-6 text-sm">
+          <BrandHeading>OpenLearn hit an unexpected error</BrandHeading>
+          <p data-crash-message="" className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-[#E4DECF] bg-white p-3 font-mono text-xs text-[#1B2320]">{crash.message}</p>
+          <div>
+            <button type="button" className={BRAND_BUTTON_PRIMARY} onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          </div>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+              className="flex w-fit items-center gap-1.5 text-xs text-[#5A645F] hover:text-[#1B2320]"
+            >
+              <span aria-hidden="true" className={open ? "inline-block rotate-90" : "inline-block"}>›</span>
+              Technical details
+            </button>
+            {open ? (
+              <div className="flex flex-col gap-3 rounded-xl border border-[#E4DECF] bg-white p-3 text-xs">
+                {crash.stack ? (
+                  <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-[#5A645F]">{crash.stack}</pre>
                 ) : null}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className={BRAND_BUTTON_PAPER} onClick={copy}>
+                    {copied ? "Copied" : "Copy details"}
+                  </button>
+                  {logFilePath ? (
+                    <button type="button" className={BRAND_BUTTON_PAPER} onClick={() => openLogs(logFilePath)}>
+                      Open logs folder
+                    </button>
+                  ) : null}
+                </div>
+                {copyError ? <p role="status" className="text-[#5A645F]">Could not copy details. You can select and copy the text above.</p> : null}
+                {logsError ? <p className="text-[#5A645F]">{logsError}</p> : null}
               </div>
-              {copyError ? <p role="status" className="text-muted-foreground">Could not copy details. You can select and copy the text above.</p> : null}
-              {logsError ? <p className="text-muted-foreground">{logsError}</p> : null}
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </div>
-      </div>
-    </div>
+    </BrandBoard>
   );
 }
 

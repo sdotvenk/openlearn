@@ -100,7 +100,7 @@ export function personalAgentBadge(name: string): ComposerBadge {
 }
 
 function openworkMarkSlot(): ComposerBadge["slot"] {
-  return { logoUrls: [resolveExtensionIconSrc("/openwork-sidebar-mark.svg")], fallback: "message-square", invertInDark: true };
+  return { logoUrls: [resolveExtensionIconSrc("/openlearn-sidebar-mark.svg")], fallback: "message-square", invertInDark: false };
 }
 
 export function sessionReferenceBadge(title: string, options?: { unavailable?: boolean }): ComposerBadge {

@@ -13,6 +13,12 @@
 
 @import "@fontsource-variable/ibm-plex-sans";
 
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+
+@import "@fontsource-variable/literata";
+
+@import "@fontsource-variable/fraunces";
+
 @import "@openwork/artifacts/styles.css";
 @import "@openwork/remote-desktop/styles.css";
 
@@ -230,6 +236,7 @@ html {
 body {
   margin: 0;
   font-family:
+    "Atkinson Hyperlegible Next Variable",
     -apple-system,
     BlinkMacSystemFont,
     system-ui,
@@ -623,8 +630,9 @@ select:disabled {
 }
 
 @theme inline {
-  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, ui-sans-serif, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-heading: -apple-system, BlinkMacSystemFont, system-ui, ui-sans-serif, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Atkinson Hyperlegible Next Variable", -apple-system, BlinkMacSystemFont, system-ui, ui-sans-serif, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: "Fraunces Variable", "Literata Variable", ui-serif, Georgia, serif;
+  --font-serif: "Literata Variable", ui-serif, Georgia, serif;
   --text-sm: 0.8125rem;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -719,4 +727,9 @@ select:disabled {
 }
 ::highlight(settings-find-current) {
   background-color: var(--amber-7);
+}
+
+@keyframes ol-progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
 }

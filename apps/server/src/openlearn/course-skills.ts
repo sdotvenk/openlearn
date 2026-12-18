@@ -1,4 +1,7 @@
+import { BOOK_BLOCK_MARKUP, KIT_MARKUP, VIEW_MARKUP } from "./block-markup.js";
 import { RECIPES_SKILL, recipeSkillFiles } from "./recipes.js";
+
+const indent = (lines: string) => lines.split("\n").map((line) => `   ${line}`).join("\n");
 
 export type CourseSkill = {
   name: string;
@@ -314,11 +317,9 @@ Each chapter is one self-contained HTML page: textbook/<nn>-<topic-slug>.html. T
 2. Write a full HTML document with a <title>. Design it well: clear typography, generous spacing, headings, worked examples, figures. Any HTML, inline SVG, <canvas> with inline scripts, or WebGL is allowed; there is no network, so do not load anything from the web.
 3. Give every section, heading, paragraph, figure and example a stable, unique data-ol-id (for example data-ol-id="limits-def-1"). Never change an existing id: kept passages and history hang on them.
 4. Put data-cite="<citation>" on every passage that relies on course material, using the citation from materials_search, such as materials/lectures/L03.pdf#page=4.
-5. Use the ready-made elements where they fit, with the JSON spec in a single-quoted data-spec attribute:
-   - <ol-graph data-spec='{"title":"…","domain":[-5,5],"functions":[{"expr":"a*sin(k*x)"}],"params":[{"name":"a","min":0,"max":2,"value":1}]}'></ol-graph>
-   - <ol-steps data-spec='{"title":"…","steps":[{"title":"…","body":"…","work":"…"}]}'></ol-steps>
-   - <ol-quiz data-spec='{"title":"…","questions":[{"prompt":"…","kind":"choice","choices":["…","…"],"answer":0,"explanation":"…"}]}'></ol-quiz>
-   - <ol-diagram data-spec='{"title":"…","nodes":[{"id":"a","label":"…"}],"edges":[{"from":"a","to":"b"}]}'></ol-diagram>
+5. Use the ready-made elements where they fit, written as markup (attributes and child tags):
+${indent(VIEW_MARKUP)}
+${indent(KIT_MARKUP)}
    - Math as LaTeX in \\( … \\) or \\[ … \\].
    - The book blocks (ol-table, ol-match, ol-cards, ol-example, ol-callout, ol-figure, ol-code, ol-audio, ol-dialogue), described in the book-design skill. Use the ones the book design names; ask before adding a kind of block the learner has not chosen.
 6. Mark where each passage came from with data-ol-source: "lecture" (from course material), "generated" (your own explanation), "kept" (the student kept it from a highlight or the canvas; never remove these), or "student" (the student wrote it; never change these).
@@ -412,18 +413,10 @@ The companion book has no fixed form. OpenLearn provides building blocks; you an
 
 ## The building blocks
 
-Show the learner the studio's Book blocks page (open_studio, then Book → Book blocks) so they can see each one working. The blocks, each a custom element with a JSON spec in a single-quoted data-spec attribute:
+Show the learner the studio's Book blocks page (open_studio, then Book → Book blocks) so they can see each one working. The blocks, written as markup:
 
-- <ol-table>: tables with columns and rows (cells may hold simple HTML and LaTeX), rowHeaders, recall (cells start covered), and speak {column, lang} for a play button per row.
-- <ol-match>: pairs {left, right}, each side with text, image (a course file path or data: URL), and/or say with lang. Results go to the activity log.
-- <ol-cards>: deck and cards [{front, back, cite?, concept?}], flipped inline and added to Study reviews with one tap.
-- <ol-example>: problem, steps [{title?, body, work?}], answer, tryFirst.
-- <ol-callout data-kind="definition|theorem|rule|exception|mistake|tip|note|example" data-title="…">ordinary HTML inside</ol-callout>.
-- <ol-figure>: src (course file or data: URL), alt, caption, regions [{x, y, w, h, label}] in percent, quiz to hide labels.
-- <ol-code>: language, code, editable, output, note.
-- <ol-audio>: text spoken with the device's voice in lang (or src, a sound file in the course), rate, transcript show|hide|after, repeat.
-- <ol-dialogue>: lang, roles [{name, voice?}], lines [{role, text, translation?}], practice (the learner can take a role).
-- Also <ol-graph>, <ol-steps>, <ol-quiz>, <ol-diagram>, LaTeX, and any self-contained HTML, SVG or canvas you write (no network).
+${BOOK_BLOCK_MARKUP}
+- Also <ol-graph>, <ol-steps>, <ol-quiz>, <ol-diagram>, the live controls (<ol-slider>, <ol-plot>, <ol-value> and the rest, as in the textbook skill), LaTeX, and any self-contained HTML, SVG or canvas you write (no network).
 
 Pictures and sound must be files under materials/, textbook/, notes/ or slides/, referenced by their workspace path.
 

@@ -315,7 +315,7 @@ export function VoiceView(props: { sound: boolean; moving: boolean; apps: AppSum
           {draft ? <button type="button" className="primary" onClick={() => route("keep it")}>Keep</button> : <button type="button" className="icon-only" aria-label="Close" title="Close" onClick={closeStage}>{CLOSE}</button>}
         </div>
         <div className="stage-body">
-          <AppFrame key={stageKey} id={stage.app.id} variables={host.variables} context={host.context} onOpenChapter={host.openChapter} onVoice={onVoice} onSay={appSay} link={link} />
+          <AppFrame key={stageKey} id={stage.app.id} variables={host.variables} chapterCss={host.chapterCss} context={host.context} onOpenChapter={host.openChapter} onVoice={onVoice} onSay={appSay} link={link} />
         </div>
         <div className="voice-dock" aria-live="polite">
           <div className={`dock-pill ${status}${props.docked ? " caption-only" : ""}`}>

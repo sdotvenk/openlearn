@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 import { z } from "zod"
 import { assetUrl, post, request, speak, stopSpeaking } from "./bridge.js"
+import { blockSpec } from "./markup.js"
 import { renderMath } from "./math.js"
 
 
@@ -418,14 +419,12 @@ export function mountBlocks(root: ParentNode) {
   for (const [tag, draw] of Object.entries(BLOCKS)) {
     for (const element of root.querySelectorAll<HTMLElement>(`${tag}:not([data-ol-mounted])`)) {
       element.dataset.olMounted = "true"
-      let raw: unknown
-      try {
-        raw = JSON.parse(element.dataset.spec ?? "{}")
-      } catch {
-        element.textContent = `This ${tag.slice(3)} block's data is not valid JSON.`
+      const raw = blockSpec(element)
+      if (!raw.ok) {
+        element.textContent = raw.error
         continue
       }
-      const drawn = draw(raw)
+      const drawn = draw(raw.value)
       if (drawn.ok) createRoot(element).render(drawn.node)
       else element.textContent = `This ${tag.slice(3)} block could not be drawn: ${drawn.error}`
     }

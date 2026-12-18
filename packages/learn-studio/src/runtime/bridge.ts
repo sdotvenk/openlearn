@@ -1,6 +1,9 @@
 const SOURCE = "openlearn-book"
 
+export const inApp = () => "openlearn" in window
+
 export function post(message: Record<string, unknown>) {
+  if (inApp()) return
   window.parent.postMessage({ source: SOURCE, ...message }, "*")
 }
 
@@ -18,13 +21,25 @@ window.addEventListener("message", (event) => {
   resolve({ ok: "ok" in data && data.ok === true, value: "value" in data ? data.value : undefined, error: "error" in data && typeof data.error === "string" ? data.error : undefined })
 })
 
-export function request(type: string, payload: Record<string, unknown>): Promise<unknown> {
+function send(message: Record<string, unknown>): Promise<unknown> {
   counter += 1
   const requestId = `b${counter}-${Date.now().toString(36)}`
   return new Promise((resolve, reject) => {
     waiting.set(requestId, (reply) => (reply.ok ? resolve(reply.value) : reject(new Error(reply.error ?? "That did not work."))))
-    post({ type, requestId, ...payload })
+    if (inApp()) window.parent.postMessage({ source: "openlearn-app", requestId, ...message }, "*")
+    else post({ requestId, ...message })
   })
+}
+
+export function request(type: string, payload: Record<string, unknown>): Promise<unknown> {
+  if (!inApp()) return send({ type, ...payload })
+  if (type === "asset") return send({ type: "course", op: "asset", args: { path: payload.path } })
+  if (type === "cards-add") return send({ type: "course", op: "addCards", args: { deck: payload.deck, cards: payload.cards } })
+  if (type === "speak") {
+    window.parent.postMessage({ source: "openlearn-app", type: "say", text: String(payload.text ?? "").slice(0, 600) }, "*")
+    return Promise.resolve(undefined)
+  }
+  return Promise.reject(new Error("This is not available inside an app."))
 }
 
 const assets = new Map<string, Promise<string>>()

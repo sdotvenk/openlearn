@@ -5,7 +5,7 @@ import { z } from "zod";
 import { ApiError } from "../errors.js";
 import { addRoute, type RequestContext, type Route } from "../routes/registry.js";
 import type { ServerConfig, WorkspaceInfo } from "../types.js";
-import { assertChapterFile, keepInBook, listChapters, readChapter } from "./book.js";
+import { assertChapterFile, keepInBook, listChapters, readChapter, repairSpecAttributes } from "./book.js";
 import { editScene, listScenes, readScene, recordStudentEvent, assertSceneId } from "./canvas-store.js";
 import { readPins, writePins } from "./pins.js";
 import { readCourseManifest } from "./course.js";
@@ -158,7 +158,7 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
   });
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/book/:file", "none", async (ctx) => {
     const workspace = await course(ctx);
-    return json({ file: ctx.params.file, html: await guard(() => readChapter(workspace.path, assertChapterFile(ctx.params.file ?? ""))) });
+    return json({ file: ctx.params.file, html: repairSpecAttributes(await guard(() => readChapter(workspace.path, assertChapterFile(ctx.params.file ?? "")))) });
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/book/:file/keep", "none", async (ctx) => {
     const workspace = await course(ctx);
@@ -252,7 +252,7 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     const id = await guard(async () => assertAppId(ctx.params.id ?? ""));
     const app = await guard(() => readApp(workspace.path, id));
     if (!app) throw new ApiError(404, "no_app", "That app does not exist.");
-    return json({ app, state: await guard(() => readAppState(workspace.path, id)) });
+    return json({ app: { ...app, html: repairSpecAttributes(app.html) }, state: await guard(() => readAppState(workspace.path, id)) });
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/apps/:id/keep", "none", async (ctx) => {
     const workspace = await course(ctx);

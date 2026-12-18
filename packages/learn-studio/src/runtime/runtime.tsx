@@ -1,51 +1,16 @@
 import katexCss from "katex/dist/katex.min.css?inline"
-import { createRoot } from "react-dom/client"
-import { viewSpecSchema } from "@openwork/learn-mcp/spec"
-import { SpecView } from "@openwork/learn-mcp/view"
 import viewCss from "@openwork/learn-mcp/view/theme.css?inline"
-import runtimeCss from "./runtime.css?inline"
-import { renderMath } from "./math.js"
-import { mountBlocks } from "./blocks.js"
-import { post } from "./bridge.js"
-
-const ELEMENT_KINDS: Record<string, string> = { "ol-graph": "graph", "ol-steps": "steps", "ol-quiz": "quiz", "ol-diagram": "diagram", "ol-progress": "progress" }
+import blocksCss from "./blocks.css?inline"
+import bookCss from "./book.css?inline"
+import kitCss from "./kit.css?inline"
+import { enhance } from "./enhance.js"
+import { startApp } from "./app-page.js"
+import { inApp, post } from "./bridge.js"
 
 function installStyles() {
   const style = document.createElement("style")
-  style.textContent = `${katexCss}\n${viewCss}\n${runtimeCss}`
+  style.textContent = `${katexCss}\n${viewCss}\n${blocksCss}\n${kitCss}\n${bookCss}`
   document.head.prepend(style)
-}
-
-function sendQuizResults(text: string) {
-  post({ type: "quiz-results", text })
-  return Promise.resolve()
-}
-
-function mountElements(root: ParentNode) {
-  for (const [tag, kind] of Object.entries(ELEMENT_KINDS)) {
-    for (const element of root.querySelectorAll<HTMLElement>(`${tag}:not([data-ol-mounted])`)) {
-      element.dataset.olMounted = "true"
-      let raw: unknown
-      try {
-        raw = JSON.parse(element.dataset.spec ?? "{}")
-      } catch {
-        element.textContent = "This element's data is not valid JSON."
-        continue
-      }
-      const parsed = viewSpecSchema.safeParse(raw && typeof raw === "object" ? { ...raw, kind } : raw)
-      if (!parsed.success) {
-        element.textContent = `This ${kind} could not be drawn: ${parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ")}`
-        continue
-      }
-      createRoot(element).render(<SpecView spec={parsed.data} onSendResults={sendQuizResults} />)
-    }
-  }
-}
-
-function enhance(root: ParentNode) {
-  mountBlocks(root)
-  renderMath(root)
-  mountElements(root)
 }
 
 function reportSelection() {
@@ -110,70 +75,84 @@ function showPreview(message: { requestId: string; olId: string; state: string; 
   preview.scrollIntoView({ block: "nearest", behavior: "smooth" })
 }
 
-window.addEventListener("message", (event) => {
-  if (event.source !== window.parent) return
-  const data: unknown = event.data
-  if (!data || typeof data !== "object" || !("type" in data)) return
-  if (data.type === "preview" && "requestId" in data && "olId" in data && "state" in data) {
-    showPreview({
-      requestId: String(data.requestId),
-      olId: String(data.olId),
-      state: String(data.state),
-      html: "html" in data && typeof data.html === "string" ? data.html : undefined,
-      error: "error" in data && typeof data.error === "string" ? data.error : undefined,
-      label: "label" in data && typeof data.label === "string" ? data.label : undefined,
-    })
-  }
-  if (data.type === "remove-preview" && "requestId" in data) previewFor(String(data.requestId))?.remove()
-  if (data.type === "goto" && "olId" in data) goTo(String(data.olId))
-  if (data.type === "style" && "css" in data && typeof data.css === "string") {
-    let style = document.getElementById("ol-reading")
-    if (!style) {
-      style = document.createElement("style")
-      style.id = "ol-reading"
-      document.head.append(style)
+function startBook() {
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return
+    const data: unknown = event.data
+    if (!data || typeof data !== "object" || !("type" in data)) return
+    if (data.type === "preview" && "requestId" in data && "olId" in data && "state" in data) {
+      showPreview({
+        requestId: String(data.requestId),
+        olId: String(data.olId),
+        state: String(data.state),
+        html: "html" in data && typeof data.html === "string" ? data.html : undefined,
+        error: "error" in data && typeof data.error === "string" ? data.error : undefined,
+        label: "label" in data && typeof data.label === "string" ? data.label : undefined,
+      })
     }
-    style.textContent = data.css
-  }
-})
+    if (data.type === "remove-preview" && "requestId" in data) previewFor(String(data.requestId))?.remove()
+    if (data.type === "goto" && "olId" in data) goTo(String(data.olId))
+    if (data.type === "theme" && "css" in data && typeof data.css === "string") {
+      let theme = document.querySelector<HTMLStyleElement>("style[data-openlearn-theme]")
+      if (!theme) {
+        theme = document.createElement("style")
+        theme.dataset.openlearnTheme = ""
+        document.head.append(theme)
+      }
+      theme.textContent = data.css
+    }
+    if (data.type === "style" && "css" in data && typeof data.css === "string") {
+      let style = document.getElementById("ol-reading")
+      if (!style) {
+        style = document.createElement("style")
+        style.id = "ol-reading"
+        document.head.append(style)
+      }
+      style.textContent = data.css
+    }
+  })
 
-function goTo(olId: string) {
-  const target = document.querySelector<HTMLElement>(`[data-ol-id="${CSS.escape(olId)}"]`)
-  if (!target) return
-  target.scrollIntoView({ block: "start", behavior: "smooth" })
-  target.classList.remove("ol-flash")
-  void target.offsetWidth
-  target.classList.add("ol-flash")
-  window.setTimeout(() => target.classList.remove("ol-flash"), 1800)
+  function goTo(olId: string) {
+    const target = document.querySelector<HTMLElement>(`[data-ol-id="${CSS.escape(olId)}"]`)
+    if (!target) return
+    target.scrollIntoView({ block: "start", behavior: "smooth" })
+    target.classList.remove("ol-flash")
+    void target.offsetWidth
+    target.classList.add("ol-flash")
+    window.setTimeout(() => target.classList.remove("ol-flash"), 1800)
+  }
+
+  function watchPosition() {
+    const headings = [...document.querySelectorAll<HTMLElement>("h2[data-ol-id], h3[data-ol-id]")]
+    if (!headings.length) return
+    let last = ""
+    const report = () => {
+      let current = headings[0]
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top < 120) current = heading
+        else break
+      }
+      const olId = current?.dataset.olId ?? ""
+      if (olId && olId !== last) {
+        last = olId
+        post({ type: "position", olId })
+      }
+    }
+    window.addEventListener("scroll", report, { passive: true })
+    report()
+  }
+
+  document.addEventListener("mouseup", () => setTimeout(reportSelection, 0))
+  document.addEventListener("touchend", () => setTimeout(reportSelection, 0))
+  document.addEventListener("keyup", (event) => {
+    if (event.shiftKey || event.key.startsWith("Arrow")) reportSelection()
+  })
+
+  installStyles()
+  enhance(document.body)
+  watchPosition()
+  post({ type: "ready" })
 }
 
-function watchPosition() {
-  const headings = [...document.querySelectorAll<HTMLElement>("h2[data-ol-id], h3[data-ol-id]")]
-  if (!headings.length) return
-  let last = ""
-  const report = () => {
-    let current = headings[0]
-    for (const heading of headings) {
-      if (heading.getBoundingClientRect().top < 120) current = heading
-      else break
-    }
-    const olId = current?.dataset.olId ?? ""
-    if (olId && olId !== last) {
-      last = olId
-      post({ type: "position", olId })
-    }
-  }
-  window.addEventListener("scroll", report, { passive: true })
-  report()
-}
-
-document.addEventListener("mouseup", () => setTimeout(reportSelection, 0))
-document.addEventListener("touchend", () => setTimeout(reportSelection, 0))
-document.addEventListener("keyup", (event) => {
-  if (event.shiftKey || event.key.startsWith("Arrow")) reportSelection()
-})
-
-installStyles()
-enhance(document.body)
-watchPosition()
-post({ type: "ready" })
+if (inApp()) startApp()
+else startBook()

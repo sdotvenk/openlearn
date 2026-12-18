@@ -322,7 +322,7 @@ function Studio() {
     if (op === "review") return api(`/flashcards/${encodeURIComponent(text("deck"))}/review`, { body: { cardId: text("cardId"), grade: z.enum(["again", "hard", "good", "easy"]).parse(args.grade) } })
     return api("/flashcards/add", { body: { deck: text("deck"), cards: args.cards } })
   }
-  const host = { variables: theme.variables, context: appContext, openChapter, revision: (id: string) => apps.find((app) => app.id === id)?.updatedAt ?? "", course: courseData, courseRevision: contentRevision, onAsk: (text: string) => askFromDock(text, "tutor") }
+  const host = { variables: theme.variables, chapterCss: bookCss, context: appContext, openChapter, revision: (id: string) => apps.find((app) => app.id === id)?.updatedAt ?? "", course: courseData, courseRevision: contentRevision, onAsk: (text: string) => askFromDock(text, "tutor") }
   const chapterTitle = (file: string) => data.chapters.find((chapter) => chapter.file === file)?.title ?? file
   const nextDeadline = data.state.upcoming[0]
   const suggestions = [

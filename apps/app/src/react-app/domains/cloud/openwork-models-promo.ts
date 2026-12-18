@@ -10,9 +10,10 @@ import {
 import { isDefaultControlPlaneUrl } from "../settings/cloud/control-plane-url";
 import { denSettingsChangedEvent } from "../../../app/lib/den-session-events";
 import { useSyncExternalStore } from "react";
-import { openWorkServiceEnabled } from "../../../app/lib/openwork-services";
+import { openWorkServiceEnabled } from "@/app/lib/openwork-deployment";
+import { OPENWORK_MODELS_PROVIDER_ID } from "@/react-app/kernel/openwork-provider-ids";
 
-export const OPENWORK_MODELS_PROVIDER_ID = "openwork";
+export { OPENWORK_MODELS_PROVIDER_ID };
 export const OPENWORK_MODELS_PROMO_HIDDEN_KEY = "openwork.openworkModelsPromo.hidden";
 export const OPENWORK_MODELS_PROMO_LAST_SHOWN_KEY = "openwork.openworkModelsPromo.lastShownAt";
 export const OPENWORK_MODELS_STARTUP_PROMO_SHOWN_KEY = "openwork.openworkModelsPromo.startupShown";

@@ -17,23 +17,24 @@ function decode(raw: string | null): { state: Record<string, unknown>; version?:
 export function sessionManagementStorage(): StateStorage {
   const journal = typeof window === "undefined" ? undefined : window.__OPENWORK_ELECTRON__?.sessionPins;
   let hydrated = false;
-  let localReadable = false;
+  let local: Pick<Storage, "setItem" | "removeItem"> | null = null;
   let previous: string[] = [];
   return {
     getItem(key) {
       hydrated = false;
-      localReadable = false;
+      local = null;
       let legacy: ReturnType<typeof decode> = null;
       let localFailure: unknown;
       try {
-        legacy = decode(localStorage.getItem(key));
-        localReadable = true;
+        const storage = localStorage;
+        legacy = decode(storage.getItem(key));
+        local = storage;
       } catch (error) { localFailure = error; }
       const saved = journal?.read();
       if (saved && !saved.ok) throw new Error(saved.error);
       let pins = saved?.pins;
       if (pins === null || pins === undefined) {
-        if (!localReadable) throw localFailure;
+        if (!local) throw localFailure;
         const legacyPins = legacy?.state.pinnedIds;
         pins = Array.isArray(legacyPins) ? legacyPins.filter((id): id is string => typeof id === "string") : [];
         if (journal) {
@@ -58,10 +59,10 @@ export function sessionManagementStorage(): StateStorage {
         if (!saved.ok) throw new Error(saved.error);
       }
       previous = intended;
-      if (localReadable) localStorage.setItem(key, raw);
+      local?.setItem(key, raw);
     },
     removeItem(key) {
-      if (hydrated && localReadable) localStorage.removeItem(key);
+      if (hydrated) local?.removeItem(key);
     },
   };
 }

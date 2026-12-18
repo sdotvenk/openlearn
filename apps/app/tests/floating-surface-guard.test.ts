@@ -8,6 +8,7 @@ const guidance = "Use a @/components/ui floating primitive (Popover, DropdownMen
 // Outside-press listeners that are not floating surfaces, with the reason.
 const outsidePressAllowed = new Map([
   ["react-app/domains/session/chat/session-empty-hero.tsx", "ends mobile composition when the person leaves the composer dock"],
+  ["react-app/domains/shortcuts/use-model-shortcut-keys.ts", "reads modifier keys on pointer events to end a push-to-talk hold; it closes no surface"],
 ]);
 
 function sourceFiles(dir: string): string[] {

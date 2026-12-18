@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { loadModelsDevLogos } from "@openwork/ui/provider-icon";
 import { act, createRef } from "react";
 import type { Root } from "react-dom/client";
 import type { GatewayConnectProvider } from "../src/react-app/domains/connections/provider-auth/cloud-provider-config";
@@ -52,7 +53,8 @@ afterEach(async () => {
 
 const button = (name: string) => [...document.body.querySelectorAll("button")].find((entry) => entry.textContent === name);
 
-test("Vertex sign-in shows the Google Cloud logo, the model, a Google button, and closes once signed in", async () => {
+test("Vertex sign-in shows the Vertex logo from models.dev, the model, a Google button, and closes once signed in", async () => {
+  await loadModelsDevLogos();
   let finish: (value: boolean) => void = () => {};
   let committed = 0;
   const ref = createRef<GatewayModelSelectionHandle>();
@@ -69,7 +71,7 @@ test("Vertex sign-in shows the Google Cloud logo, the model, a Google button, an
   expect(dialog?.textContent).toContain("Sign in to Vertex");
   expect(dialog?.textContent).toContain("Gemini 4 Carbon");
   expect(dialog?.textContent).toContain("Sign-in required");
-  expect(dialog?.querySelector("img")?.getAttribute("src")).toBe("https://cdn.simpleicons.org/googlecloud");
+  expect(dialog?.querySelector('[data-logo-source="models.dev"]:is(img[src^="data:image/svg+xml"], [role="img"][aria-label="google-vertex"])')).not.toBeNull();
   expect(dialog?.textContent).not.toContain("Log in");
 
   await act(async () => { button("Sign in with Google")?.click(); });

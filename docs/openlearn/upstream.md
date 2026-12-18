@@ -43,7 +43,8 @@ These do not exist upstream.
 | `apps/desktop/scripts/check-packaged-imports.mjs` | Fails the desktop build when the packaged app imports a package it does not ship. |
 | `docs/openlearn/` | Roadmap, self-learning design, screenshots, and this page. |
 | `docs/development/build-and-test-desktop.md` | How to build and test the desktop app here. |
-| `.github/workflows/openlearn-ci.yml` | The only PR and `dev` check. One job runs `pnpm check` and bundles the server; the other packages the Linux app, boots it and uploads a screenshot. |
+| `.github/workflows/openlearn-ci.yml` | The only PR and `dev` check. Three parallel jobs: `pnpm check` plus the server bundle, the app's unit tests (`pnpm --dir apps/app test:unit`), and the packaged Linux app boot with a screenshot. CI and releases use Bun 1.4.4. |
+| `.github/workflows/codeql.yml` | Weekly CodeQL scan of `apps/`, `packages/` and `scripts/` on GitHub-hosted runners, plus manual runs. Replaces upstream's per-PR CodeQL. |
 | `apps/desktop/scripts/packaged-boot.mjs` | Boots a packaged build with a fresh profile over CDP, checks for a working screen and saves a screenshot. `packaged-smoke.mjs` calls it instead of upstream's evals journey. |
 | `.github/workflows/openlearn-release-linux.yml` | Builds Linux installers for a `v*` tag and uploads them to this repo's releases. |
 
@@ -129,9 +130,9 @@ The updater, release channels and electron-builder publish to
 
 Upstream's 60 workflows ran on paid Blacksmith runners or needed OpenWork's
 secrets and infrastructure, so they were deleted: Quick check, the macOS and
-Windows release and alpha lanes, CodeQL, the fork contributor screen, Den,
+Windows release and alpha lanes, per-PR CodeQL (now a weekly scan), the fork contributor screen, Den,
 Gateway and Enterprise jobs, deploys, evals and scheduled jobs.
-`.github/dependabot.yml` and `.github/codeql/` were deleted too.
+`.github/dependabot.yml` and `.github/codeql/` were deleted too; the weekly scan configures itself inline.
 `.github/scripts/` and `.github/actions/` stay so upstream merges apply.
 
 `pnpm check` dropped the checks for code OpenLearn does not ship: Den, the

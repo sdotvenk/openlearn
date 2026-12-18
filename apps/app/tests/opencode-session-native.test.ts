@@ -73,8 +73,10 @@ async function withSessionFetch(
     configurable: true,
     value: (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init);
-      requests.push(request);
       const url = new URL(request.url);
+      // The v2 engine's capability probe, cached per engine; it is not part of the operation under test.
+      if (request.method === "GET" && url.pathname.endsWith("/api/info")) return Promise.resolve(Response.json({ data: {} }));
+      requests.push(request);
       // The engine serves these fixtures' directories as given; no symlink resolution applies.
       if (request.method === "GET" && url.pathname.endsWith("/path")) {
         const directory = url.searchParams.get("directory") ?? "";

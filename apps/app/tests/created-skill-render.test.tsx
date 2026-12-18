@@ -268,7 +268,7 @@ test("an inactive sharing provider does not mount organization-role queries", as
   expect(queryClient.getQueryCache().findAll({ queryKey: ["apps-organization-role"] })).toHaveLength(0)
 })
 
-test("flag resolution, kill and active changes preserve the mounted chat and its local state", async () => {
+test("flag, kill and active changes preserve the mounted chat and its local state, and reuse one permission read", async () => {
   queryClient.clear()
   const orgFeatures = await import("../src/react-app/domains/cloud/use-org-feature")
   const apps = await import("../src/react-app/domains/apps/use-apps")
@@ -303,7 +303,7 @@ test("flag resolution, kill and active changes preserve the mounted chat and its
   }
   try {
     await rerender()
-    expect(permissionReads).toBe(0)
+    expect(permissionReads).toBe(1)
     const button = container.querySelector<HTMLButtonElement>("button")
     await act(async () => button?.click())
     expect(button?.textContent).toBe("Expanded")

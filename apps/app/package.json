@@ -17,6 +17,7 @@
     "build:selfhost": "VITE_OPENWORK_DEPLOYMENT=web vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "bun test --isolate --path-ignore-patterns='tests/composer-paste-links/**'",
     "test:health": "node scripts/health.mjs",
     "test:mention-send": "node scripts/mention-send.mjs",
     "test:sessions": "node scripts/sessions.mjs",

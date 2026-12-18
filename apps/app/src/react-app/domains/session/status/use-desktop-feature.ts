@@ -2,7 +2,7 @@ import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { createDenClient, readDenSettings } from "@/app/lib/den"
-import { openWorkServiceEnabled } from "@/app/lib/openwork-services"
+import { openWorkServiceEnabled } from "@/app/lib/openwork-deployment"
 import { useDenAuth } from "@/react-app/domains/cloud/den-auth-provider"
 import { useOrgFeatureState } from "@/react-app/domains/cloud/use-org-feature"
 import { useAutomationsDenContext } from "@/react-app/domains/automations/use-automations"

@@ -61,7 +61,7 @@
     "apps/app/src/react-app/domains/connections/provider-auth/gateway-model-access.tsx": 4,
     "apps/app/src/react-app/domains/connections/provider-auth/provider-auth-modal.tsx": 9,
     "apps/app/src/react-app/domains/connections/provider-auth/use-live-provider-sync.ts": 1,
-    "apps/app/src/react-app/domains/connections/provider-auth/use-session-provider-auth.ts": 8,
+    "apps/app/src/react-app/domains/connections/provider-auth/use-session-provider-auth.ts": 7,
     "apps/app/src/react-app/domains/connections/use-cloud-mcp-submit-readiness.ts": 4,
     "apps/app/src/react-app/domains/connections/use-mcp-connected-count.ts": 1,
     "apps/app/src/react-app/domains/connections/use-org-mcp-connections.ts": 1,
@@ -78,7 +78,6 @@
     "apps/app/src/react-app/domains/models/model-picker-list.tsx": 1,
     "apps/app/src/react-app/domains/models/model-picker-panel.tsx": 1,
     "apps/app/src/react-app/domains/models/use-model-catalog.ts": 3,
-    "apps/app/src/react-app/domains/onboarding/welcome-page.tsx": 1,
     "apps/app/src/react-app/domains/session/artifacts/artifact-panel.tsx": 4,
     "apps/app/src/react-app/domains/session/artifacts/artifact-spreadsheet-editor.tsx": 1,
     "apps/app/src/react-app/domains/session/artifacts/artifact-text-editor.tsx": 3,
@@ -203,8 +202,7 @@
     "apps/app/src/react-app/shell/use-engine-routing.ts": 1,
     "apps/app/src/react-app/shell/use-session-group-sync.ts": 4,
     "apps/app/src/react-app/shell/use-shell-shortcuts.ts": 4,
-    "apps/app/src/react-app/shell/use-workspace-route-state.ts": 17,
-    "apps/app/src/react-app/shell/welcome-route.tsx": 2,
+    "apps/app/src/react-app/shell/use-workspace-route-state.ts": 16,
     "apps/app/src/react-app/shell/workspace-shell-layout.ts": 1,
     "apps/app/src/react-app/shell/workspace-startup-status.tsx": 1
   }

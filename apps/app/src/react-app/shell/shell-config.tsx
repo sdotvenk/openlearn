@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { openWorkServiceEnabled } from "@/app/lib/openwork-services";
+import { openWorkServiceEnabled } from "@/app/lib/openwork-deployment";
 import { createContext, useCallback, use, useMemo, useState, type ReactNode } from "react";
 
 export type ShellConfig = {

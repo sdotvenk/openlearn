@@ -4,6 +4,7 @@ import { getModelBehaviorControls, getModelBehaviorSelection } from "@/app/lib/m
 import type { ModelOption, ModelRef } from "@/app/types";
 import type { CloudImportedProvider } from "@/app/cloud/import-state";
 import { modelRefKey, nextFavoriteModel } from "../session/models/model-collections-store";
+import { AUTO_PROVIDER_ID } from "@/react-app/kernel/openwork-provider-ids";
 
 export type ModelPickerCatalogState = {
   state: "loading" | "ready" | "error";
@@ -47,7 +48,7 @@ export function modelTriggerSettings(input: {
 }
 
 export const AUTO_MODEL_ID = "openai/gpt-6-luna";
-export const AUTO_PROVIDER_ID = "openwork-free";
+export { AUTO_PROVIDER_ID };
 export const FREE_MODEL_NAME = "OpenWork Free";
 export const FREE_MODEL_ENGINE_TITLE = "GPT-6 Luna";
 export const AUTO_ROUTER_GROUP = "Smart";

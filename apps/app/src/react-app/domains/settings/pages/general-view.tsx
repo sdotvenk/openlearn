@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { openWorkServiceEnabled } from "@/app/lib/openwork-services";
+import { openWorkServiceEnabled } from "@/app/lib/openwork-deployment";
 import {
   ArrowRight,
   ArrowUpRight,

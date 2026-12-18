@@ -43,7 +43,8 @@ These do not exist upstream.
 | `apps/desktop/scripts/check-packaged-imports.mjs` | Fails the desktop build when the packaged app imports a package it does not ship. |
 | `docs/openlearn/` | Roadmap, self-learning design, screenshots, and this page. |
 | `docs/development/build-and-test-desktop.md` | How to build and test the desktop app here. |
-| `.github/workflows/openlearn-ci.yml` | The only PR and `dev` check. It runs `pnpm check` and bundles the server. |
+| `.github/workflows/openlearn-ci.yml` | The only PR and `dev` check. One job runs `pnpm check` and bundles the server; the other packages the Linux app, boots it and uploads a screenshot. |
+| `apps/desktop/scripts/packaged-boot.mjs` | Boots a packaged build with a fresh profile over CDP, checks for a working screen and saves a screenshot. `packaged-smoke.mjs` calls it instead of upstream's evals journey. |
 | `.github/workflows/openlearn-release-linux.yml` | Builds Linux installers for a `v*` tag and uploads them to this repo's releases. |
 
 ### Integration points in inherited files

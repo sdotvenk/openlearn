@@ -38,7 +38,7 @@ export const CHECKS = [
   },
   {
     name: "desktop-packaging-order",
-    command: ["node", "--test", "apps/desktop/scripts/electron-build.test.mjs", "apps/desktop/scripts/electron-notarize-dmg.test.mjs", "apps/desktop/scripts/check-packaged-imports.test.mjs"],
+    command: ["node", "--test", "apps/desktop/scripts/electron-build.test.mjs", "apps/desktop/scripts/electron-notarize-dmg.test.mjs", "apps/desktop/scripts/check-packaged-imports.test.mjs", "apps/desktop/scripts/packaged-boot.test.mjs"],
     fix: "Build runtime dependencies before staging them, ship every package the packaged app imports, and refresh macOS updater metadata after DMG stapling.",
   },
   {

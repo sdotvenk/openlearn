@@ -47,9 +47,9 @@ describe("macosManagedPreferencePaths", () => {
       username: "alice",
     });
     assert.deepEqual(paths, [
-      "/Library/Managed Preferences/com.differentai.openwork.plist",
-      "/Library/Managed Preferences/alice/com.differentai.openwork.plist",
-      "/Library/Preferences/com.differentai.openwork.plist",
+      "/Library/Managed Preferences/io.github.sdotvenk.openlearn.plist",
+      "/Library/Managed Preferences/alice/io.github.sdotvenk.openlearn.plist",
+      "/Library/Preferences/io.github.sdotvenk.openlearn.plist",
     ]);
   });
 
@@ -60,8 +60,8 @@ describe("macosManagedPreferencePaths", () => {
         username,
       });
       assert.deepEqual(paths, [
-        "/Library/Managed Preferences/com.differentai.openwork.plist",
-        "/Library/Preferences/com.differentai.openwork.plist",
+        "/Library/Managed Preferences/io.github.sdotvenk.openlearn.plist",
+        "/Library/Preferences/io.github.sdotvenk.openlearn.plist",
       ]);
     }
   });
@@ -112,7 +112,7 @@ describe("readMacosManagedUpdatePolicy", () => {
     try {
       const managedDir = path.join(root, "Managed Preferences");
       const machineDir = path.join(root, "Preferences");
-      const domain = "com.differentai.openwork";
+      const domain = "io.github.sdotvenk.openlearn";
 
       // Absent -> unmanaged
       assert.deepEqual(

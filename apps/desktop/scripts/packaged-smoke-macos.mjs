@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 // identity created here. Its keychain lives in the output directory and is on
 // the user's keychain search list only while signing.
 //
-// Every distribution shares the com.differentai.openwork bundle identifier,
+// Every distribution shares the io.github.sdotvenk.openlearn bundle identifier,
 // so the update journey uses the same ShipIt cache as an installed OpenWork
 // and clears a stale staged update there, as the product does. Run it in CI or
 // on a machine whose own OpenWork has no update waiting.

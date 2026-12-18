@@ -11,7 +11,7 @@ export const MANAGED_UPDATE_MODE_MANAGED = "managed";
 export const MANAGED_UPDATES_REASON = "managed";
 export const MANAGED_UPDATES_MESSAGE = "Updates are managed by your IT team";
 
-export const MACOS_MANAGED_UPDATE_DOMAIN = "com.differentai.openwork";
+export const MACOS_MANAGED_UPDATE_DOMAIN = "io.github.sdotvenk.openlearn";
 export const MACOS_MANAGED_UPDATE_PREFERENCE_KEY = MANAGED_UPDATE_POLICY_KEY;
 export const MACOS_MANAGED_UPDATE_MODE_MANAGED = MANAGED_UPDATE_MODE_MANAGED;
 

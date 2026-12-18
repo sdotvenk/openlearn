@@ -77,9 +77,15 @@ and picture card (`shell/profile-setup.tsx`, stored by the server in
 fonts and accent, and English strings that say OpenLearn. Other locales still
 say OpenWork.
 
-The packaged app ID is still `com.differentai.openwork` and the product name in
-`apps/desktop/electron-builder.yml` is still OpenWork. Renaming them changes
-where installed apps keep their data, so it is a separate decision.
+### App identity
+
+The packaged app is OpenLearn: app ID `io.github.sdotvenk.openlearn`, product
+name OpenLearn, Linux executable `openlearn`, and installers named
+`openlearn-<os>-<arch>-<version>`. The app keeps its settings in
+`~/.config/io.github.sdotvenk.openlearn` (macOS: `~/Library/Application
+Support/io.github.sdotvenk.openlearn`). Upstream uses `com.differentai.openwork`;
+keep OpenLearn's ID when merging. The deep link scheme is still `openwork://`
+and the server's own config is still `~/.config/openwork`.
 
 ## Inherited and kept
 

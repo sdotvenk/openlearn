@@ -47,8 +47,8 @@ function userAppDataDir() {
 function discoveryPaths() {
   return [
     process.env.OPENWORK_UI_CONTROL_DISCOVERY?.trim(),
-    join(userAppDataDir(), "com.differentai.openwork", DISCOVERY_FILE),
-    join(userAppDataDir(), "com.differentai.openwork.dev", DISCOVERY_FILE),
+    join(userAppDataDir(), "io.github.sdotvenk.openlearn", DISCOVERY_FILE),
+    join(userAppDataDir(), "io.github.sdotvenk.openlearn.dev", DISCOVERY_FILE),
   ].filter(Boolean);
 }
 

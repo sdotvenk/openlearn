@@ -30,7 +30,7 @@ function option(name) {
 async function bridge() {
   const explicit = process.env.OPENWORK_UI_CONTROL_DISCOVERY?.trim();
   const base = join(homedir(), "Library", "Application Support");
-  const candidates = explicit ? [explicit] : [join(base, "com.differentai.openwork", "openwork-ui-control.json"), join(base, "com.differentai.openwork.dev", "openwork-ui-control.json")];
+  const candidates = explicit ? [explicit] : [join(base, "io.github.sdotvenk.openlearn", "openwork-ui-control.json"), join(base, "io.github.sdotvenk.openlearn.dev", "openwork-ui-control.json")];
   for (const candidate of candidates) {
     try {
       const parsed = JSON.parse(await readFile(candidate, "utf8"));

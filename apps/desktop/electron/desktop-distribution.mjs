@@ -1,7 +1,7 @@
 export const PUBLIC_DESKTOP_DISTRIBUTION = Object.freeze({
   flavor: "public",
-  appName: "OpenWork",
-  appIdentifier: "com.differentai.openwork",
+  appName: "OpenLearn",
+  appIdentifier: "io.github.sdotvenk.openlearn",
   protocolScheme: "openwork",
   requireSignin: false,
   requireActivation: false,
@@ -10,7 +10,7 @@ export const PUBLIC_DESKTOP_DISTRIBUTION = Object.freeze({
 export const CLOUD_DESKTOP_DISTRIBUTION = Object.freeze({
   flavor: "cloud",
   appName: "OpenWork Cloud",
-  appIdentifier: "com.differentai.openwork",
+  appIdentifier: "io.github.sdotvenk.openlearn",
   protocolScheme: "openwork",
   requireSignin: true,
   requireActivation: false,
@@ -19,7 +19,7 @@ export const CLOUD_DESKTOP_DISTRIBUTION = Object.freeze({
 export const ENTERPRISE_DESKTOP_DISTRIBUTION = Object.freeze({
   flavor: "enterprise",
   appName: "OpenWork Enterprise",
-  appIdentifier: "com.differentai.openwork",
+  appIdentifier: "io.github.sdotvenk.openlearn",
   protocolScheme: "openwork",
   requireSignin: true,
   requireActivation: true,

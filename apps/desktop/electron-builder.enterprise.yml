@@ -1,5 +1,5 @@
 extends: ./electron-builder.base.yml
-appId: com.differentai.openwork
+appId: io.github.sdotvenk.openlearn
 productName: OpenWork Enterprise
 extraMetadata:
   openworkDistribution: enterprise

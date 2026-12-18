@@ -2,8 +2,8 @@
   "name": "@openwork/desktop",
   "private": true,
   "version": "0.0.0-dev",
-  "desktopName": "com.differentai.openwork",
-  "description": "OpenWork desktop shell",
+  "desktopName": "io.github.sdotvenk.openlearn",
+  "description": "OpenLearn desktop shell",
   "homepage": "https://github.com/sdotvenk/openlearn",
   "author": {
     "name": "OpenWork",

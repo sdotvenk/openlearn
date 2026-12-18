@@ -172,13 +172,13 @@ async function registerFakeUpdaterIpc(
 describe("staleUpdaterStatePaths", () => {
   it("targets the ShipIt cache on macOS", { skip: process.platform !== "darwin" }, () => {
     assert.deepEqual(staleUpdaterStatePaths(fakeApp, undefined, {}), [
-      "/Users/test/Library/Caches/com.differentai.openwork.ShipIt",
+      "/Users/test/Library/Caches/io.github.sdotvenk.openlearn.ShipIt",
     ]);
   });
 
   it("targets the isolated home when HOME is overridden", { skip: process.platform !== "darwin" }, () => {
     assert.deepEqual(staleUpdaterStatePaths(fakeApp, undefined, { HOME: "/tmp/eval-home" }), [
-      "/tmp/eval-home/Library/Caches/com.differentai.openwork.ShipIt",
+      "/tmp/eval-home/Library/Caches/io.github.sdotvenk.openlearn.ShipIt",
     ]);
   });
 
@@ -311,9 +311,9 @@ describe("recovery metadata and candidates", () => {
 
   it("accepts only the exact platform, architecture, distribution release artifact", () => {
     const files = [
-      { url: "openwork-mac-x64-1.2.3.dmg", sha512: "wrong-arch" },
-      { url: "https://tampered.invalid/openwork-mac-arm64-1.2.3.dmg", sha512: "tampered" },
-      { url: "openwork-mac-arm64-1.2.3.dmg", sha512: "verified" },
+      { url: "openlearn-mac-x64-1.2.3.dmg", sha512: "wrong-arch" },
+      { url: "https://tampered.invalid/openlearn-mac-arm64-1.2.3.dmg", sha512: "tampered" },
+      { url: "openlearn-mac-arm64-1.2.3.dmg", sha512: "verified" },
     ];
     assert.deepEqual(selectRecoveryArtifact(files, {
       version: "1.2.3",
@@ -325,7 +325,7 @@ describe("recovery metadata and candidates", () => {
       platform: "darwin",
       arch: "arm64",
       distribution: "public",
-      url: "https://github.com/sdotvenk/openlearn/releases/download/v1.2.3/openwork-mac-arm64-1.2.3.dmg",
+      url: "https://github.com/sdotvenk/openlearn/releases/download/v1.2.3/openlearn-mac-arm64-1.2.3.dmg",
       sha512: "verified",
     });
     assert.equal(selectRecoveryArtifact(files, {
@@ -338,9 +338,9 @@ describe("recovery metadata and candidates", () => {
 
   it("accepts each artifact flavor only for its matching distribution", () => {
     const artifacts = {
-      public: "openwork-mac-arm64-1.2.3.dmg",
-      cloud: "openwork-cloud-mac-arm64-1.2.3.dmg",
-      enterprise: "openwork-enterprise-mac-arm64-1.2.3.dmg",
+      public: "openlearn-mac-arm64-1.2.3.dmg",
+      cloud: "openlearn-cloud-mac-arm64-1.2.3.dmg",
+      enterprise: "openlearn-enterprise-mac-arm64-1.2.3.dmg",
     };
     for (const [distribution, fileName] of Object.entries(artifacts)) {
       const files = [{ url: fileName, sha512: `${distribution}-checksum` }];
@@ -358,14 +358,14 @@ describe("recovery metadata and candidates", () => {
   it("parses representative builder manifests and selects published installer extensions", () => {
     const files = parseRecoveryManifest(`version: 1.2.3
 files:
-  - url: openwork-mac-arm64-1.2.3.dmg
+  - url: openlearn-mac-arm64-1.2.3.dmg
     sha512: mac-checksum
     size: 100
-  - url: openwork-cloud-win-x64-1.2.3.exe
+  - url: openlearn-cloud-win-x64-1.2.3.exe
     sha512: win-checksum
-  - url: openwork-enterprise-linux-x86_64-1.2.3.AppImage
+  - url: openlearn-enterprise-linux-x86_64-1.2.3.AppImage
     sha512: linux-checksum
-path: openwork-mac-arm64-1.2.3.zip
+path: openlearn-mac-arm64-1.2.3.zip
 sha512: updater-zip-checksum
 releaseDate: '2026-08-11T00:00:00.000Z'
 `);
@@ -408,7 +408,7 @@ releaseDate: '2026-08-11T00:00:00.000Z'
       platform: "darwin",
       arch: "arm64",
       distribution: "public",
-      url: "https://github.com/sdotvenk/openlearn/releases/download/v1.2.3/openwork-mac-arm64-1.2.3.dmg",
+      url: "https://github.com/sdotvenk/openlearn/releases/download/v1.2.3/openlearn-mac-arm64-1.2.3.dmg",
       sha512: createHash("sha512").update(bytes).digest("base64"),
     };
     try {
@@ -444,7 +444,7 @@ releaseDate: '2026-08-11T00:00:00.000Z'
       platform: "darwin",
       arch: "arm64",
       distribution: "public",
-      url: "https://github.com/sdotvenk/openlearn/releases/download/v0.18.18/openwork-mac-arm64-0.18.18.dmg",
+      url: "https://github.com/sdotvenk/openlearn/releases/download/v0.18.18/openlearn-mac-arm64-0.18.18.dmg",
       sha512: createHash("sha512").update(bytes).digest("base64"),
     };
     const expected = { platform: "darwin", arch: "arm64", distribution: "public" };
@@ -476,7 +476,7 @@ releaseDate: '2026-08-11T00:00:00.000Z'
       platform: "darwin",
       arch: "arm64",
       distribution: "public",
-      url: "https://github.com/sdotvenk/openlearn/releases/download/v1.9.0/openwork-mac-arm64-1.9.0.dmg",
+      url: "https://github.com/sdotvenk/openlearn/releases/download/v1.9.0/openlearn-mac-arm64-1.9.0.dmg",
       sha512: createHash("sha512").update(bytes).digest("base64"),
     };
     const handlers = new Map();
@@ -525,7 +525,7 @@ releaseDate: '2026-08-11T00:00:00.000Z'
     const handlers = new Map();
     const destructiveCalls = [];
     let candidateFetches = 0;
-    const manifest = (checksum) => `version: 1.9.0\nfiles:\n  - url: openwork-mac-arm64-1.9.0.dmg\n    sha512: ${checksum}\n`;
+    const manifest = (checksum) => `version: 1.9.0\nfiles:\n  - url: openlearn-mac-arm64-1.9.0.dmg\n    sha512: ${checksum}\n`;
     try {
       isolatedUpdaterImportId += 1;
       const isolated = await import(`./updater.mjs?fresh-mismatch=${isolatedUpdaterImportId}`);
@@ -948,10 +948,10 @@ describe("metadata-only updater checks", () => {
 
 describe("updater artifact metadata size", () => {
   const files = [
-    { url: "openwork-mac-x64-0.17.1.dmg", size: 900 },
-    { url: "openwork-mac-arm64-0.17.1.dmg", size: 800 },
-    { url: "openwork-mac-x64-0.17.1.zip", size: 700 },
-    { url: "openwork-mac-arm64-0.17.1.zip", size: 600 },
+    { url: "openlearn-mac-x64-0.17.1.dmg", size: 900 },
+    { url: "openlearn-mac-arm64-0.17.1.dmg", size: 800 },
+    { url: "openlearn-mac-x64-0.17.1.zip", size: 700 },
+    { url: "openlearn-mac-arm64-0.17.1.zip", size: 600 },
   ];
   for (const { arm64, runningUnderARM64Translation, totalBytes } of [
     { arm64: true, runningUnderARM64Translation: false, totalBytes: 600 },
@@ -1438,7 +1438,7 @@ describe("OS version comparison and macOS minimum update gate", () => {
     const parsed = parseManifestMinimumOs([
       "version: 0.19.0",
       "files:",
-      "  - url: openwork-mac-arm64-0.19.0.zip",
+      "  - url: openlearn-mac-arm64-0.19.0.zip",
       "minimumSystemVersion: 22.0.0",
       "minimumMacOSVersion: '13.0'",
       "releaseDate: '2026-12-01T00:00:00.000Z'",
@@ -1640,7 +1640,7 @@ describe("OS version comparison and macOS minimum update gate", () => {
       "0.19.0": [
         "version: 0.19.0",
         "files:",
-        "  - url: openwork-mac-x64-0.19.0.dmg",
+        "  - url: openlearn-mac-x64-0.19.0.dmg",
         "    sha512: aaa",
         "minimumSystemVersion: 22.0.0",
         "minimumMacOSVersion: '13.0'",
@@ -1648,7 +1648,7 @@ describe("OS version comparison and macOS minimum update gate", () => {
       "0.18.75": [
         "version: 0.18.75",
         "files:",
-        "  - url: openwork-mac-x64-0.18.75.dmg",
+        "  - url: openlearn-mac-x64-0.18.75.dmg",
         "    sha512: bbb",
       ].join("\n"),
     };
@@ -1728,36 +1728,36 @@ describe("OS version comparison and macOS minimum update gate", () => {
     const manifest13 = [
       "version: 0.19.0",
       "files:",
-      "  - url: openwork-mac-arm64-0.19.0.dmg",
+      "  - url: openlearn-mac-arm64-0.19.0.dmg",
       "minimumSystemVersion: 22.0.0",
       "minimumMacOSVersion: '13.0'",
     ].join("\n");
     const mac12 = resolveCompatibleArchitectureDownloadUrl({
       rawManifest: manifest13,
-      selectedUrl: "openwork-mac-arm64-0.19.0.dmg",
+      selectedUrl: "openlearn-mac-arm64-0.19.0.dmg",
       version: "0.18.75",
-      assetName: "openwork-mac-arm64-0.18.75.dmg",
+      assetName: "openlearn-mac-arm64-0.18.75.dmg",
       releaseDownloadBaseUrl: "https://github.com/sdotvenk/openlearn/releases/latest/download",
       runtime: { platform: "darwin", systemVersion: "12.7.6", osRelease: "21.6.0" },
     });
     assert.equal(mac12.fallbackToCurrentVersion, true);
     assert.equal(
       mac12.url,
-      "https://github.com/sdotvenk/openlearn/releases/download/v0.18.75/openwork-mac-arm64-0.18.75.dmg",
+      "https://github.com/sdotvenk/openlearn/releases/download/v0.18.75/openlearn-mac-arm64-0.18.75.dmg",
     );
 
     const mac13 = resolveCompatibleArchitectureDownloadUrl({
       rawManifest: manifest13,
-      selectedUrl: "openwork-mac-arm64-0.19.0.dmg",
+      selectedUrl: "openlearn-mac-arm64-0.19.0.dmg",
       version: "0.18.75",
-      assetName: "openwork-mac-arm64-0.18.75.dmg",
+      assetName: "openlearn-mac-arm64-0.18.75.dmg",
       releaseDownloadBaseUrl: "https://github.com/sdotvenk/openlearn/releases/latest/download",
       runtime: { platform: "darwin", systemVersion: "13.6.9", osRelease: "22.6.0" },
     });
     assert.equal(mac13.fallbackToCurrentVersion, false);
     assert.equal(
       mac13.url,
-      "https://github.com/sdotvenk/openlearn/releases/latest/download/openwork-mac-arm64-0.19.0.dmg",
+      "https://github.com/sdotvenk/openlearn/releases/latest/download/openlearn-mac-arm64-0.19.0.dmg",
     );
   });
 
@@ -1765,7 +1765,7 @@ describe("OS version comparison and macOS minimum update gate", () => {
     let manifestBody = [
       "version: 0.19.0",
       "files:",
-      "  - url: openwork-mac-x64-0.19.0.dmg",
+      "  - url: openlearn-mac-x64-0.19.0.dmg",
       "    sha512: aaa",
     ].join("\n");
     const { tempDir, handlers, calls } = await registerFakeUpdaterIpc(
@@ -1787,7 +1787,7 @@ describe("OS version comparison and macOS minimum update gate", () => {
       manifestBody = [
         "version: 0.19.0",
         "files:",
-        "  - url: openwork-mac-x64-0.19.0.dmg",
+        "  - url: openlearn-mac-x64-0.19.0.dmg",
         "    sha512: aaa",
         "minimumSystemVersion: 22.0.0",
         "minimumMacOSVersion: '13.0'",
@@ -1808,7 +1808,7 @@ describe("OS version comparison and macOS minimum update gate", () => {
     const manifestBody = [
       "version: 0.19.0",
       "files:",
-      "  - url: openwork-mac-x64-0.19.0.dmg",
+      "  - url: openlearn-mac-x64-0.19.0.dmg",
       "    sha512: aaa",
     ].join("\n");
     const { tempDir, handlers, updater, calls } = await registerFakeUpdaterIpc(
@@ -2138,7 +2138,7 @@ describe("macOS managed update policy", () => {
       readManagedUpdatePolicy: async () => ({
         managed: true,
         mode: "managed",
-        source: "/Library/Managed Preferences/com.differentai.openwork.plist",
+        source: "/Library/Managed Preferences/io.github.sdotvenk.openlearn.plist",
       }),
     });
 
@@ -2200,9 +2200,9 @@ describe("macOS managed update policy", () => {
       platform: "darwin",
       arch: "arm64",
       distribution: "enterprise",
-      url: "https://github.com/sdotvenk/openlearn/releases/download/v1.9.0/openwork-enterprise-mac-arm64-1.9.0.dmg",
+      url: "https://github.com/sdotvenk/openlearn/releases/download/v1.9.0/openlearn-enterprise-mac-arm64-1.9.0.dmg",
       sha512: createHash("sha512").update(artifactContent).digest("base64"),
-      fileName: "openwork-enterprise-mac-arm64-1.9.0.dmg",
+      fileName: "openlearn-enterprise-mac-arm64-1.9.0.dmg",
     };
     const app = { isPackaged: true, getVersion: () => "2.0.0", getPath: () => userData };
     try {
@@ -2237,7 +2237,7 @@ describe("macOS managed update policy", () => {
         readManagedUpdatePolicy: async () => ({
           managed: true,
           mode: "managed",
-          source: "/Library/Managed Preferences/com.differentai.openwork.plist",
+          source: "/Library/Managed Preferences/io.github.sdotvenk.openlearn.plist",
         }),
       });
 
@@ -2281,7 +2281,7 @@ describe("macOS managed update policy", () => {
       readManagedUpdatePolicy: async () => ({
         managed,
         mode: managed ? "managed" : "self",
-        source: managed ? "/Library/Managed Preferences/com.differentai.openwork.plist" : null,
+        source: managed ? "/Library/Managed Preferences/io.github.sdotvenk.openlearn.plist" : null,
       }),
     });
 
@@ -2342,7 +2342,7 @@ describe("macOS managed update policy", () => {
       readManagedUpdatePolicy: async () => ({
         managed,
         mode: managed ? "managed" : "self",
-        source: managed ? "/Library/Managed Preferences/com.differentai.openwork.plist" : null,
+        source: managed ? "/Library/Managed Preferences/io.github.sdotvenk.openlearn.plist" : null,
       }),
     });
 

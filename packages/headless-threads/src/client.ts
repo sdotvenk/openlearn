@@ -781,6 +781,7 @@ export function createHeadlessThreadClient(options: HeadlessThreadClientOptions)
       }
       const snapshot = await getThreadSnapshot(threadId, { signal: input.signal });
       polls += 1;
+      input.onSnapshot?.(snapshot);
       const finish = (outcome: HeadlessThreadWaitResult["outcome"]): HeadlessThreadWaitResult => ({
         outcome,
         snapshot,

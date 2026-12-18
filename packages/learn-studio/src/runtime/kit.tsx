@@ -178,8 +178,8 @@ const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--
 
 const plotSchema = z.object({
   title: z.string().optional(),
-  domain: z.unknown(),
-  range: z.unknown(),
+  domain: z.unknown().optional(),
+  range: z.unknown().optional(),
   xLabel: z.string().optional(),
   yLabel: z.string().optional(),
   functions: z.array(z.object({ expr: z.string().optional(), label: z.string().optional() })).default([]),

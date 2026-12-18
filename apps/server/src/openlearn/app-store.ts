@@ -43,6 +43,10 @@ export function assertAppId(id: string): string {
 
 const appPath = (root: string, id: string) => join(root, APPS_DIR, `${assertAppId(id)}.json`);
 const statePath = (root: string, id: string) => join(root, APPS_DIR, `${assertAppId(id)}.state.json`);
+const kitPath = (root: string, id: string) => join(root, APPS_DIR, `${assertAppId(id)}.kit.json`);
+
+export const kitValuesSchema = z.record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,31}$/), z.union([z.number().finite(), z.string().max(400), z.boolean()])).refine((values) => Object.keys(values).length <= 200, "Too many values.");
+export type KitValues = z.infer<typeof kitValuesSchema>;
 
 async function writeAtomic(path: string, text: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
@@ -106,6 +110,21 @@ export async function writeAppState(root: string, id: string, value: unknown): P
   await writeAtomic(statePath(root, id), text);
 }
 
+export async function readAppKit(root: string, id: string): Promise<KitValues> {
+  try {
+    const parsed = kitValuesSchema.safeParse(JSON.parse(await readFile(kitPath(root, id), "utf8")));
+    return parsed.success ? parsed.data : {};
+  } catch (error) {
+    if (missing(error) || error instanceof SyntaxError) return {};
+    throw error;
+  }
+}
+
+export async function writeAppKit(root: string, id: string, values: KitValues): Promise<void> {
+  if (!(await readApp(root, id))) throw new Error("That app does not exist.");
+  await writeAtomic(kitPath(root, id), JSON.stringify(values));
+}
+
 async function placeOnCanvas(root: string, app: CourseApp): Promise<void> {
   if (app.origin.kind !== "canvas") return;
   const scene = await readScene(root, app.origin.scene);
@@ -128,6 +147,7 @@ export async function keepApp(root: string, id: string): Promise<CourseApp> {
 export async function deleteApp(root: string, id: string): Promise<void> {
   await rm(appPath(root, id), { force: true });
   await rm(statePath(root, id), { force: true });
+  await rm(kitPath(root, id), { force: true });
   for (const summary of await listScenes(root)) {
     const scene = await readScene(root, summary.id);
     const ops = scene.objects.filter((object) => object.type === "app" && object.appId === id).map((object) => ({ op: "remove" as const, id: object.id }));

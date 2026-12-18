@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { z } from "zod"
 import { bookRuntimeSource } from "../dist/book-runtime.js"
-import { api, apiAssetDataUrl, apiParsed, htmlResultSchema, type Chapter } from "./api.js"
+import { api, apiAssetDataUrl, apiParsed, apiStreamed, htmlResultSchema, type Chapter } from "./api.js"
 import { speakForBook, stopBookSpeech } from "./book-speech.js"
 import { BLOCK_GALLERY_FILE, blockGalleryHtml } from "./gallery.js"
 import { Contents, type OutlineChapter, type Spot } from "./library.js"
@@ -147,7 +147,8 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
     toFrame({ type: "preview", requestId, olId: item.olId, state: "loading", label })
     setSelection(null)
     setQuestion("")
-    apiParsed(htmlResultSchema, "/transform", { body: { file, olId: item.olId, selection: selection.text, action, ...(ask ? { question: ask } : {}) } }).then(
+    const streaming = (html: string) => { if (html.trim()) toFrame({ type: "preview", requestId, olId: item.olId, state: "streaming", html, label }) }
+    apiStreamed(htmlResultSchema, "/transform", { file, olId: item.olId, selection: selection.text, action, ...(ask ? { question: ask } : {}) }, streaming).then(
       (result) => {
         item.html = result.html
         toFrame({ type: "preview", requestId, olId: item.olId, state: "ready", html: result.html, label })

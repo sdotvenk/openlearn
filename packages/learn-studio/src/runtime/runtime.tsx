@@ -3,7 +3,7 @@ import viewCss from "@openwork/learn-mcp/view/theme.css?inline"
 import blocksCss from "./blocks.css?inline"
 import bookCss from "./book.css?inline"
 import kitCss from "./kit.css?inline"
-import { enhance } from "./enhance.js"
+import { enhance, patchChildren } from "./enhance.js"
 import { startApp } from "./app-page.js"
 import { inApp, post } from "./bridge.js"
 
@@ -31,6 +31,15 @@ function previewFor(requestId: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`.ol-preview[data-request="${CSS.escape(requestId)}"]`)
 }
 
+function part(preview: HTMLElement, className: string, tag = "div"): HTMLElement {
+  const existing = preview.querySelector<HTMLElement>(`:scope > .${className}`)
+  if (existing) return existing
+  const element = document.createElement(tag)
+  element.className = className
+  preview.append(element)
+  return element
+}
+
 function showPreview(message: { requestId: string; olId: string; state: string; html?: string; error?: string; label?: string }) {
   let preview = previewFor(message.requestId)
   if (!preview) {
@@ -41,21 +50,21 @@ function showPreview(message: { requestId: string; olId: string; state: string; 
     preview.dataset.request = message.requestId
     passage.after(preview)
   }
-  preview.replaceChildren()
-  const head = document.createElement("div")
-  head.className = "ol-preview-head"
-  head.textContent = message.label ?? "OpenLearn"
-  preview.append(head)
-  const body = document.createElement("div")
-  body.className = "ol-preview-body"
+  const first = !preview.childElementCount
+  part(preview, "ol-preview-head").textContent = message.label ?? "OpenLearn"
+  const body = part(preview, "ol-preview-body")
+  preview.querySelector(":scope > .ol-preview-actions")?.remove()
+  preview.classList.toggle("streaming", message.state === "streaming" || message.state === "loading")
   if (message.state === "loading") body.textContent = "Working on it…"
   else if (message.state === "error") body.textContent = message.error ?? "That did not work."
-  else body.innerHTML = message.html ?? ""
-  preview.append(body)
-  if (message.state === "ready") {
+  else {
+    if (body.dataset.streamed !== "true") body.replaceChildren()
+    body.dataset.streamed = "true"
+    patchChildren(body, message.html ?? "")
     enhance(body)
-    const actions = document.createElement("div")
-    actions.className = "ol-preview-actions"
+  }
+  if (message.state === "ready") {
+    const actions = part(preview, "ol-preview-actions")
     const keep = document.createElement("button")
     keep.textContent = "Keep in book"
     keep.className = "primary"
@@ -64,15 +73,15 @@ function showPreview(message: { requestId: string; olId: string; state: string; 
     dismiss.textContent = "Dismiss"
     dismiss.onclick = () => post({ type: "dismiss", requestId: message.requestId })
     actions.append(keep, dismiss)
-    preview.append(actions)
   }
   if (message.state === "error") {
+    const actions = part(preview, "ol-preview-actions")
     const close = document.createElement("button")
     close.textContent = "Close"
     close.onclick = () => preview?.remove()
-    preview.append(close)
+    actions.append(close)
   }
-  preview.scrollIntoView({ block: "nearest", behavior: "smooth" })
+  if (first || message.state !== "streaming") preview.scrollIntoView({ block: "nearest", behavior: "smooth" })
 }
 
 function startBook() {

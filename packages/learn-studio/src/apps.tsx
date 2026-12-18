@@ -16,7 +16,8 @@ const originSchema = z.discriminatedUnion("kind", [
 export const appSummarySchema = z.object({ id: z.string(), title: z.string(), glyph: z.string(), mounts: z.array(z.enum(["tab", "beside"])), concepts: z.array(z.string()), chapters: z.array(z.string()), status: z.enum(["draft", "kept"]), origin: originSchema, recipe: z.string().optional(), updatedAt: z.string() })
 const summarySchema = appSummarySchema
 const listSchema = z.object({ apps: z.array(summarySchema) })
-const detailSchema = z.object({ app: summarySchema.extend({ html: z.string() }), state: z.object({ value: z.unknown() }).passthrough().nullable() })
+const kitValuesSchema = z.record(z.string().max(32), z.union([z.number(), z.string().max(400), z.boolean()]))
+const detailSchema = z.object({ app: summarySchema.extend({ html: z.string() }), state: z.object({ value: z.unknown() }).passthrough().nullable(), kit: kitValuesSchema.default({}) })
 const messageSchema = z.discriminatedUnion("type", [
   z.object({ source: z.literal("openlearn-app"), type: z.literal("save"), requestId: z.string(), value: z.unknown() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("load"), requestId: z.string() }),
@@ -28,7 +29,7 @@ const messageSchema = z.discriminatedUnion("type", [
   z.object({ source: z.literal("openlearn-app"), type: z.literal("exec"), requestId: z.string(), command: z.array(z.string().min(1).max(2_000)).min(1).max(40), stdin: z.string().max(200_000).optional(), timeoutSeconds: z.number().int().min(1).max(300).optional() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("voice"), commands: z.unknown(), targets: z.array(z.string().max(64)).max(60), screen: z.string().max(2000).optional() }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("say"), text: z.string().max(600) }),
-  z.object({ source: z.literal("openlearn-app"), type: z.literal("kit-state"), value: z.record(z.string().max(32), z.union([z.number(), z.string().max(400), z.boolean()])) }),
+  z.object({ source: z.literal("openlearn-app"), type: z.literal("kit-state"), value: kitValuesSchema }),
   z.object({ source: z.literal("openlearn-app"), type: z.literal("point"), rect: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).nullable(), label: z.string().max(80).optional(), nonce: z.number() }),
 ])
 const execApprovalSchema = z.object({ needsApproval: z.literal(true), command: z.array(z.string()), folder: z.string(), app: z.string() })
@@ -215,7 +216,7 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
   const variablesKey = JSON.stringify(props.variables)
   const variablesRef = useRef(props.variables)
   variablesRef.current = props.variables
-  const srcDoc = useMemo(() => (detail ? appDocument(detail.app.html, variablesRef.current, kitStates.get(props.id)) : undefined), [detail])
+  const srcDoc = useMemo(() => (detail ? appDocument(detail.app.html, variablesRef.current, kitStates.get(props.id) ?? detail.kit) : undefined), [detail])
   useEffect(() => { frame.current?.contentWindow?.postMessage({ source: "openlearn-studio", type: "theme", css: themeCss(props.variables), chapterCss: props.chapterCss }, "*") }, [variablesKey, props.chapterCss])
   const sendContext = () => frame.current?.contentWindow?.postMessage({ source: "openlearn-studio", type: "context", context: props.context }, "*")
   useEffect(sendContext, [JSON.stringify(props.context)])
@@ -261,7 +262,10 @@ export function AppFrame(props: { id: string; variables: Record<string, string>;
         voiceRef.current.onVoice?.({ commands: commands.success ? commands.data : [], targets: data.targets, ...(data.screen ? { screen: data.screen } : {}) })
       }
       if (data.type === "say") voiceRef.current.onSay?.(data.text)
-      if (data.type === "kit-state") kitStates.set(props.id, data.value)
+      if (data.type === "kit-state") {
+        kitStates.set(props.id, data.value)
+        void api(`/apps/${encodeURIComponent(props.id)}/kit`, { body: { values: data.value } }).catch(() => undefined)
+      }
       if (data.type === "point") setPoint((current) => (data.rect ? { rect: data.rect, ...(data.label ? { label: data.label } : {}), nonce: data.nonce } : current?.nonce === data.nonce ? null : current))
     }
     window.addEventListener("message", onMessage)

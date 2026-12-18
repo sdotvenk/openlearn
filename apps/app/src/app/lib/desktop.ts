@@ -671,8 +671,8 @@ export function readDesktopDistributionInfo(): DesktopDistributionInfo {
     : window.__OPENWORK_ELECTRON__?.meta?.distribution;
   return distribution ?? {
     flavor: "public",
-    appName: "OpenWork",
-    appIdentifier: "com.differentai.openwork",
+    appName: "OpenLearn",
+    appIdentifier: "io.github.sdotvenk.openlearn",
     protocolScheme: "openwork",
     requireSignin: false,
     requireActivation: false,

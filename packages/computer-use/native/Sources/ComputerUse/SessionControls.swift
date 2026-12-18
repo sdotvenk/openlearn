@@ -283,7 +283,7 @@ final class SessionControls: NSObject {
                 MainActor.assumeIsolated { self?.desktopAvailable = true; self?.onAvailability?(true) }
             })
         }
-        stopObserver = DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.differentai.openwork.computer-use.stop"), object: nil, queue: .main) { [weak self] _ in
+        stopObserver = DistributedNotificationCenter.default().addObserver(forName: Notification.Name("io.github.sdotvenk.openlearn.computer-use.stop"), object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.onStop?() }
         }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in

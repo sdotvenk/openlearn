@@ -9,7 +9,7 @@ import Security
 /// this helper's own first process, which already checked the desktop.
 enum HostTrust {
     /// The appId of every signed desktop distribution. Demo builds are unsigned.
-    static let desktopIdentifier = "com.differentai.openwork"
+    static let desktopIdentifier = "io.github.sdotvenk.openlearn"
 
     static func embeddedHostIsTrusted() -> Bool {
         guard let signer = signingIdentity() else {

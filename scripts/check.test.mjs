@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { CHECKS, selectChecks, skipReason } from "./check.mjs";
+import { CHECKS, runPool, selectChecks, skipReason } from "./check.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -17,123 +17,59 @@ test("every check names a script that exists and says how to fix a failure", () 
   }
 });
 
-test("the checks CI requires are the commands pnpm check runs", () => {
-  const workflow = readFileSync(resolve(root, ".github/workflows/quick-check.yml"), "utf8");
-  const commands = new Set(workflow.split(/\r?\n/).map((line) => line.trim().replace(/^run:\s+/, "")));
-  // Keep the coverage contract independent of both command definitions.
-  const requiredTestFiles = {
-    "computer-picker-contract": ["packages/types/test/computer-picker.test.ts"],
-    "desktop-window-in-view": ["window-in-view.test.tsx"],
-    "desktop-update-policy-contract": ["packages/types/test/desktop-update-policy.test.ts"],
-    "desktop-update-cache": ["test/desktop-update-mode-cache.test.ts"],
-    "desktop-fetch-renderer": ["desktop-fetch-binary.test.ts", "opencode-archive-transport.test.ts"],
-    "file-action-parity": [
-      "file-action-parity.test.ts", "file-action-surfaces.test.tsx", "chat-file-context.test.tsx",
-      "chat-file-native-resolution.test.ts", "browser-bounds-sync.test.ts",
-    ],
-    "computer-picker-renderer": [
-      "computer-picker-model.test.ts", "computer-picker.test.tsx", "use-session-computer.test.tsx",
-      "composer-computer-mentions.test.ts", "composer-mention-suggestions.test.ts", "remote-follow-up-computer.test.tsx",
-      "openwork-server-session-computer.test.ts", "new-task-computer-handoff.test.ts", "session-header-origin.test.tsx",
-      "session-computer-header.test.tsx", "computer-picker-reported-state.test.tsx", "computer-access.test.tsx",
-      "computer-setup-dialog.test.tsx",
-    ],
-    "desktop-updater-renderer": [
-      "electron-updater-managed.test.tsx", "electron-updater-check-now.test.ts", "electron-updater-install-policy.test.ts",
-    ],
-  };
+test("CI runs pnpm check, so every check here is a required CI check", () => {
+  const workflow = readFileSync(resolve(root, ".github/workflows/openlearn-ci.yml"), "utf8");
+  assert.match(workflow, /^\s+run: pnpm check$/m);
   for (const name of [
-    ...Object.keys(requiredTestFiles),
-    "computer-picker-logic",
-    "email-transports",
-    "desktop-updater",
-    "desktop-session-runner",
-    "den-remote-session-report",
-    "den-env-parity",
-    "outbound-access",
-    "node-source-imports",
-    "features",
     "typecheck",
+    "openlearn-server",
+    "learn-canvas",
+    "learn-studio-build",
+    "desktop-packaging-order",
+    "desktop-electron",
+    "desktop-updater",
+    "browser-secrets",
+    "outbound-access",
     "app-structure",
     "package-names",
     "code-habits",
     "prose-habits",
   ]) {
-    const check = CHECKS.find((item) => item.name === name);
-    assert.ok(check, `pnpm check is missing required check: ${name}`);
-    const command = check.command.join(" ");
-    assert.ok(commands.has(command), `quick-check.yml no longer runs ${name}: ${command}`);
-    for (const file of requiredTestFiles[name] ?? []) {
-      const path = file.includes("/") ? file : `tests/${file}`;
-      assert.ok(check.command.includes(path), `${name} no longer runs ${path}`);
-    }
+    assert.ok(CHECKS.some((check) => check.name === name), `pnpm check is missing required check: ${name}`);
   }
 });
 
-test("the required desktop job runs updater, device policy, and activation grace tests", () => {
-  const workflow = readFileSync(resolve(root, ".github/workflows/quick-check.yml"), "utf8");
-  const desktopJob = workflow.split("\n  desktop-build:\n")[1].split(/\n  [\w-]+:\n/)[0];
-  const staticJob = workflow.split("\n  quick-static:\n")[1].split(/\n  [\w-]+:\n/)[0];
-  assert.doesNotMatch(staticJob, /updater\.test\.mjs|test:updater/);
-  assert.match(desktopJob, /uses: \.\/\.github\/actions\/setup-tests[\s\S]*pnpm --dir apps\/desktop test:updater/);
-  const requiredJob = workflow.split("\n  openwork-tests-required:\n")[1];
-  assert.match(requiredJob, /needs: \[[^\n]*\bdesktop-build\b/);
-  for (const check of CHECKS.filter(({ name }) => ["file-action-parity", "desktop-update-policy-contract", "desktop-updater", "desktop-update-cache", "desktop-updater-renderer"].includes(name))) {
-    assert.ok(desktopJob.includes(check.command.join(" ")), `${check.name} is not in the required desktop job`);
-  }
+test("the desktop updater check runs every updater suite", () => {
   const desktop = JSON.parse(readFileSync(resolve(root, "apps/desktop/package.json"), "utf8"));
   for (const suite of ["managed-updates", "update-policy", "update-grace", "updater"]) {
     assert.ok(desktop.scripts["test:updater"].split(/\s+/).includes(`./electron/${suite}.test.mjs`), `test:updater no longer runs ${suite}`);
   }
 });
 
-test("browser secret regressions run both locally and in the required CI check", () => {
-  const workflow = readFileSync(resolve(root, ".github/workflows/quick-check.yml"), "utf8");
-  const check = CHECKS.find((item) => item.name === "browser-secrets");
-  assert.ok(check);
-  for (const path of check.command.filter((part) => part.endsWith(".test.mjs"))) {
-    assert.ok(workflow.includes(path), `quick-check.yml no longer runs ${path}`);
-  }
-});
-
-test("desktop electron main-process regressions run both locally and in the required CI check", () => {
-  const workflow = readFileSync(resolve(root, ".github/workflows/quick-check.yml"), "utf8");
-  const check = CHECKS.find((item) => item.name === "desktop-electron");
-  assert.ok(check);
-  for (const path of check.command.filter((part) => part.endsWith(".test.mjs"))) {
-    assert.ok(workflow.includes(path), `quick-check.yml no longer runs ${path}`);
-  }
-});
-
-test("every isolated release test runs both locally and in the required CI check", () => {
-  const workflow = readFileSync(resolve(root, ".github/workflows/quick-check.yml"), "utf8");
-  const staticJob = workflow.split("\n  quick-static:\n")[1].split(/\n  [\w-]+:\n/)[0];
-  const check = CHECKS.find(({ name }) => name === "isolated-release");
-  const directory = "scripts/release/isolated";
-  const suites = readdirSync(resolve(root, directory)).filter((file) => file.endsWith(".test.mjs")).map((file) => `${directory}/${file}`);
-  assert.ok(suites.length > 0);
-  for (const suite of suites) {
-    assert.ok(check.command.includes(suite), `pnpm check does not run ${suite}`);
-    assert.ok(staticJob.includes(suite), `quick-static does not run ${suite}`);
-  }
-  assert.ok(staticJob.indexOf("Set up Helm") < staticJob.indexOf(suites[0]), "the lane tests need Helm set up first");
-  const den = JSON.parse(readFileSync(resolve(root, "ee/apps/den-api/package.json"), "utf8"));
-  assert.ok(den.scripts["pretest:api:security"].includes("test/isolated-release-guards.test.ts"));
-  assert.match(workflow, /pnpm --filter @openwork-ee\/den-api test:api:security/);
-});
-
-test("the Den security suite includes the DB-backed remote session report regressions", () => {
-  const den = JSON.parse(readFileSync(resolve(root, "ee/apps/den-api/package.json"), "utf8"));
-  const tests = den.scripts["test:api:security"].split(" ");
-  assert.ok(tests.includes("test/api/remote-session-access.api.test.ts"));
-  assert.ok(tests.includes("test/api/remote-session-live-sync.api.test.ts"));
-  assert.match(den.scripts["test:remote-session-report"], /test\/remote-session-report-result\.test\.ts/);
+test("the packaged desktop's import check runs with the packaging tests", () => {
+  const check = CHECKS.find(({ name }) => name === "desktop-packaging-order");
+  assert.ok(check.command.includes("apps/desktop/scripts/check-packaged-imports.test.mjs"));
 });
 
 test("a check whose tool is absent is skipped, not failed", () => {
-  const features = CHECKS.find((check) => check.name === "features");
-  assert.equal(skipReason(features, { has: () => false }), "helm is not installed");
-  assert.equal(skipReason(features, { has: () => true }), null);
+  const check = { name: "helm-check", command: ["helm"], needs: "helm", fix: "Install Helm." };
+  assert.equal(skipReason(check, { has: () => false }), "helm is not installed");
+  assert.equal(skipReason(check, { has: () => true }), null);
+});
+
+test("checks run at most the given number at once, and results keep their order", async () => {
+  let running = 0;
+  let peak = 0;
+  const checks = Array.from({ length: 7 }, (_, index) => ({ name: `c${index}` }));
+  const results = await runPool(checks, 3, async (check) => {
+    running += 1;
+    peak = Math.max(peak, running);
+    await new Promise((done) => setTimeout(done, 5));
+    running -= 1;
+    return check.name;
+  });
+  assert.equal(peak, 3);
+  assert.deepEqual(results, checks.map((check) => check.name));
 });
 
 test("an unknown check name is an error that lists the known ones", () => {
@@ -141,20 +77,6 @@ test("an unknown check name is an error that lists the known ones", () => {
   assert.deepEqual(selectChecks(["i18n"]).map((check) => check.name), ["i18n"]);
 });
 
-test("the API contract check skips without local MySQL and lints like the API Contract workflow", async () => {
-  const { contractDatabaseUnavailable } = await import("./den-contract-database.mjs");
-  const refused = async () => { throw new Error("connect ECONNREFUSED"); };
-  const accepted = async () => ({ end: async () => {} });
-  assert.match(await contractDatabaseUnavailable({ connect: refused }), /local MySQL is not reachable/);
-  assert.equal(await contractDatabaseUnavailable({ connect: accepted }), null);
-  assert.match(await contractDatabaseUnavailable({ url: "mysql://root:password@db.example.com:3306" }), /remote databases are never used/);
-  assert.ok(CHECKS.some((check) => check.name === "api-contract" && check.unavailable));
-  const workflow = readFileSync(resolve(root, ".github/workflows/api-contract.yml"), "utf8");
-  assert.ok(workflow.includes("pnpm api:lint"), "api-contract.yml no longer runs the Spectral lint");
-  assert.ok(readFileSync(resolve(root, "scripts/check-api-contract.mjs"), "utf8").includes("scripts/api-lint.mjs"));
-});
-
-// This file is already run by quick-static; no workflow change is needed.
 await import("./check-repository-policy.test.mjs");
 const { checkRepositoryPolicy } = await import("./check-repository-policy.mjs");
 test("tracked files obey package manager and generated contract policy", () => {

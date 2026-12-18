@@ -1,15 +1,15 @@
 extends: ./electron-builder.base.yml
-appId: com.differentai.openwork
-productName: OpenWork
+appId: io.github.sdotvenk.openlearn
+productName: OpenLearn
 publish:
   - provider: github
     owner: sdotvenk
     repo: openlearn
     releaseType: prerelease
 protocols:
-  - name: OpenWork
+  - name: OpenLearn
     schemes:
       - openwork
 linux:
-  executableName: openwork
-artifactName: openwork-${os}-${arch}-${version}.${ext}
+  executableName: openlearn
+artifactName: openlearn-${os}-${arch}-${version}.${ext}

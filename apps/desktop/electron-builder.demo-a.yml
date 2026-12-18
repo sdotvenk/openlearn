@@ -1,5 +1,5 @@
 extends: electron-builder.yml
-appId: com.differentai.openwork.demo.admin
+appId: io.github.sdotvenk.openlearn.demo.admin
 productName: OpenWork Demo A
 protocols: []
 directories:

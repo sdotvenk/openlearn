@@ -272,7 +272,7 @@ async function applyElectronUpdaterFeed(
 
 // Squirrel.Mac's `ShipIt` helper uses this domain for its cache directory under
 // ~/Library/Caches.
-const SHIP_IT_DEFAULTS_DOMAIN = "com.differentai.openwork.ShipIt";
+const SHIP_IT_DEFAULTS_DOMAIN = "io.github.sdotvenk.openlearn.ShipIt";
 const SQUIRREL_DIRECT_CONTENTS_WRITE_KEY = "SquirrelMacEnableDirectContentsWrite";
 
 // Squirrel.Mac defaults to moving the *entire* app bundle through a temp

@@ -448,7 +448,7 @@ export async function resolveInstalledProductionHeadlessState(options: {
   }
   const env = options.env ?? process.env;
   const homeDir = options.homeDir ?? homedir();
-  const userDataDir = join(homeDir, "Library", "Application Support", "com.differentai.openwork");
+  const userDataDir = join(homeDir, "Library", "Application Support", "io.github.sdotvenk.openlearn");
   const pathOptions = { env, homeDir, platform };
   const dataDir = openworkServerDataDir(pathOptions);
   const serverConfigPath = openworkServerConfigPath(pathOptions);

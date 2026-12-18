@@ -89,7 +89,7 @@ async function desktopBridge() {
     ? join(homedir(), "Library", "Application Support")
     : process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
   const explicit = process.env.OPENWORK_UI_CONTROL_DISCOVERY?.trim();
-  const candidates = explicit ? [explicit] : [join(appData, "com.differentai.openwork", "openwork-ui-control.json")];
+  const candidates = explicit ? [explicit] : [join(appData, "io.github.sdotvenk.openlearn", "openwork-ui-control.json")];
   for (const candidate of candidates) {
     try {
       const file = resolve(candidate);

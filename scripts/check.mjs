@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// The required PR checks that need no packaging, run locally: `pnpm check`.
-// The pre-push hook runs it, and CI ("Quick check") runs the same commands, so
-// a red check is found here before a push instead of after. api-contract also
-// needs local MySQL and is skipped without it; the API Contract workflow runs
-// the same lint after a merge to dev.
+// The required PR checks, run locally: `pnpm check`. The pre-push hook runs it,
+// and CI ("OpenLearn CI", .github/workflows/openlearn-ci.yml) runs this same
+// script, so a red check is found here before a push instead of after.
+// Upstream OpenWork's Den, Gateway, Enterprise and release-lane checks are not
+// part of OpenLearn (docs/openlearn/upstream.md).
 //
 // Usage: node scripts/check.mjs [--list] [name ...]
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { contractDatabaseUnavailable } from "./den-contract-database.mjs";
+import { availableParallelism } from "node:os";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -37,14 +37,9 @@ export const CHECKS = [
     fix: "The studio must build into its single-file page; fix the build error above.",
   },
   {
-    name: "den-skill-presentation",
-    command: ["node", "--test", "ee/apps/den-web/synced-skill-presentation.test.mjs"],
-    fix: "Keep discovery outcomes, disabled menu entries and skill shortcuts truthful.",
-  },
-  {
     name: "desktop-packaging-order",
-    command: ["node", "--test", "apps/desktop/scripts/electron-build.test.mjs", "apps/desktop/scripts/electron-notarize-dmg.test.mjs"],
-    fix: "Build runtime dependencies before staging them and refresh macOS updater metadata after DMG stapling.",
+    command: ["node", "--test", "apps/desktop/scripts/electron-build.test.mjs", "apps/desktop/scripts/electron-notarize-dmg.test.mjs", "apps/desktop/scripts/check-packaged-imports.test.mjs"],
+    fix: "Build runtime dependencies before staging them, ship every package the packaged app imports, and refresh macOS updater metadata after DMG stapling.",
   },
   {
     name: "desktop-electron",
@@ -61,25 +56,8 @@ export const CHECKS = [
       "apps/desktop/electron/open-with-discovery.test.mjs",
       "apps/desktop/electron/open-with-app-icons.test.mjs",
       "apps/desktop/electron/finite-http-fetch.test.mjs",
-      "scripts/release/verify-macos-dmg.test.mjs",
-      "scripts/release/verify-macos-manifest-min-os.test.mjs",
     ],
-    fix: "Fix the Electron main-process regression above (Open With discovery, icons, or fetch transport), or repair the failing macOS installer/manifest check.",
-  },
-  {
-    name: "desktop-session-runner",
-    command: ["pnpm", "--dir", "apps/desktop", "test:session-runner"],
-    fix: "Stop retired commands from reading native history or rewriting the journal; keep explicit transcript reads intact.",
-  },
-  {
-    name: "den-env-parity",
-    command: ["pnpm", "--filter", "@openwork-ee/den-api", "test:env"],
-    fix: "Review changed installation settings. Only regenerate fixtures with env:parity:write for intentional changes.",
-  },
-  {
-    name: "den-remote-session-report",
-    command: ["pnpm", "--filter", "@openwork-ee/den-api", "test:remote-session-report"],
-    fix: "Classify report replays, stale progress and retirement without exposing another runner's command state.",
+    fix: "Fix the Electron main-process regression above (Open With discovery, icons, or fetch transport).",
   },
   {
     name: "desktop-fetch-renderer",
@@ -105,16 +83,6 @@ export const CHECKS = [
     name: "computer-picker-renderer",
     command: ["pnpm", "--dir", "apps/app", "exec", "bun", "test", "--isolate", "tests/computer-picker-model.test.ts", "tests/computer-picker.test.tsx", "tests/use-session-computer.test.tsx", "tests/composer-computer-mentions.test.ts", "tests/composer-mention-suggestions.test.ts", "tests/remote-follow-up-computer.test.tsx", "tests/openwork-server-session-computer.test.ts", "tests/new-task-computer-handoff.test.ts", "tests/session-header-origin.test.tsx", "tests/session-computer-header.test.tsx", "tests/computer-picker-reported-state.test.tsx", "tests/computer-access.test.tsx", "tests/computer-setup-dialog.test.tsx"],
     fix: "Fix the picker rows, displayed states, chat targeting or @ menu selection.",
-  },
-  {
-    name: "email-transports",
-    command: ["pnpm", "--dir", "packages/email", "test"],
-    fix: "Keep EMAIL_URL parsing, STARTTLS enforcement and the Amazon SES send and readiness check working, and keep the legacy SMTP_* settings mapping to the same nodemailer options.",
-  },
-  {
-    name: "media-catalog",
-    command: ["node", "--test", "ee/apps/gateway/test/media-catalog.test.mjs"],
-    fix: "Check new recording modalities against the supported provider transports and formats.",
   },
   {
     name: "computer-picker-contract",
@@ -177,25 +145,9 @@ export const CHECKS = [
     fix: "Fix the computer-use log regression above; never let a helper line that is not a declared event reach the file.",
   },
   {
-    name: "node-source-imports",
-    command: ["node", "scripts/check-node-source-imports.mjs"],
-    fix: "Den API and the Gateway load this source in plain Node: import what Node can resolve, as the message says.",
-  },
-  {
-    name: "enterprise-docs-parity",
-    command: ["node", "scripts/check-enterprise-docs-parity.mjs"],
-    fix: "Update Enterprise deployment docs to match the actual bootstrap paths, fields and activation flow.",
-  },
-  {
     name: "outbound-access",
     command: ["node", "scripts/check-outbound-access.mjs"],
     fix: "Declare the new outbound host in docs/enterprise/outbound-access.json, or remove the call.",
-  },
-  {
-    name: "features",
-    command: ["pnpm", "features:check"],
-    needs: "helm",
-    fix: "Run `pnpm features:sync` and commit what it writes.",
   },
   {
     name: "i18n",
@@ -221,24 +173,6 @@ export const CHECKS = [
     name: "prose-habits",
     command: ["node", "scripts/check-prose-habits.mjs"],
     fix: "Rewrite the flagged markdown line as the message says. Code blocks and inline code are not checked.",
-  },
-  {
-    name: "api-contract",
-    command: ["node", "scripts/check-api-contract.mjs"],
-    unavailable: () => contractDatabaseUnavailable(),
-    fix: "Fix the new API lint findings above (docs/api-style.md), or document a deliberate exception in .spectral.yaml overrides. Never raise the baseline.",
-  },
-  {
-    name: "spec-lint",
-    command: ["pnpm", "--dir", "evals", "lint:specs"],
-    requires: "evals/node_modules",
-    fix: "Follow the rule named above; `write-a-spec` explains the spec layers.",
-  },
-  {
-    name: "isolated-release",
-    command: ["node", "--test", "scripts/release/isolated/identity.test.mjs", "scripts/release/isolated/desktop-ordering.test.mjs", "scripts/release/isolated/manifest.test.mjs", "scripts/release/isolated/triggers.test.mjs", "scripts/release/isolated/migrations.test.mjs", "scripts/release/isolated/selfhost.test.mjs", "scripts/release/isolated/store.test.mjs", "scripts/release/isolated/lane.test.mjs", "scripts/release/isolated/cli.test.mjs"],
-    needs: "helm",
-    fix: "Keep isolated releases invisible to stable: restore the version order, manifest, ref trigger, migration history or chart image tag rule the failing test names.",
   },
   {
     name: "repository-policy",
@@ -278,6 +212,20 @@ function run(check) {
   });
 }
 
+/** Runs at most `limit` checks at once; dozens of parallel builds on a small runner make tests time out. */
+export async function runPool(checks, limit, runOne = run) {
+  const results = [];
+  let next = 0;
+  async function worker() {
+    while (next < checks.length) {
+      const index = next++;
+      results[index] = await runOne(checks[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, checks.length)) }, worker));
+  return results;
+}
+
 async function main(argv) {
   if (argv.includes("--list")) {
     for (const check of CHECKS) console.log(`${check.name.padEnd(20)} ${check.command.join(" ")}`);
@@ -290,11 +238,11 @@ async function main(argv) {
   const selected = selectChecks(argv.filter((arg) => !arg.startsWith("--")));
   const runnable = [];
   for (const check of selected) {
-    const reason = skipReason(check) ?? (check.unavailable ? await check.unavailable() : null);
+    const reason = skipReason(check);
     if (reason) console.log(`skip ${check.name}: ${reason}; CI still runs it.`);
     else runnable.push(check);
   }
-  const results = await Promise.all(runnable.map(run));
+  const results = await runPool(runnable, availableParallelism());
   const failed = results.filter((result) => result.code !== 0);
   for (const result of results) console.log(`${result.code === 0 ? "ok  " : "FAIL"} ${result.seconds.toFixed(1).padStart(5)}s ${result.check.name}`);
   for (const result of failed) {

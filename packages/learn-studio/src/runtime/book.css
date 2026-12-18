@@ -9,3 +9,5 @@ body { max-width: 46rem; margin: 0 auto; padding: 24px 20px 80px; font-family: u
 [data-ol-id] { scroll-margin-top: 24px; }
 @keyframes ol-flash { 0%, 40% { background: color-mix(in srgb, var(--accent, #f5c84c) 28%, transparent); } 100% { background: transparent; } }
 .ol-flash { animation: ol-flash 1.8s ease-out; border-radius: 6px; }
+.ol-preview.streaming .ol-preview-head::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 3px; background: var(--accent, #3b6fd8); vertical-align: middle; animation: ol-pulse 1s ease-out infinite alternate; }
+@keyframes ol-pulse { from { opacity: 0.25; } to { opacity: 1; } }

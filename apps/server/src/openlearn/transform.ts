@@ -1,9 +1,10 @@
-import { createHeadlessThreadClient } from "@openwork/headless-threads";
+import { createHeadlessThreadClient, type HeadlessThreadSnapshot } from "@openwork/headless-threads";
 import { z } from "zod";
 import type { ServerConfig } from "../types.js";
 import { KIT_MARKUP, VIEW_MARKUP } from "./block-markup.js";
 import { citationsNear, readChapter, repairSpecAttributes, sectionText, stripActiveContent } from "./book.js";
 import { readLearnerModel, readMastery } from "./course-state.js";
+import { finishedPart, replySoFar } from "./stream.js";
 
 export const transformRequestSchema = z.object({
   file: z.string().min(1).max(130),
@@ -52,7 +53,7 @@ export function extractFragment(text: string): string {
   return repairSpecAttributes(stripActiveContent((inner?.[1] ?? body).trim()));
 }
 
-export async function runTransform(config: ServerConfig, workspace: { id: string; path: string }, request: TransformRequest, signal?: AbortSignal): Promise<{ html: string; threadId: string }> {
+export async function runTransform(config: ServerConfig, workspace: { id: string; path: string }, request: TransformRequest, signal?: AbortSignal, onHtml?: (html: string) => void): Promise<{ html: string; threadId: string }> {
   const chapter = await readChapter(workspace.path, request.file);
   const [mastery, learner] = await Promise.all([readMastery(workspace.path), readLearnerModel(workspace.path)]);
   const prompt = transformPrompt(request, {
@@ -63,7 +64,8 @@ export async function runTransform(config: ServerConfig, workspace: { id: string
   });
   const threads = createHeadlessThreadClient({ baseUrl: `http://127.0.0.1:${config.port}`, workspaceId: workspace.id, token: config.token });
   const thread = await threads.createThread({ title: `Book: ${request.action} (${request.file})`, prompt, signal });
-  const waited = await threads.waitForThread(thread.id, { timeoutMs: 120_000, signal });
+  const since = { messageCountBefore: 0, messageId: null };
+  const waited = await threads.waitForThread(thread.id, { timeoutMs: 120_000, signal, ...(onHtml ? { pollIntervalMs: 250, onSnapshot: (snapshot: HeadlessThreadSnapshot) => onHtml(finishedPart(replySoFar(snapshot, since))) } : {}) });
   if (waited.outcome !== "settled") throw new Error(`The model did not finish (${waited.outcome}).`);
   const transcript = await threads.exportTranscript(thread.id, { signal });
   const html = extractFragment(transcript.finalAssistantText);

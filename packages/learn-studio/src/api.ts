@@ -83,6 +83,37 @@ export async function apiParsed<T>(schema: z.ZodType<T>, path: string, init: Api
   return schema.parse(await api(path, init))
 }
 
+const streamLineSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("partial"), text: z.string() }),
+  z.object({ type: z.literal("done"), result: z.unknown() }),
+  z.object({ type: z.literal("error"), message: z.string() }),
+])
+
+export async function apiStreamed<T>(schema: z.ZodType<T>, path: string, body: unknown, onPartial: (text: string) => void): Promise<T> {
+  const response = await fetch(`${base}/api${path}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/x-ndjson" }, body: JSON.stringify(body) })
+  if (!response.ok || !response.body || !(response.headers.get("content-type") ?? "").includes("ndjson")) {
+    const data: unknown = await response.json().catch(() => null)
+    if (!response.ok) throw new StudioApiError(data && typeof data === "object" && "message" in data && typeof data.message === "string" ? data.message : `Request failed (${response.status})`, response.status, data)
+    return schema.parse(data)
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ""
+  for (;;) {
+    const { done, value } = await reader.read()
+    buffer += value ?? ""
+    const lines = buffer.split("\n")
+    buffer = done ? "" : lines.pop() ?? ""
+    for (const line of lines) {
+      if (!line.trim()) continue
+      const event = streamLineSchema.parse(JSON.parse(line))
+      if (event.type === "partial") onPartial(event.text)
+      else if (event.type === "done") return schema.parse(event.result)
+      else throw new StudioApiError(event.message, 500, null)
+    }
+    if (done) throw new Error("The reply ended early.")
+  }
+}
+
 export const htmlResultSchema = z.object({ html: z.string() })
 
 export async function apiAssetDataUrl(path: string): Promise<string> {

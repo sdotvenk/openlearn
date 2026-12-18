@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { z } from "zod"
-import { apiParsed } from "./api.js"
+import { apiStreamed } from "./api.js"
 import { ModelChip } from "./models.js"
 import { appSummarySchema, deleteApp, resetApp, HostedApp, keepApp, type AppSummary } from "./apps.js"
 
@@ -73,7 +73,9 @@ export function useChat(onApps: (apps: AppSummary[]) => void) {
     const id = `m${Date.now().toString(36)}`
     setMessages((current) => [...current, { id: `${id}s`, from: "student", text, ...(context.code ? { code: context.code } : {}) }, { id: `${id}t`, from: "tutor", text: "", pending: true }])
     setBusy(true)
-    apiParsed(replySchema, "/chat", { body: { text, threadId, context: { ...context, ...(context.pick ? { pick: { scene: context.pick.scene, id: context.pick.id, ...(context.pick.detail ? { detail: context.pick.detail } : {}) } } : {}) }, ...(role ? { role } : {}), localHour: new Date().getHours() } }).then((result) => {
+    const body = { text, threadId, context: { ...context, ...(context.pick ? { pick: { scene: context.pick.scene, id: context.pick.id, ...(context.pick.detail ? { detail: context.pick.detail } : {}) } } : {}) }, ...(role ? { role } : {}), localHour: new Date().getHours() }
+    const partial = (so: string) => setMessages((current) => current.map((message) => (message.id === `${id}t` && message.pending ? { ...message, text: so } : message)))
+    apiStreamed(replySchema, "/chat", body, partial).then((result) => {
       setThreadId(result.threadId)
       setMessages((current) => current.map((message) => (message.id === `${id}t` ? { ...message, text: result.reply, apps: result.apps, pending: false } : message)))
       onApps(result.apps)
@@ -152,7 +154,7 @@ export function ChatPanel(props: { chat: Chat; mode: ChatMode; context: ChatCont
         <div className="chat-column">
           {props.chat.messages.map((message) => (
             <div key={message.id} className={`chat-turn ${message.from}${message.error ? " error" : ""}`}>
-              {message.pending ? <span className="typing" aria-label="Working"><span /><span /><span /></span> : message.from === "tutor" && !message.error ? <div className="md"><Markdown text={message.text} /></div> : <p>{message.text}</p>}
+              {message.pending && !message.text ? <span className="typing" aria-label="Working"><span /><span /><span /></span> : message.from === "tutor" && !message.error ? <div className="md"><Markdown text={message.text} /></div> : <p>{message.text}</p>}
               {message.code ? <pre className="chat-code quoted"><span className="chat-code-at">{codeLabel(message.code)}</span>{message.code.text}</pre> : null}
               {message.apps?.length && full ? message.apps.map((app) => <InlineApp key={app.id} app={app} current={props.apps.find((entry) => entry.id === app.id)} onOpen={() => props.onOpenApp(app.id)} onChanged={props.onAppsChanged} />) : null}
               {message.apps?.length && !full ? (

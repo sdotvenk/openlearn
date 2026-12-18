@@ -107,6 +107,7 @@ export interface HeadlessThreadWaitInput {
   pollIntervalMs?: number;
   since?: { messageCountBefore: number; messageId?: string | null };
   signal?: AbortSignal;
+  onSnapshot?: (snapshot: HeadlessThreadSnapshot) => void;
 }
 
 export type HeadlessThreadWaitOutcome = "settled" | "failed" | "timeout" | "aborted";

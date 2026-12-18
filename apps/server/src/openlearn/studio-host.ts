@@ -14,7 +14,7 @@ import { PACK_LIMITS, exportCoursePack, importCoursePack } from "./course-pack.j
 import { externalFetch } from "../server-fetch.js";
 import { addFolder, pollOneNote, removeFolder, removeOneNote, setCanvas, sourcesStatus, startOneNote, syncSources } from "./sources/index.js";
 import { assertMediaId, listMedia, readMedia } from "./media-store.js";
-import { assertAppId, deleteApp, ensureStarterApps, resetStarterApp, keepApp, listApps, readApp, readAppState, writeAppState } from "./app-store.js";
+import { assertAppId, deleteApp, ensureStarterApps, kitValuesSchema, resetStarterApp, keepApp, listApps, readApp, readAppKit, readAppState, writeAppKit, writeAppState } from "./app-store.js";
 import { chatTurnSchema, runChatTurn } from "./chat.js";
 import { courseModels, setCourseModel } from "./course-models.js";
 import { codeImage, codeNotebook, codePdf, codePdfPage, listCode, readCode, writeCode } from "./code-store.js";
@@ -30,6 +30,7 @@ import { MAX_UPLOAD_BYTES, addExamScan, examAnswerSchema, examClock, openSession
 import { gradeWithRubric } from "./activity-grading.js";
 import { activityInputSchema, applyLearnerChange, completeHandoff, readCourseState, readLearnerModel, recordDeviceReport, updateLearnerModel } from "./course-state.js";
 import { learnMcpToken } from "./learn-mcp-host.js";
+import { ndjsonResponse, wantsStream } from "./stream.js";
 import { runTransform, transformRequestSchema } from "./transform.js";
 import { runVoiceTurn, voiceTurnSchema } from "./voice.js";
 import { courseArtifacts, courseHome, readArtifactFile } from "./course-home.js";
@@ -252,7 +253,7 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
     const id = await guard(async () => assertAppId(ctx.params.id ?? ""));
     const app = await guard(() => readApp(workspace.path, id));
     if (!app) throw new ApiError(404, "no_app", "That app does not exist.");
-    return json({ app: { ...app, html: repairSpecAttributes(app.html) }, state: await guard(() => readAppState(workspace.path, id)) });
+    return json({ app: { ...app, html: repairSpecAttributes(app.html) }, state: await guard(() => readAppState(workspace.path, id)), kit: await guard(() => readAppKit(workspace.path, id)) });
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/apps/:id/keep", "none", async (ctx) => {
     const workspace = await course(ctx);
@@ -281,12 +282,19 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/chat", "none", async (ctx) => {
     const workspace = await course(ctx);
     const input = parse(chatTurnSchema, await body(ctx));
+    if (wantsStream(ctx.request)) return ndjsonResponse((emit) => runChatTurn(config, workspace, input, ctx.request.signal, emit));
     return json(await guard(() => runChatTurn(config, workspace, input, ctx.request.signal)));
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/apps/:id/state", "none", async (ctx) => {
     const workspace = await course(ctx);
     const input = parse(z.object({ value: z.unknown() }), await body(ctx));
     await guard(() => writeAppState(workspace.path, assertAppId(ctx.params.id ?? ""), input.value));
+    return json({ ok: true });
+  });
+  addRoute(routes, "POST", "/openlearn/studio/:ws/api/apps/:id/kit", "none", async (ctx) => {
+    const workspace = await course(ctx);
+    const input = parse(z.object({ values: kitValuesSchema }), await body(ctx));
+    await guard(() => writeAppKit(workspace.path, assertAppId(ctx.params.id ?? ""), input.values));
     return json({ ok: true });
   });
   addRoute(routes, "GET", "/openlearn/studio/:ws/api/code", "none", async (ctx) => {
@@ -566,6 +574,7 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/transform", "none", async (ctx) => {
     const workspace = await course(ctx);
     const input = parse(transformRequestSchema, await body(ctx));
+    if (wantsStream(ctx.request)) return ndjsonResponse((emit) => runTransform(config, workspace, input, ctx.request.signal, emit));
     return json(await guard(() => runTransform(config, workspace, input, ctx.request.signal)));
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/voice", "none", async (ctx) => {

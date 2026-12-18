@@ -40,3 +40,28 @@ export function enhance(root: ParentNode) {
   mountElements(root)
   renderMath(root)
 }
+
+const sources = new WeakMap<Node, string>()
+
+function sourceOf(node: Node): string {
+  return node instanceof Element ? node.outerHTML : `#${node.nodeType}:${node.textContent ?? ""}`
+}
+
+export function patchChildren(container: Element, html: string) {
+  const template = document.createElement("template")
+  template.innerHTML = html
+  const incoming = Array.from(template.content.childNodes)
+  const current = Array.from(container.childNodes)
+  let same = 0
+  while (same < incoming.length && same < current.length) {
+    const node = current[same]
+    const next = incoming[same]
+    if (!node || !next || sources.get(node) !== sourceOf(next)) break
+    same += 1
+  }
+  for (const stale of current.slice(same)) stale.remove()
+  for (const node of incoming.slice(same)) {
+    sources.set(node, sourceOf(node))
+    container.append(node)
+  }
+}

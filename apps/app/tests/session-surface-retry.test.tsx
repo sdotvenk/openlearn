@@ -100,16 +100,22 @@ async function openSurface() {
   const jobsKey = [...sessionJobsKey("workspace_fixture", sessionId), sessionHistoryIdentity({
     draftScope: "fixture-scope", opencodeBaseUrl, runtimeWorkspaceId: "workspace_fixture", sessionId,
   }).runtimeOwner, sessionHistoryCredential(openworkToken)];
-  const seedRunningJob = () => act(async () => {
+  const waitUntil = async (done: () => boolean) => {
+    const deadline = performance.now() + 2_000;
+    while (!done() && performance.now() < deadline) await act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
+  };
+  const seedRunningJob = async () => { await act(async () => {
     queries.setQueryData(transcriptKey("workspace_fixture", sessionId), [{
       id: "msg_job_owner", role: "user", parts: [{ type: "text", text: "Review notes" }],
     }] satisfies UIMessage[]);
     queries.setQueryData(jobsKey, [{ id: "job_helper", kind: "subagent", childSessionId: "ses_helper", agent: "general", label: "Review notes", startedAt: 1 }]);
-  });
+  }); await waitUntil(() => host.querySelector("[data-background-agents]") !== null); };
   const edit = async (text: string) => { await act(async () => useComposerStateStore.getState().setDraft(sessionId, text)); };
   const click = async (selector: string) => {
-    const button = host.querySelector<HTMLButtonElement>(selector);
-    if (!button || button.disabled) throw new Error(`Expected actionable ${selector}: ${host.textContent}`);
+    const actionable = () => { const found = host.querySelector<HTMLButtonElement>(selector); return found && !found.disabled ? found : null; };
+    await waitUntil(() => actionable() !== null);
+    const button = actionable();
+    if (!button) throw new Error(`Expected actionable ${selector}: ${host.textContent}`);
     await act(async () => button.click());
   };
   const finish = async (succeed: boolean, failure = new Error("You have reached your AI Gateway usage limit.")) => {
@@ -124,6 +130,7 @@ async function openSurface() {
     const user: UIMessage = { id: "msg_original", role: "user", parts: [{ type: "text", text: draftText }] };
     const failed = createSessionErrorUIMessage("msg_failed", presentOpencodeSessionError({ name: "TimeoutError" }));
     await act(async () => { queries.setQueryData(transcriptKey("workspace_fixture", sessionId), [user, failed]); });
+    await waitUntil(() => host.querySelector('[data-testid="session-error-card"]') !== null);
   };
   const state = () => {
     const value = useComposerStateStore.getState();

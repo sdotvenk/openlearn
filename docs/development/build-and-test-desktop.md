@@ -10,7 +10,7 @@ version lives only in its git tag and is stamped in right before packaging.
 
 - Node 24.22.1 (`engines` refuses other majors)
 - pnpm 11.4.0 (`npm i -g pnpm@11.4.0`)
-- Bun 1.3.10 or newer
+- Bun 1.4.4 (the version CI and releases use)
 - Git, and network access to GitHub (the build downloads the OpenCode sidecar)
 
 ## Common steps

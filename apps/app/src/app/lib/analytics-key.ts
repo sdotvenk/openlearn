@@ -1,4 +1,4 @@
-import { openWorkServiceEnabled } from "./openwork-services";
+import { openWorkServiceEnabled } from "./openwork-deployment";
 
 export const DEFAULT_POSTHOG_KEY = "phc_4YnPTlDVYPjgwKvLuNxhbHjV5kadgvd7XLzVHWnCXAI";
 

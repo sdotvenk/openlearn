@@ -298,7 +298,8 @@ describe("MCP App startup scheduling", () => {
     const actionContext = { requestId: 1, signal: new AbortController().signal,
       sendNotification: async () => {}, sendRequest: async () => { throw new Error("Unexpected request") } }
     const settle = async (done: () => boolean) => {
-      for (let turn = 0; turn < 50 && !done(); turn += 1) await act(async () => { await new Promise(resolve => setImmediate(resolve)) })
+      const deadline = performance.now() + 3_000
+      while (!done() && performance.now() < deadline) await act(async () => { await new Promise(resolve => setImmediate(resolve)) })
     }
     const part: DynamicToolUIPart = {
       type: "dynamic-tool", toolName: "render-0", toolCallId: "preview-launch", state: "output-available", input: {}, output: "ok",

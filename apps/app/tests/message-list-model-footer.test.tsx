@@ -1,5 +1,6 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
+import { loadModelsDevLogos } from "@openwork/ui/provider-icon"
 import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import type { UIMessage } from "ai"
@@ -66,6 +67,7 @@ async function render(messages: UIMessage[], streaming = false, modelOptions?: r
 }
 
 test("completed reply model stays in the footer and reveals on hover", async () => {
+  await loadModelsDevLogos()
   const container = await render([answer("reply")])
   const labels = container.querySelectorAll('[data-testid="reply-model"]')
   expect(labels.length).toBe(1)
@@ -77,7 +79,7 @@ test("completed reply model stays in the footer and reveals on hover", async () 
   expect(label.className).toContain("group-focus-within/message-group:opacity-100")
   expect(label.className).not.toContain("max-lg:opacity-100")
   expect(label.querySelector('[aria-hidden="true"]')?.className).toContain("size-3")
-  expect(label.querySelector("svg")).not.toBeNull()
+  expect(label.querySelector('[data-logo-source="models.dev"]:is(img, [role="img"])')).not.toBeNull()
   expect(container.querySelector('[data-testid="completed-work-rail"]')?.textContent).toBe("Worked for 7s")
   expect(label.previousElementSibling?.className).toContain("group-focus-within/message-group:opacity-100")
   expect(label.className).toContain("pointer-coarse:opacity-100")

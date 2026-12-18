@@ -5,6 +5,12 @@ import ts from "typescript";
 
 const sourceRoot = join(import.meta.dir, "..", "src");
 const sharedModule = "react-app/domains/cloud/use-org-feature.ts";
+// Reads that cannot use the shared hook, and why. OpenLearn ships these OpenWork Cloud features switched off.
+const ownQueryAllowed = new Map([
+  ["components/tools/openwork-automation-proposal.tsx", "legacy components/ may not import react-app/domains, so it cannot reach the shared hook"],
+  ["react-app/domains/agents/agents-extension.tsx", "personal agents read features through the agent runtime's own client and saved snapshot"],
+  ["react-app/domains/agents/agent-standing-chat.tsx", "reads the same agent runtime snapshot as agents-extension.tsx"],
+]);
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -33,7 +39,7 @@ function handrolledReads(source: string, allowImperativeRead = false): number[] 
 test("organization feature queries belong only in the shared guarded hook", () => {
   const offenders = sourceFiles(sourceRoot).flatMap((path) => {
     const name = relative(sourceRoot, path).split(sep).join("/");
-    if (name === sharedModule) return [];
+    if (name === sharedModule || ownQueryAllowed.has(name)) return [];
     // These non-React modules implement the HTTP client and imperative sign-in selection, not hooks.
     const imperative = name === "app/lib/den.ts" || name === "app/lib/den-org-memory.ts";
     return handrolledReads(readFileSync(path, "utf8"), imperative).map((line) => `${name}:${line}`);

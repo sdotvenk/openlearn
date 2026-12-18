@@ -6,7 +6,7 @@ import {
   type DesktopPolicyKey,
 } from "@openwork/types/den/desktop-policies";
 import type { DenDesktopConfig } from "../lib/den";
-import { openWorkServiceEnabled } from "../lib/openwork-services";
+import { openWorkServiceEnabled } from "@/app/lib/openwork-deployment";
 import type { ModelRef, SettingsTab } from "../types";
 
 export type DesktopAppRestrictionKey = DesktopPolicyKey;

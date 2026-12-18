@@ -17,8 +17,7 @@ import {
 } from "./managed-models-recovery";
 import { keylessProviderIds } from "./provider-policy";
 import { useProfileReady } from "@/react-app/shell/profile-setup";
-import { AUTO_PROVIDER_ID } from "@/react-app/domains/models/model-catalog";
-import { OPENWORK_MODELS_PROVIDER_ID } from "@/react-app/domains/cloud/openwork-models-promo";
+import { AUTO_PROVIDER_ID, OPENWORK_MODELS_PROVIDER_ID } from "@/react-app/kernel/openwork-provider-ids";
 import { createSessionOpenworkServer, type SessionServerEndpoint } from "./session-openwork-server";
 import { createProviderAuthStore, useProviderAuthStoreSnapshot } from "./store";
 import { useLiveProviderSync } from "./use-live-provider-sync";

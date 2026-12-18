@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { openWorkServiceEnabled } from "@/app/lib/openwork-services";
+import { openWorkServiceEnabled } from "@/app/lib/openwork-deployment";
 import { useChatEngineClient } from "@/react-app/domains/models/use-chat-engine-client";
 import { cloudMcpModelContext } from "@/react-app/domains/connections/cloud-mcp-model-context";
 import { orgDefaultModelForEngine } from "@/react-app/domains/models/org-default-model";

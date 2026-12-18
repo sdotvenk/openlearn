@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { openWorkServiceEnabled, OPENWORK_SERVICES, parseOpenWorkServices } from "../src/app/lib/openwork-services";
+import { openWorkServiceEnabled, OPENWORK_SERVICES, parseOpenWorkServices } from "../src/app/lib/openwork-deployment";
 import { resolvePosthogKey } from "../src/app/lib/analytics-key";
 import { checkDesktopAppRestriction, showsRetiredOpencodeZen } from "../src/app/cloud/desktop-app-restrictions";
 import { getGlobalSettingsTabs, getSettingsNavGroups } from "../src/react-app/domains/settings/shell/settings-page";

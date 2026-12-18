@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { loadModelsDevLogos } from "@openwork/ui/provider-icon";
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { act, useEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -132,6 +133,7 @@ test("provider metadata uses only public slugs and compact human model names", (
 });
 
 test("live OpenAI shows brand and models even when legacy imports fail", async () => {
+  await loadModelsDevLogos();
   const [row] = await renderProviders([openAI], {
     importsUnavailable: true,
     liveGatewaySyncedAt: Date.now(),
@@ -148,7 +150,7 @@ test("live OpenAI shows brand and models even when legacy imports fail", async (
   expect(row.textContent).toContain("AI Gateway");
   expect(row.textContent).toContain("GPT-6.2 Astra, GPT-6.2 Sol +2");
   expect(row.querySelector(".tabular-nums")?.textContent).toBe("4 models");
-  expect(row.querySelector('svg[role="img"] path')?.getAttribute("d")).toStartWith("M22.28 9.82");
+  expect(row.querySelector('[data-logo-source="models.dev"]:is(img[src^="data:image/svg+xml"], [role="img"][aria-label="openai"])')).not.toBeNull();
   expect(host.textContent).toContain("Synced with Den");
   expect(host.textContent).not.toContain("Not synced with Den yet");
   expect(host.textContent).not.toContain("Could not verify providers with Den");
@@ -225,7 +227,8 @@ test("a granted provider that needs admin setup is shown in both live and legacy
   expect(await renderProviders([], { serverSync: legacy })).toHaveLength(0);
 });
 
-test("a busy Google Vertex sign-in uses the Gemini logo and can stop waiting", async () => {
+test("a busy Google Vertex sign-in uses the Vertex logo from models.dev and can stop waiting", async () => {
+  await loadModelsDevLogos();
   const [pending] = resolveLiveGatewayConnectProviders([{
     ...missing, name: "Vertex", providerId: "google-vertex", credentialStatus: "member_auth_required",
   }]);
@@ -236,7 +239,7 @@ test("a busy Google Vertex sign-in uses the Gemini logo and can stop waiting", a
     onConnectGatewayProvider: () => {},
     onCancelGatewayConnect,
   });
-  expect(row.querySelector("img")?.getAttribute("src")).toContain("googlegemini");
+  expect(row.querySelector('[data-logo-source="models.dev"]:is(img[src^="data:image/svg+xml"], [role="img"][aria-label="google-vertex"])')).not.toBeNull();
   expect(row.textContent).not.toContain("IP");
   expect(row.querySelector(".font-mono")?.textContent).toBe("google-vertex");
   expect(button("Waiting for sign-in…").disabled).toBe(true);

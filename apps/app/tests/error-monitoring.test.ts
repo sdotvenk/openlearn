@@ -3,6 +3,9 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
+// Exercises error reporting, which OpenLearn ships switched off with analytics.
+process.env.VITE_OPENLEARN_OPENWORK_SERVICES = "analytics";
+
 import {
   buildSentryEnvelope,
   buildWebErrorEvent,

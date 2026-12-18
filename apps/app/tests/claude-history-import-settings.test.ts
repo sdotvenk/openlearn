@@ -1,6 +1,9 @@
 import { afterAll, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
+// Exercises the Computer use settings page, which OpenLearn ships switched off.
+process.env.VITE_OPENLEARN_OPENWORK_SERVICES = "computers";
+
 const ownedDom = typeof window === "undefined";
 if (ownedDom) GlobalRegistrator.register({ url: "http://localhost/" });
 const { getGlobalSettingsTabs, getWorkspaceSettingsTabs } = await import("../src/react-app/domains/settings/shell/settings-page");

@@ -2,7 +2,7 @@ import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { createDenClient, readDenSettings } from "@/app/lib/den"
-import { openWorkServiceEnabled } from "@/app/lib/openwork-services"
+import { openWorkServiceEnabled } from "@/app/lib/openwork-deployment"
 
 const FEATURE_STALE_MS = 5 * 60_000
 

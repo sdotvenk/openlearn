@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { openWorkServiceEnabled } from "@/app/lib/openwork-deployment";
+import { buildFeedbackUrl } from "@/app/lib/feedback";
 import {
   useEffect,
   useMemo,
@@ -316,17 +316,6 @@ export function CommandPalette(props: CommandPaletteProps) {
       },
     },
     {
-      id: "open-docs",
-      title: t("session.support_docs"),
-      meta: t("session.cmd_settings_meta"),
-      keywords: ["help", "documentation", "guides", "support"],
-      group: ACTIONS_GROUP,
-      action: () => {
-        props.onClose();
-        openUrl("https://openwork.dev/docs");
-      },
-    },
-    {
       id: "open-feedback",
       title: t("session.support_feedback"),
       meta: t("session.cmd_settings_meta"),
@@ -334,7 +323,7 @@ export function CommandPalette(props: CommandPaletteProps) {
       group: ACTIONS_GROUP,
       action: () => {
         props.onClose();
-        openUrl("https://openwork.dev/feedback");
+        openUrl(buildFeedbackUrl());
       },
     },
   ], [accessibleTargetCount, canMoveCurrentSessionToGroup, hasNestedModelPicker, props, sessionGroupCount, currentModelTitle, modelControls, shortcutOs]);
@@ -409,18 +398,6 @@ export function CommandPalette(props: CommandPaletteProps) {
           action: () => {
             props.onClose();
             props.onCreateWorkspace?.();
-          },
-        }]
-      : []),
-    ...(openWorkServiceEnabled("cloud")
-      ? [{
-          id: "cloud.sign_in",
-          title: "Sign in to OpenWork Cloud",
-          keywords: ["login", "account", "organization", "org", "den", "cloud"],
-          group: ACTIONS_GROUP,
-          action: () => {
-            props.onClose();
-            props.onOpenSettings("/settings/cloud-account");
           },
         }]
       : []),

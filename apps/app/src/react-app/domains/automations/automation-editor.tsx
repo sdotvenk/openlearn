@@ -105,7 +105,7 @@ export function automationCanUseLabel(choice: AutomationCanUse, onThisComputer?:
 }
 
 export function automationCanUseNote(choice: AutomationCanUse) {
-  if (choice === "computer") return "Needs OpenWork open on one of your computers at the scheduled time."
+  if (choice === "computer") return "Needs OpenLearn open on one of your computers at the scheduled time."
   if (choice === "cloud-computer") return "Runs on your cloud computer, even when your desktop is offline."
   return "Runs in the cloud, even when your computer is off."
 }

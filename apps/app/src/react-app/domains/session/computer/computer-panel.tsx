@@ -494,7 +494,7 @@ export function ComputerPanel({ sessionId, slot, enabled, canStop, controlsBusy,
       style={{ left: shown.x, top: shown.y, width: minimized ? undefined : Math.min(320, Math.max(0, bounds.width - 24)), maxWidth: Math.max(0, bounds.width - 24), maxHeight: Math.max(0, bounds.height - 24) }}
       onKeyDown={(event) => { if (event.key === "Escape" && !drag.current && !minimized) { event.preventDefault(); event.stopPropagation(); minimize(true) } }}
     >
-      <p id={`${id}-move`} className="sr-only">Drag anywhere within the chat, or past the edge of OpenWork to give it its own window. Arrow keys also move it. Shift moves faster. Home and End move to corners. Escape minimizes the view without stopping work.</p>
+      <p id={`${id}-move`} className="sr-only">Drag anywhere within the chat, or past the edge of OpenLearn to give it its own window. Arrow keys also move it. Shift moves faster. Home and End move to corners. Escape minimizes the view without stopping work.</p>
       {minimized ? <div className="flex h-9 items-center gap-1 pl-1 pr-1">
         <button
           ref={moveButton}

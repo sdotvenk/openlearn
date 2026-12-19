@@ -144,7 +144,7 @@ export function filePathForCopy(target: OpenTarget, context: { origin: FileOrigi
 
 export function unavailableFileMessage(origin: FileOrigin): string {
   return origin === "local"
-    ? "OpenWork couldn't find this file on this computer."
+    ? "OpenLearn couldn't find this file on this computer."
     : "This file is on another machine or is no longer available.";
 }
 
@@ -178,7 +178,7 @@ export async function planFileOpen(target: OpenTarget, context: FileOpenContext)
 
   const reference = parseLocalPathReference(target.value);
   if (!reference) {
-    return { kind: "unavailable", message: `${quoted(target.name || target.value)} is not a file OpenWork can open.` };
+    return { kind: "unavailable", message: `${quoted(target.name || target.value)} is not a file OpenLearn can open.` };
   }
 
   const homeDir = context.origin === "local" ? context.homeDir : null;

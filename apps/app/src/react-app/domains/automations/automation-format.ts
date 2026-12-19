@@ -21,7 +21,7 @@ export function automationRunNotice(run: RunReceiptState): RunNotice | null {
       return {
         variant: "default",
         title: "Run missed",
-        message: `This occurrence never started. ${run.error.message.trim() || "The desktop runner was unavailable."} Keep OpenWork open, signed in, and your computer awake and connected for future runs.`,
+        message: `This occurrence never started. ${run.error.message.trim() || "The desktop runner was unavailable."} Keep OpenLearn open, signed in, and your computer awake and connected for future runs.`,
       };
     }
     return {

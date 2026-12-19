@@ -492,14 +492,14 @@ export function McpAppSandboxView({ origin, app, resolveLiveActions, goesLiveInP
         checkpoints: [...checkpoints],
         ...(sandboxDocument ? { sandboxDocument } : {}),
       }
-      console.error(`[OpenWork MCP App] ${code}`, diagnostic)
+      console.error(`[OpenLearn MCP App] ${code}`, diagnostic)
       setError(diagnostic)
       onErrorRef.current?.()
     }
     checkpoint("resource-resolved")
     if (!readOnly && !app.launchId) {
       fail("MCP_APP_LAUNCH_CONTEXT_MISSING", "resource-resolution", null,
-        "This artifact has no live launch context. Update OpenWork and reopen the artifact before using its actions.")
+        "This artifact has no live launch context. Update OpenLearn and reopen the artifact before using its actions.")
       return
     }
     const sandbox = openworkServerClient.mcpAppSandbox(app, window.location.origin)
@@ -508,7 +508,7 @@ export function McpAppSandboxView({ origin, app, resolveLiveActions, goesLiveInP
         "MCP_APP_SANDBOX_ORIGIN_INVALID",
         "sandbox-proxy",
         null,
-        "The sandbox resolved to the same origin as the OpenWork host.",
+        "The sandbox resolved to the same origin as the OpenLearn host.",
         sandbox.expectedOrigin,
       )
       return
@@ -526,7 +526,7 @@ export function McpAppSandboxView({ origin, app, resolveLiveActions, goesLiveInP
     })
     const bridge = new AppBridge(
       null,
-      { name: "OpenWork", version: "1.0.0" },
+      { name: "OpenLearn", version: "1.0.0" },
       readOnly && !savedLive ? (resolveLiveActions ? { serverTools: {} } : {}) : { serverTools: {}, openLinks: {} },
       { hostContext: currentHostContext() },
     )
@@ -537,7 +537,7 @@ export function McpAppSandboxView({ origin, app, resolveLiveActions, goesLiveInP
         await openDesktopUrl(url)
         return {}
       } catch (cause) {
-        console.error("[OpenWork MCP App] MCP_APP_OPEN_LINK_BLOCKED", {
+        console.error("[OpenLearn MCP App] MCP_APP_OPEN_LINK_BLOCKED", {
           toolName,
           message: safeMcpAppDiagnosticMessage(cause, "The link could not be opened."),
         })
@@ -1081,7 +1081,7 @@ function EmbeddedMcpAppFrame({ part, origin: surfaceOrigin, onReady }: { part: D
               elapsedMs: Math.round(performance.now() - startedAt),
               checkpoints: [...checkpoints],
             }
-            console.error(`[OpenWork MCP App] ${diagnostic.code}`, diagnostic)
+            console.error(`[OpenLearn MCP App] ${diagnostic.code}`, diagnostic)
             setError(diagnostic)
           }
           if (usesCloudCredentials && cause instanceof OpenworkServerError && cause.code === "mcp_auth_required") {

@@ -33,7 +33,7 @@ afterAll(async () => {
   if (ownedDom) await GlobalRegistrator.unregister()
 })
 
-const mac = { enabled: true, entry: { name: "OpenWork Computer Use", ours: true }, targetId: "local", targets: [{ id: "local", label: "This Mac", placement: "local" }], placement: "local" } satisfies Partial<ComputerStatus>
+const mac = { enabled: true, entry: { name: "OpenLearn Computer Use", ours: true }, targetId: "local", targets: [{ id: "local", label: "This Mac", placement: "local" }], placement: "local" } satisfies Partial<ComputerStatus>
 
 async function render(read: () => ComputerStatus | Promise<ComputerStatus>, enabled = true) {
   const calls: string[] = []
@@ -59,7 +59,7 @@ test("setup names the one permission left, counts what is on and offers only tha
   expect(element.textContent).toContain("1 of 2 on")
   expect(state(element, "permission-accessibility")).toBe("done")
   expect(state(element, "permission-screenRecording")).toBe("todo")
-  expect(element.querySelector('[data-testid="settings-computer-entry"]')?.textContent).toBe("OpenWork Computer Use")
+  expect(element.querySelector('[data-testid="settings-computer-entry"]')?.textContent).toBe("OpenLearn Computer Use")
   const buttons = [...element.querySelectorAll("button")].map((button) => button.textContent)
   expect(buttons).toEqual(["Open Screen Recording"])
   await act(async () => element.querySelector<HTMLButtonElement>("button")?.click())
@@ -252,7 +252,7 @@ test("each secret is listed once, all uses name the place and owner, and each re
     const button = use(kind)?.querySelector<HTMLButtonElement>('[data-testid="settings-private-values-secret-remove"]')
     expect(use(kind)?.textContent).toContain(place)
     expect(use(kind)?.textContent).toContain(by)
-    if (kind === "chat" || kind === "kept") expect(use(kind)?.textContent).toContain("until OpenWork quits")
+    if (kind === "chat" || kind === "kept") expect(use(kind)?.textContent).toContain("until OpenLearn quits")
     expect(button?.textContent).toBe(action)
     expect(button?.getAttribute("aria-label")).toContain("DEPLOY_TOKEN")
     await settled(() => button?.click())
@@ -319,7 +319,7 @@ test("a decision in a chat updates the visible settings without waiting for a po
 test("the empty secrets and activity lists state what is missing", async () => {
   const { row } = await renderValues(NOTHING_SET)
   expect(row("secrets")?.textContent).toContain("Nothing yet. A secret appears here after you allow it for a chat or always.")
-  expect(row("activity")?.textContent).toContain("No uses since OpenWork started.")
+  expect(row("activity")?.textContent).toContain("No uses since OpenLearn started.")
 })
 
 test("a switch that could not be changed says so and stays as it was", async () => {

@@ -239,7 +239,7 @@ export default {
   "composer.no_plugins": "No plugins in your Library yet.",
   "composer.no_plugin_files": "This plugin has no skills or commands yet.",
   "composer.plugin_files_unavailable": "Plugin files are unavailable.",
-  "composer.placeholder": "Describe your task...",
+  "composer.placeholder": "Ask anything...",
   "composer.run_task": "Run task",
   "composer.steer": "Send",
   "composer.steer_hint": "Send now — the agent will adjust mid-task",

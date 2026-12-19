@@ -240,7 +240,7 @@ type SessionUpdateParameters = SessionParameters & {
 
 export const AUTO_ROUTES_EVENT = "openwork.auto-routes.updated";
 
-export const V2_SESSION_ARCHIVE_UNAVAILABLE = "Archiving needs a newer OpenWork on the computer that runs this workspace.";
+export const V2_SESSION_ARCHIVE_UNAVAILABLE = "Archiving needs a newer OpenLearn on the computer that runs this workspace.";
 
 type PermissionReply = "once" | "always" | "reject";
 

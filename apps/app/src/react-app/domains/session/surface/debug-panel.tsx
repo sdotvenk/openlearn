@@ -158,7 +158,7 @@ export function SessionDebugPanel(props: {
       ["Render source", thread.model.renderSource],
     ] as const : [["Startup phase", props.workspace?.startupPhase ?? "Unknown"]] as const),
     ["Workspace", props.workspaceId || "None"],
-    ["OpenWork server", data?.server?.version ?? "Unavailable"],
+    ["OpenLearn server", data?.server?.version ?? "Unavailable"],
     ["Build", build.data?.gitSha ?? import.meta.env.VITE_OPENWORK_BUILD_SHA ?? "Unknown"],
     ["Sync failures", reconcileHealth?.consecutiveFailures ?? 0],
     ["Last checked", data?.checkedAt ?? "—"],

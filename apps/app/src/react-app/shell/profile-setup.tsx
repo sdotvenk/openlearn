@@ -1,10 +1,11 @@
 /** @jsxImportSource react */
 import { useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { OpenLearnProfile, OpenworkServerClient } from "@/app/lib/openwork-server";
 import { BRAND_BUTTON_PRIMARY, BrandBoard, BrandHeading } from "./brand-board";
 
 const PROFILE_DONE_KEY = "openlearn.profile.v1";
+export const OPENLEARN_PROFILE_QUERY_KEY = ["openlearn-profile"] as const;
 const PICTURE_SIZE = 256;
 
 function readDone(): boolean {
@@ -139,9 +140,10 @@ export function ProfileSetup({ onSave }: { onSave: (profile: OpenLearnProfile) =
 
 export function ProfileSetupGate({ client }: { client: Pick<OpenworkServerClient, "getOpenLearnProfile" | "setOpenLearnProfile"> | null }) {
   const finished = useProfileReady();
+  const queryClient = useQueryClient();
   const profile = useQuery({
-    queryKey: ["openlearn-profile"],
-    enabled: Boolean(client) && !finished,
+    queryKey: OPENLEARN_PROFILE_QUERY_KEY,
+    enabled: Boolean(client),
     retry: false,
     queryFn: async () => {
       const stored = await client?.getOpenLearnProfile() ?? null;
@@ -155,7 +157,7 @@ export function ProfileSetupGate({ client }: { client: Pick<OpenworkServerClient
     <div className="fixed inset-0 z-[900] overflow-y-auto">
       <ProfileSetup
         onSave={async (next) => {
-          await client.setOpenLearnProfile(next);
+          queryClient.setQueryData(OPENLEARN_PROFILE_QUERY_KEY, await client.setOpenLearnProfile(next));
           markDone();
         }}
       />

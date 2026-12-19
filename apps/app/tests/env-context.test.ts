@@ -98,7 +98,7 @@ describe("buildOpenworkSessionSystemContext", () => {
     expect(runtime).toContain(`- Time zone: ${Intl.DateTimeFormat().resolvedOptions().timeZone} (UTC`);
     expect(runtime).toContain("- Today's date in that time zone: ");
     expect(runtime).toContain("Resolve \"today\", \"tomorrow\", \"this week\"");
-    expect(env).toContain("OpenWork environment variables configured:");
+    expect(env).toContain("OpenLearn environment variables configured:");
     expect(env).toContain("- ANTHROPIC_API_KEY");
   });
 
@@ -112,7 +112,7 @@ describe("buildOpenworkSessionSystemContext", () => {
 
     for (const context of [noKeys, noClient, pending]) {
       expect(context.startsWith("User context:")).toBe(true);
-      expect(context).not.toContain("OpenWork environment variables configured:");
+      expect(context).not.toContain("OpenLearn environment variables configured:");
       expect(context).not.toContain("- KEY");
     }
   });

@@ -849,7 +849,7 @@ export function createProviderAuthStore(options: CreateProviderAuthStoreOptions)
         const delivery = syncDenSessionDelivery();
         const contextKey = getCloudProviderSyncContextKey();
         const openworkClient = options.openworkServer.getSnapshot().openworkServerClient;
-        if (!openworkClient) throw new Error("OpenWork server unavailable.");
+        if (!openworkClient) throw new Error("OpenLearn server unavailable.");
         const status = await openworkClient.getCloudProviderSyncStatus();
         if (!isCurrentDenSessionDelivery(delivery) || contextKey !== getCloudProviderSyncContextKey()) return state.importedCloudProviders;
         const next = Object.fromEntries(status.providers.map((provider) => [provider.cloudProviderId, provider]));
@@ -933,7 +933,7 @@ export function createProviderAuthStore(options: CreateProviderAuthStoreOptions)
     if (!isCurrent()) return;
     if (!persisted) {
       throw new Error(
-        "OpenWork server unavailable. Connect to manage imported cloud providers.",
+        "OpenLearn server unavailable. Connect to manage imported cloud providers.",
       );
     }
     setStateField("importedCloudProviders", nextProviders);
@@ -951,7 +951,7 @@ export function createProviderAuthStore(options: CreateProviderAuthStoreOptions)
     }
 
     if (hasOpenworkTarget) {
-      throw new Error("OpenWork server config API is unavailable for this workspace.");
+      throw new Error("OpenLearn server config API is unavailable for this workspace.");
     }
 
     if (isLocalWorkspace && isDesktopRuntime() && root) {
@@ -982,7 +982,7 @@ export function createProviderAuthStore(options: CreateProviderAuthStoreOptions)
     }
 
     if (hasOpenworkTarget) {
-      throw new Error("OpenWork server config API is unavailable for this workspace.");
+      throw new Error("OpenLearn server config API is unavailable for this workspace.");
     }
 
     if (isLocalWorkspace && isDesktopRuntime() && root) {
@@ -1001,7 +1001,7 @@ export function createProviderAuthStore(options: CreateProviderAuthStoreOptions)
       await resolveOpenworkConfigTarget("write");
     if (!isCurrent()) return;
     if (!canUseOpenworkServer || !openworkClient || !openworkWorkspaceId) {
-      throw new Error("OpenWork server unavailable. Connect to manage cloud providers.");
+      throw new Error("OpenLearn server unavailable. Connect to manage cloud providers.");
     }
     await openworkClient.patchConfig(openworkWorkspaceId, {
       opencode: { provider: update },
@@ -1015,7 +1015,7 @@ export function createProviderAuthStore(options: CreateProviderAuthStoreOptions)
     const { openworkClient, openworkWorkspaceId, canUseOpenworkServer } =
       await resolveOpenworkConfigTarget("write");
     if (!canUseOpenworkServer || !openworkClient || !openworkWorkspaceId) {
-      throw new Error("OpenWork server unavailable. Connect to manage cloud providers.");
+      throw new Error("OpenLearn server unavailable. Connect to manage cloud providers.");
     }
     const config = await readWorkspaceOpenworkConfigRecord();
     const cloudImports = readWorkspaceCloudImports(config);
@@ -1773,7 +1773,7 @@ export function createProviderAuthStore(options: CreateProviderAuthStoreOptions)
       let list: ProviderListResponse | undefined;
       if (action === "connect") {
         if (!integration.methods.some((method) => method.id === "claude-login" && method.type === "external")) {
-          throw new Error("Claude Code setup is unavailable on this server. Update OpenWork and check again.");
+          throw new Error("Claude Code setup is unavailable on this server. Update OpenLearn and check again.");
         }
         const previousIds = new Set(integration.connections.map((connection) => connection.id));
         const repeat = (await readClaudeModels(target).catch(() => null))?.listed === true;
@@ -1823,7 +1823,7 @@ export function createProviderAuthStore(options: CreateProviderAuthStoreOptions)
       if (action === "connect") {
         claudeFollowUp = setTimeout(() => { claudeFollowUp = null; void runClaudeAction("read").catch(() => undefined); }, options.claudeCheckTiming?.followUpMs ?? 15_000);
       }
-      return action === "disconnect" ? `Disconnected ${CLAUDE_CODE_NAME} from OpenWork. Claude Code itself stays signed in.` : `${CLAUDE_CODE_NAME} connected`;
+      return action === "disconnect" ? `Disconnected ${CLAUDE_CODE_NAME} from OpenLearn. Claude Code itself stays signed in.` : `${CLAUDE_CODE_NAME} connected`;
     } catch (error) {
       if (!current()) return;
       claudeError = error instanceof Error ? error.message : "Could not check Claude Code. Check again.";
@@ -1893,7 +1893,7 @@ export function createProviderAuthStore(options: CreateProviderAuthStoreOptions)
       if (!current()) return;
       if (error instanceof OpenworkServerError && error.code === "claude_code_not_installed") noteClaudeInstalled(context, false);
       claudeError = error instanceof OpenworkServerError && error.status === 404
-        ? "This OpenWork server cannot open the Claude Code sign-in. Run claude auth login in a terminal, then connect."
+        ? "This OpenLearn server cannot open the Claude Code sign-in. Run claude auth login in a terminal, then connect."
         : error instanceof Error ? error.message : "Could not sign in to Claude Code. Sign in again.";
       throw error;
     } finally {
@@ -2757,7 +2757,7 @@ export function createProviderAuthStore(options: CreateProviderAuthStoreOptions)
   async function startGatewayProviderOAuth(providerId: string, credentialSetId?: string, signal?: AbortSignal) {
     const orgId = readDenSettings().activeOrgId;
     const client = options.openworkServer.getSnapshot().openworkServerClient;
-    if (!orgId || !client) throw new Error("Sign in to OpenWork before connecting this provider.");
+    if (!orgId || !client) throw new Error("Sign in to OpenLearn before connecting this provider.");
     if (getOpenworkGatewayOrigin()) throw new Error("Open My Model Connections in Den to connect your account, then refresh models here.");
     const contextKey = getCloudProviderSyncContextKey();
     const isCurrent = () => !disposed && !signal?.aborted && contextKey === getCloudProviderSyncContextKey();
@@ -2775,7 +2775,7 @@ export function createProviderAuthStore(options: CreateProviderAuthStoreOptions)
   async function shareDeviceProvider(providerId: string, verifiedToken?: string): Promise<{ inferenceProviderId: string; name: string }> {
     const orgId = readDenSettings().activeOrgId;
     const client = options.openworkServer.getSnapshot().openworkServerClient;
-    if (!orgId || !client) throw new Error("Sign in to OpenWork before sharing this provider.");
+    if (!orgId || !client) throw new Error("Sign in to OpenLearn before sharing this provider.");
     const workspaceClient = options.nativeOpenworkClient?.();
     if (getOpenworkGatewayOrigin() || !isLoopbackOpenworkServerUrl(client.baseUrl)
       || (workspaceClient && workspaceClient.baseUrl !== client.baseUrl)) {
@@ -2887,7 +2887,7 @@ export function createProviderAuthStore(options: CreateProviderAuthStoreOptions)
           async () => {
             if (!isCurrent()) return;
             const openworkClient = options.openworkServer.getSnapshot().openworkServerClient;
-            if (!openworkClient) throw new Error("OpenWork server unavailable.");
+            if (!openworkClient) throw new Error("OpenLearn server unavailable.");
             if (!await pushDenSession() || !isCurrent()) return;
             if (isOpencodeV2BaseUrl(options.providerBaseUrl())) {
               const status = await openworkClient.getEngineV2PreviewStatus().catch(() => null);

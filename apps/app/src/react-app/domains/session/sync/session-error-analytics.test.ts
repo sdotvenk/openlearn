@@ -91,7 +91,7 @@ test("only calls a 404 or 410 a model problem when the provider's message names 
   assert.equal(wrongAddress.reason_source, "http_status");
 });
 
-test("a provider's billing failure never counts as an OpenWork allowance", () => {
+test("a provider's billing failure never counts as an OpenLearn allowance", () => {
   const credits = analytics(providerError(402, { message: "Insufficient credits", type: "insufficient_credits" }), "openrouter");
   assert.equal(credits.reason, "provider_payment_required");
   assert.equal(credits.provider_error_type, "insufficient_credits");

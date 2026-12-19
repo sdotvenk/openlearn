@@ -28,7 +28,7 @@ function missedRun(id: string, finishedAt: number) {
   return { id, status: "skipped", finishedAt, code: "runner_unavailable", message: "Missed — no desktop was connected.", attemptCount: 0, startedAt: null };
 }
 
-const reconnect = "Gmail needs to be reconnected, so this run could not use it. Reconnect Gmail in OpenWork, then run the Automation again.";
+const reconnect = "Gmail needs to be reconnected, so this run could not use it. Reconnect Gmail in OpenLearn, then run the Automation again.";
 
 test("the first check only records where it is: earlier failures are history", () => {
   const result = automationFailureNotices([
@@ -104,5 +104,5 @@ test("the message says why it did not run, then what the buttons offer", () => {
   expect(missedRunBody(reason, { run: "desktop", moveToCloud: true }))
     .toBe(`${reason} Run it now, or move it to the cloud so it runs even when your desktop is offline.`);
   expect(missedRunBody(reason, { run: "cloud", moveToCloud: false })).toBe(`${reason} Run it in the cloud now to catch up.`);
-  expect(missedRunBody(reason, { run: null, moveToCloud: false })).toContain("Keep OpenWork open");
+  expect(missedRunBody(reason, { run: null, moveToCloud: false })).toContain("Keep OpenLearn open");
 });

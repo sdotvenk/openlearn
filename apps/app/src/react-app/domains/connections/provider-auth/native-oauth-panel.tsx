@@ -76,7 +76,7 @@ export function NativeOAuthPanel(props: {
     {polling && !status.isError && <p role="status" className="text-xs text-muted-foreground">Waiting for sign-in…</p>}
     {(authorization.method === "code" || paste) && <form onSubmit={event => { event.preventDefault(); void submit(); }} className="space-y-3">
       <TextInput label={paste ? "Redirect URL" : "Authorization code"}
-        hint={paste ? "If the browser cannot return to OpenWork, paste the full address after signing in." : undefined}
+        hint={paste ? "If the browser cannot return to OpenLearn, paste the full address after signing in." : undefined}
         autoComplete="off" autoCapitalize="off" spellCheck={false} value={input}
         onChange={event => setInput(event.currentTarget.value)} />
       <Button type="submit" disabled={submitting || !input.trim()}>Complete connection</Button>

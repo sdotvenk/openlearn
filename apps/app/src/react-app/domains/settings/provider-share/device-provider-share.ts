@@ -69,7 +69,7 @@ export function shareFailureMessage(error: unknown): string {
     case "not_shareable": return "This provider can't be shared from this device. Add it in AI Gateway instead.";
     case "no_device_key": return "No API key for this provider is saved on this device.";
     case "forbidden": return "Only people who manage AI Gateway can share a provider.";
-    case "gateway_unavailable": return "AI Gateway is not set up for this OpenWork yet.";
+    case "gateway_unavailable": return "AI Gateway is not set up for this OpenLearn yet.";
     case "feature_disabled": return "Sharing from this device is not available for your organization.";
     case "share_unconfirmed": return "OpenWork Cloud did not confirm the share. Check AI Providers before trying again.";
     case "account_mismatch": return "Verify with the account already signed in on this device.";

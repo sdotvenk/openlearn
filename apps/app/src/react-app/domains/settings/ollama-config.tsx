@@ -432,7 +432,7 @@ export function OllamaConfig(props: OllamaConfigProps) {
                 size="sm"
                 onClick={handleSync}
                 disabled={working || isPulling}
-                title="Add every Ollama model to OpenWork, remove deleted ones, and refresh their capabilities"
+                title="Add every Ollama model to OpenLearn, remove deleted ones, and refresh their capabilities"
               >
                 {working && lastAction === "sync" && <Loader2 className="size-4 animate-spin" />}
                 Sync all models

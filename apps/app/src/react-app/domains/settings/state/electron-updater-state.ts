@@ -564,7 +564,7 @@ export function useElectronUpdaterState(options: UseElectronUpdaterStateOptions)
         if (!currentVersion) {
           reported = true;
           updateAnalytics.checkFailed(currentVersion, attempt, undefined, { reason: "version_unavailable", responsible: "openwork" });
-          throw new Error("Could not determine the installed OpenWork version.");
+          throw new Error("Could not determine the installed OpenLearn version.");
         }
 
         const selection = await resolveFreshStableDesktopUpdate({

@@ -63,7 +63,7 @@ const errorBannerClass =
 export function DenSignInSurface(props: DenSignInSurfaceProps) {
   const display = useControlPlaneDisplay({ brandAppName: props.appName });
   const variant: DenSignInSurfaceVariant = props.variant ?? "panel";
-  const appName = props.appName?.trim() || "OpenWork";
+  const appName = props.appName?.trim() || "OpenLearn";
 
   const panelContent = (
     <div className={`${settingsPanelClass} space-y-4`}>

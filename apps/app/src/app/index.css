@@ -3,6 +3,8 @@
 @import "../styles/colors.css";
 @import "../styles/tailwind-theme.css";
 
+@import "../styles/openlearn-theme.css";
+
 @import "tw-animate-css";
 
 @import "shadcn/tailwind.css";

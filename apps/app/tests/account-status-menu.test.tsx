@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, mock, test } from "
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act } from "react";
 import type { Root } from "react-dom/client";
-import { MemoryRouter, useLocation } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const ownedDom = !GlobalRegistrator.isRegistered && typeof document === "undefined";
 let createRoot: typeof import("react-dom/client")["createRoot"];
@@ -12,31 +12,9 @@ let ShellConfigProvider: typeof import("../src/react-app/shell/shell-config")["S
 let root: Root | null = null;
 let host: HTMLDivElement;
 let previousAct: unknown;
-let controlSettingsBlocked = false;
 
-// Keep the router, menu primitives, status resolution, and shell config real.
-// Only replace context hooks that require the desktop/cloud application shell.
-mock.module("../src/react-app/domains/cloud/den-auth-provider", () => ({
-  useDenAuth: () => ({
-    isSignedIn: true,
-    status: "signed-in",
-    user: { id: "test-user", name: "Test User", email: "test@example.com" },
-    verifiedIdentity: null,
-  }),
-  isDenSessionRestoring: () => false,
-}));
-mock.module("../src/react-app/kernel/platform", () => ({
-  usePlatform: () => ({ openLink: () => {} }),
-}));
 mock.module("../src/react-app/shell/control/control-provider", () => ({
   useControlAction: () => {},
-}));
-mock.module("../src/react-app/domains/cloud/desktop-config-provider", () => ({
-  useOrgRestrictions: () => ({}),
-  useDesktopRestriction: (key: string) => key === "allowControlSettings" && controlSettingsBlocked,
-}));
-mock.module("../src/react-app/domains/cloud/use-gateway-usage", () => ({
-  useGatewayUsage: () => ({ authorized: false }),
 }));
 
 beforeAll(async () => {
@@ -49,7 +27,6 @@ afterAll(async () => { if (ownedDom) await GlobalRegistrator.unregister(); });
 beforeEach(() => {
   previousAct = Reflect.get(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-  controlSettingsBlocked = false;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -61,68 +38,38 @@ afterEach(async () => {
   Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", previousAct);
 });
 
-function LocationProbe() {
-  return <output data-testid="location">{useLocation().pathname}</output>;
-}
-
-async function openMenu(developerMode: boolean, onOpenDiagnostics?: () => void) {
+async function render(input: { profileName?: string; onSettings: () => void; onFeedback: () => void }) {
+  const queryClient = new QueryClient();
+  if (input.profileName) queryClient.setQueryData(["openlearn-profile"], { name: input.profileName, picture: null });
   await act(async () => root?.render(
-    <MemoryRouter initialEntries={["/workspace/test/session/test"]}>
+    <QueryClientProvider client={queryClient}>
       <ShellConfigProvider>
         <AccountStatusMenu
           clientConnected
           openworkServerStatus="connected"
-          developerMode={developerMode}
           showConnectionStatus
-          providerConnectedIds={["openwork"]}
-          mcpConnectedCount={0}
-          openWorkConnectState={{ status: "failed", issue: null, attempt: 1, maxAttempts: 1 }}
-          onOpenDiagnostics={onOpenDiagnostics}
+          onOpenAccountSettings={input.onSettings}
+          onSendFeedback={input.onFeedback}
         />
-        <LocationProbe />
       </ShellConfigProvider>
-    </MemoryRouter>,
+    </QueryClientProvider>,
   ));
-  const trigger = host.querySelector<HTMLButtonElement>('[aria-label="Account menu"]');
-  expect(trigger).not.toBeNull();
-  await act(async () => { trigger?.click(); });
-  const menu = document.querySelector('[role="menu"]');
-  expect(menu).not.toBeNull();
-  expect(menu?.textContent).toContain("OpenWork Connect: Needs attention");
-  return menu;
 }
 
-function diagnosticsAction() {
-  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-    .find(item => item.textContent?.trim() === "Run diagnostics");
-}
-
-test.each([
-  [false, "/settings/advanced/agent-access"],
-  [true, "/settings/debug"],
-] satisfies [boolean, string][])("Run diagnostics with developerMode=%s navigates to %s", async (developerMode, destination) => {
-  await openMenu(developerMode);
-  const action = diagnosticsAction();
-  expect(action).toBeDefined();
-  await act(async () => { action?.click(); });
-  expect(host.querySelector('[data-testid="location"]')?.textContent).toBe(destination);
+test("the footer shows the student and opens settings, with no cloud sign-in", async () => {
+  let settings = 0;
+  let feedback = 0;
+  await render({ profileName: "Ada", onSettings: () => { settings += 1; }, onFeedback: () => { feedback += 1; } });
+  expect(host.textContent).toContain("Ada");
+  expect(host.textContent).not.toContain("Sign in");
+  expect(host.textContent).not.toContain("OpenWork");
+  await act(async () => { host.querySelector<HTMLButtonElement>('[data-testid="account-status-menu"]')?.click(); });
+  expect(settings).toBe(1);
+  await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="Feedback"]')?.click(); });
+  expect(feedback).toBe(1);
 });
 
-test.each([false, true])("Run diagnostics delegates to the route that preserves conversation context with developerMode=%s", async (developerMode) => {
-  let opened = 0;
-  await openMenu(developerMode, () => { opened += 1; });
-  const action = diagnosticsAction();
-  expect(action).toBeDefined();
-  await act(async () => { action?.click(); });
-  expect(opened).toBe(1);
-  // Do not also navigate without the conversation context after delegating.
-  expect(host.querySelector('[data-testid="location"]')?.textContent).toBe("/workspace/test/session/test");
-});
-
-test.each([false, true])("allowControlSettings restriction hides Run diagnostics with developerMode=%s", async (developerMode) => {
-  controlSettingsBlocked = true;
-  const menu = await openMenu(developerMode);
-  expect(diagnosticsAction()).toBeUndefined();
-  expect(menu?.textContent).toContain("Account");
-  expect(host.querySelector('[data-testid="location"]')?.textContent).toBe("/workspace/test/session/test");
+test("without a profile the footer reads Settings", async () => {
+  await render({ onSettings: () => {}, onFeedback: () => {} });
+  expect(host.querySelector('[data-testid="account-status-menu"]')?.textContent).toBe("Settings");
 });

@@ -7,18 +7,15 @@ import { ADVANCED_SETTINGS_SECTIONS } from "../advanced-sections";
 import { Separator } from "@/components/ui/separator";
 
 import type { OpencodeConnectStatus } from "@/app/types";
-import { readDenSettings } from "@/app/lib/den";
 import type { OpenworkServerClient, OpenworkCloudMcpHealth, OpenworkRuntimeConfigStatus, OpenworkServerStatus } from "@/app/lib/openwork-server";
 import { t } from "@/i18n";
 import { LayoutStack } from "../settings-layout";
 import type { useDenSession } from "../cloud/use-den-session";
 
-import { AdvancedDiagnosticsSection } from "./advanced-diagnostics-section";
 import { advancedLocalReducer, initialAdvancedLocalState } from "./advanced-view-state";
 import {
   AdvancedDeveloperSection,
   AdvancedEngineV2PreviewSection,
-  AdvancedOrganizationServerSection,
   AdvancedRuntimeConfigSourcesSection,
   AdvancedRuntimeSection,
   AdvancedWorkspaceRunModeSection,
@@ -130,12 +127,12 @@ export function AdvancedView(props: AdvancedViewProps) {
     ? ["Chat and task creation can use the OpenCode engine for this workspace."]
     : [
         "Chat and task creation may fail until OpenCode restarts.",
-        "OpenWork server config sources below can still be inspected.",
+        "OpenLearn server config sources below can still be inspected.",
       ];
 
   const openworkDetailLines = props.openworkServerStatus === "connected"
     ? ["Runtime DB, workspace config, and migration diagnostics are available."]
-    : ["Runtime config diagnostics need the OpenWork server connection."];
+    : ["Runtime config diagnostics need the OpenLearn server connection."];
 
   const submitDebugDeepLink = async () => {
     const rawUrl = debugDeepLinkInput.trim();
@@ -178,25 +175,9 @@ export function AdvancedView(props: AdvancedViewProps) {
     void refreshRuntimeConfigStatus();
   }, [props.canInspectRuntimeConfig]);
 
-  const denSettings = readDenSettings();
-
   return (
     <div ref={viewRef}>
       <LayoutStack>
-        <AdvancedOrganizationServerSection
-          authBusy={props.organizationServer.authBusy}
-          baseUrl={props.organizationServer.baseUrl}
-          baseUrlBusy={props.organizationServer.baseUrlBusy}
-          baseUrlDraft={props.organizationServer.baseUrlDraft}
-          baseUrlError={props.organizationServer.baseUrlError}
-          onApplyBaseUrl={props.organizationServer.onApplyBaseUrl}
-          onBaseUrlDraftChange={props.organizationServer.onBaseUrlDraftChange}
-          onClearServerConfiguration={props.organizationServer.onClearServerConfiguration}
-          onResetBaseUrlToDefault={props.organizationServer.onResetBaseUrlToDefault}
-          sessionBusy={props.organizationServer.sessionBusy}
-          cloudMcpUrl={props.cloudMcpUrl}
-        />
-
         <AdvancedRuntimeSection
           clientStatusLabel={clientStatusLabel}
           clientTone={clientTone}
@@ -204,17 +185,6 @@ export function AdvancedView(props: AdvancedViewProps) {
           openworkStatusLabel={openworkStatusLabel}
           openworkTone={openworkTone}
           openworkDetailLines={openworkDetailLines}
-        />
-
-        <AdvancedDiagnosticsSection
-          controlPlaneUrl={denSettings.baseUrl}
-          appVersion={props.appVersion}
-          signedIn={Boolean(denSettings.authToken)}
-          orgSelected={Boolean(denSettings.activeOrgId)}
-          cloudMcpHealth={props.cloudMcpHealth}
-          canCheck={props.canCheckCloudMcpHealth}
-          onRefresh={props.refreshCloudMcpHealth}
-          onCopyReport={props.copyDiagnosticsReport}
         />
 
         <AdvancedRuntimeConfigSourcesSection

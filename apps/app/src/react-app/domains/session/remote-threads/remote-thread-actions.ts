@@ -30,7 +30,7 @@ function failure(error: unknown): Failure {
   if (error instanceof DenApiError) {
     return { code: error.code, message: error.message, retryable: error.status >= 500 }
   }
-  return { code: "request_failed", message: "Couldn't reach OpenWork. Check your connection and try again.", retryable: true }
+  return { code: "request_failed", message: "Couldn't reach OpenLearn. Check your connection and try again.", retryable: true }
 }
 
 export function remoteThreadLocation(entry: RemoteThreadEntry): { sessionId: string; workspaceId?: string } | null {
@@ -42,7 +42,7 @@ export function remoteThreadLocation(entry: RemoteThreadEntry): { sessionId: str
 
 async function call(action: "read" | "send" | "stop" | "answer", input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
   const den = context()
-  if (!den) throw new DenApiError(401, "unauthorized", "Sign in to OpenWork to follow this task.")
+  if (!den) throw new DenApiError(401, "unauthorized", "Sign in to OpenLearn to follow this task.")
   let payload = await den.client.remoteSessionAction(den.organizationId, action, input, signal)
   const deadline = Date.now() + REQUEST_WAIT_MS
   for (let requestId = remotePendingRequestId(payload); requestId && Date.now() < deadline; requestId = remotePendingRequestId(payload)) {

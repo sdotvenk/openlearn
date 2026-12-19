@@ -384,7 +384,7 @@ describe("contextual file open planning", () => {
     expect(await planFileOpen(contextualizeFileTarget(file(FILE), DIRECTORY), {
       origin: "local", workspaceRoot: ROOT, homeDir: HOME, canOpenLocally: true,
       findInWorkspace: async () => null, findOnComputer: async () => null,
-    })).toEqual({ kind: "unavailable", message: "OpenWork couldn't find this file on this computer." });
+    })).toEqual({ kind: "unavailable", message: "OpenLearn couldn't find this file on this computer." });
   });
 
   for (const origin of ["remote", "unknown"] satisfies Array<"remote" | "unknown">) {

@@ -137,7 +137,7 @@ export function ComputerUseSettings({ enabled }: { enabled: boolean }) {
 
   const targets = status?.targets ?? [];
   const computer = targets.find((target) => target.id === status?.targetId)?.label ?? "This computer";
-  const entry = status?.entry.name ?? "OpenWork";
+  const entry = status?.entry.name ?? "OpenLearn";
   const verified = readError ? undefined : status?.permissions;
   const missing = PERMISSIONS.filter((permission) => verified?.[permission.id] !== true);
   const nextPermission = missing[0]?.id;
@@ -459,9 +459,9 @@ export function RememberedFileSharing() {
 const PRIVATE_VALUES_REFRESH_MS = 15_000;
 
 const PRIVATE_VALUE_SWITCHES: Array<{ name: PrivateValueSwitch; title: string; description: string }> = [
-  { name: "commands", title: "Get values from commands", description: "OpenWork runs a command you approve, such as your password manager's, and puts what it prints where it is needed: a website field, a program or a request." },
-  { name: "paste", title: "Paste values into the card", description: "The agent asks, you paste the value into OpenWork's own card, and it goes straight to where it is needed." },
-  { name: "keep", title: "Keep a pasted value for the chat", description: "Offers to keep a value you paste until the chat ends or OpenWork quits, so you paste it once." },
+  { name: "commands", title: "Get values from commands", description: "OpenLearn runs a command you approve, such as your password manager's, and puts what it prints where it is needed: a website field, a program or a request." },
+  { name: "paste", title: "Paste values into the card", description: "The agent asks, you paste the value into OpenLearn's own card, and it goes straight to where it is needed." },
+  { name: "keep", title: "Keep a pasted value for the chat", description: "Offers to keep a value you paste until the chat ends or OpenLearn quits, so you paste it once." },
 ];
 
 function OrganizationSet({ children = "Set by your organization" }: { children?: ReactNode }) {
@@ -611,7 +611,7 @@ export function PrivateValues() {
       <div data-testid="settings-private-values-activity">
         <Group title="Activity">
           {activity.length ? [...activity].sort((a, b) => b.at - a.at).map((entry) => <PrivateValueActivityRow key={entry.id} entry={entry} />)
-            : <Row className="items-center"><LayoutSectionItemDescription>No uses since OpenWork started.</LayoutSectionItemDescription></Row>}
+            : <Row className="items-center"><LayoutSectionItemDescription>No uses since OpenLearn started.</LayoutSectionItemDescription></Row>}
         </Group>
       </div>
     </LayoutSection>

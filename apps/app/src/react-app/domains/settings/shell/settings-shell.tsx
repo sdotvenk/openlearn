@@ -127,9 +127,9 @@ export function SettingsShell(props: SettingsShellProps) {
           workspaces={props.workspaces}
           onSelectWorkspace={props.onSelectWorkspace}
         />
-        <SidebarInset className="min-h-0 overflow-hidden bg-background mac:bg-background/80 mac:[&_header]:transition-[padding-left] mac:[&_header]:duration-200 mac:[&_header]:ease-linear mac:peer-data-[state=collapsed]:[&_header]:pl-16 [&_header]:pl-16 lg:[&_header]:pl-6">
+        <SidebarInset className="min-h-0 overflow-hidden bg-transparent mac:[&_header]:transition-[padding-left] mac:[&_header]:duration-200 mac:[&_header]:ease-linear mac:peer-data-[state=collapsed]:[&_header]:pl-16 [&_header]:pl-16 lg:[&_header]:pl-6">
           <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-            <header data-settings-titlebar className="window-titlebar shrink-0 flex items-center justify-between border-b border-dls-border px-4 md:px-6 electron:titlebar-drag">
+            <header data-settings-titlebar data-ol-chrome className="window-titlebar shrink-0 flex items-center justify-between px-4 md:px-6 electron:titlebar-drag">
               <div className="flex min-w-0 items-center gap-3 titlebar-no-drag">
                 <SidebarTrigger className="lg:hidden" />
                 {props.headerLeadingSlot}
@@ -165,7 +165,7 @@ export function SettingsShell(props: SettingsShellProps) {
               </div>
             </header>
 
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background lg:mb-2 lg:mr-2 lg:rounded-[14px]">
               {page}
 
               {props.modalSlot}

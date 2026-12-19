@@ -17,12 +17,12 @@ test("the warning says how much is left and what to do", () => {
   expect(lowStorageNotice({ status: disk("low", 1.4 * GB), announced: null, now: NOW, saveFailed: false })).toEqual({
     level: "low",
     title: "Your disk is almost full",
-    description: "1.4 GB left. Free up space so OpenWork can keep saving your work.",
+    description: "1.4 GB left. Free up space so OpenLearn can keep saving your work.",
   });
   expect(lowStorageNotice({ status: disk("critical", 120 * MB), announced: null, now: NOW, saveFailed: false })).toEqual({
     level: "critical",
     title: "Your disk is full",
-    description: "120 MB left. OpenWork can't save changes until you free up space.",
+    description: "120 MB left. OpenLearn can't save changes until you free up space.",
   });
 });
 

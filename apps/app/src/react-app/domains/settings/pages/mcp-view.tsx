@@ -77,7 +77,6 @@ import type { McpServerEntry, McpStatusMap } from "../../../../app/types";
 import { isDesktopRuntime, isWindowsPlatform } from "../../../../app/utils";
 import { t } from "../../../../i18n";
 import { Button } from "@/components/ui/button";
-import { CloudSignInBanner } from "@/react-app/domains/cloud/cloud-sign-in-banner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmModal } from "../../../design-system/modals/confirm-modal";
@@ -1977,8 +1976,6 @@ export function McpView(props: McpViewProps) {
       search={search}
       sectionMeta={sectionMeta}
       onlyNeedsSignIn={onlyNeedsSignIn}
-      signedOut={signedOut}
-      onSignUp={props.onOpenCloudAccount}
       emptyState={(
         <LibraryEmptyState
           filter={filter}
@@ -2476,30 +2473,6 @@ function LibrarySectionHeader(props: { section: LibrarySection; label: string; m
   );
 }
 
-const lockedLibraryPreviews: Array<{ name: string; description: string; iconSrc: string }> = [
-  { name: "Google Workspace", description: "Gmail, Calendar and Drive", iconSrc: "/ext-google-workspace.svg" },
-  { name: "Slack", description: "Read and post in your channels", iconSrc: "/ext-slack.svg" },
-  { name: "Linear", description: "Issues and projects", iconSrc: "/ext-linear.svg" },
-];
-
-function LibrarySignUpBanner(props: { onSignUp?: () => void }) {
-  return (
-    <CloudSignInBanner
-      testId="library-sign-up-banner"
-      message={t("extensions.sign_up_banner")}
-      onSignIn={props.onSignUp}
-      media={lockedLibraryPreviews.map((preview) => {
-        const src = resolveExtensionIconUrl({ iconSrc: preview.iconSrc });
-        return (
-          <span key={preview.name} className="flex size-7 items-center justify-center rounded-lg border border-dls-border bg-dls-surface">
-            {src ? <img src={src} alt="" width={16} height={16} loading="lazy" className="block" /> : null}
-          </span>
-        );
-      })}
-    />
-  );
-}
-
 export function LibraryInventory(props: {
   rows: LibraryRow[];
   loading: boolean;
@@ -2507,8 +2480,6 @@ export function LibraryInventory(props: {
   search?: string;
   sectionMeta?: Partial<Record<LibrarySection, string | null>>;
   onlyNeedsSignIn?: boolean;
-  signedOut?: boolean;
-  onSignUp?: () => void;
   emptyState?: ReactNode;
 }) {
   const needle = props.search?.trim().toLowerCase() ?? "";
@@ -2521,18 +2492,16 @@ export function LibraryInventory(props: {
     .map((section) => ({ section, rows: visible.filter((row) => row.section === section) }))
     .filter((entry) => entry.rows.length > 0);
   const containerClassName = "flex flex-col [&>div]:border-b [&>div]:border-dls-border/60";
-  const showLocked = props.signedOut === true && category === "all" && !needle && !props.onlyNeedsSignIn;
 
   return (
     <div className="space-y-6">
-      {props.signedOut ? <LibrarySignUpBanner onSignUp={props.onSignUp} /> : null}
       {sections.length === 0 && props.loading ? (
         <div className="flex flex-col gap-2">
           {[0, 1, 2].map((index) => (
             <Skeleton key={index} className="h-[42px] rounded-lg" />
           ))}
         </div>
-      ) : sections.length === 0 && !showLocked ? props.emptyState ?? null : (
+      ) : sections.length === 0 ? props.emptyState ?? null : (
         <div>
           <div className="space-y-6">
             {sections.map(({ section, rows }) => (
@@ -2545,27 +2514,6 @@ export function LibraryInventory(props: {
                 </div>
               </div>
             ))}
-            {showLocked ? (
-              <div data-library-section="locked">
-                <LibrarySectionHeader section="openwork" label={t("extensions.section_openwork_locked")} />
-                <div className={containerClassName}>
-                  {lockedLibraryPreviews.map((preview) => (
-                    <div key={preview.name} className="opacity-60" data-library-locked={preview.name}>
-                      <ExtensionCard
-                        name={preview.name}
-                        description={preview.description}
-                        iconSrc={preview.iconSrc}
-                        taxonomy="connection"
-                        disabled
-                        statusChip={{ label: t("extensions.row_chip_sign_in"), tone: "attention" }}
-                        trailing={<Lock size={13} className="text-dls-secondary" aria-label={t("extensions.row_locked")} />}
-                      />
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-2.5 px-0.5 text-xs text-dls-secondary">{t("extensions.locked_more")}</p>
-              </div>
-            ) : null}
           </div>
         </div>
       )}

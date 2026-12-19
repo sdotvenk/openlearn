@@ -67,7 +67,7 @@ function failureState(error: unknown, name: string): { phase: Phase; message: st
     if (error.status === 409) return { phase: "entry", message: `${name} changed. Ask the agent to check it, then try again.` }
     if (error.status === 502) return { phase: "entry", message: `Couldn't reach ${name} to check the key. Try again.` }
   }
-  return { phase: "entry", message: "OpenWork couldn't confirm the key was saved. Try again." }
+  return { phase: "entry", message: "OpenLearn couldn't confirm the key was saved. Try again." }
 }
 
 export function CredentialPromptCard({ part, continueToolCallId = part.toolCallId }: {

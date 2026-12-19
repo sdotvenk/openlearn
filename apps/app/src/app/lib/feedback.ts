@@ -1,14 +1,13 @@
 import { isDesktopRuntime } from "./runtime-env";
 
-const ENV_FEEDBACK_URL = String(import.meta.env.VITE_OPENWORK_FEEDBACK_URL ?? "").trim();
 const ENV_APP_VERSION = String(import.meta.env.VITE_OPENWORK_APP_VERSION ?? "").trim();
 const ENV_BUILD_SHA = String(import.meta.env.VITE_OPENWORK_BUILD_SHA ?? "").trim();
 
-export const DEFAULT_FEEDBACK_URL =
-  ENV_FEEDBACK_URL || "https://openworklabs.com/feedback";
+export const OPENLEARN_REPO_URL = "https://github.com/sdotvenk/openlearn";
+export const OPENLEARN_ISSUES_URL = `${OPENLEARN_REPO_URL}/issues/new`;
 
 type FeedbackUrlOptions = {
-  entrypoint: string;
+  kind?: "feedback" | "bug";
   deployment?: "desktop" | "web";
   appVersion?: string | null;
   buildSha?: string | null;
@@ -84,8 +83,8 @@ function parseClientOsContext(): ClientOsContext {
   return platform ? { platform } : {};
 }
 
-export function buildFeedbackUrl(options: FeedbackUrlOptions): string {
-  const url = new URL(DEFAULT_FEEDBACK_URL);
+export function buildFeedbackUrl(options: FeedbackUrlOptions = {}): string {
+  const url = new URL(OPENLEARN_ISSUES_URL);
   const osContext = parseClientOsContext();
   const deployment = options.deployment ?? (isDesktopRuntime() ? "desktop" : "web");
   const version = options.appVersion?.trim() || ENV_APP_VERSION;
@@ -93,25 +92,17 @@ export function buildFeedbackUrl(options: FeedbackUrlOptions): string {
   const appVersion = deployment === "web"
     ? (buildSha ? `web@${buildSha}` : "")
     : (/^0\.0\.0(?:$|[-+])/.test(version) ? "" : version);
+  const os = [osContext.osName, osContext.osVersion].filter(Boolean).join(" ") || osContext.platform || "";
 
-  url.searchParams.set("source", "openwork-app");
-  url.searchParams.set("entrypoint", options.entrypoint);
+  const context = [
+    ["OpenLearn", appVersion || "dev"],
+    ["Runs as", deployment],
+    ["Server", options.openworkServerVersion?.trim() ?? ""],
+    ["OpenCode", options.opencodeVersion?.trim() ?? ""],
+    ["System", os],
+  ].filter(([, value]) => value).map(([label, value]) => `- ${label}: ${value}`);
 
-  const entries = {
-    deployment,
-    appVersion,
-    openworkServerVersion: options.openworkServerVersion?.trim() ?? "",
-    opencodeVersion: options.opencodeVersion?.trim() ?? "",
-    osName: osContext.osName?.trim() ?? "",
-    osVersion: osContext.osVersion?.trim() ?? "",
-    platform: osContext.platform?.trim() ?? "",
-  };
-
-  for (const [key, value] of Object.entries(entries)) {
-    if (value) {
-      url.searchParams.set(key, value);
-    }
-  }
-
+  if (options.kind === "bug") url.searchParams.set("labels", "bug");
+  url.searchParams.set("body", `\n\n---\n${context.join("\n")}\n`);
   return url.toString();
 }

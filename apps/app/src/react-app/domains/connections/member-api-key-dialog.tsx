@@ -26,7 +26,7 @@ function errorMessage(error: unknown): string {
     if (error.status === 404) return "This connection is no longer available. Reload the connection list.";
     if (error.status === 409) return "This connection changed. Reload the connection list and try again.";
   }
-  return "OpenWork could not confirm whether the key was saved. Check the connection status before retrying.";
+  return "OpenLearn could not confirm whether the key was saved. Check the connection status before retrying.";
 }
 
 function Prompt({ target, close }: { target: Request; close: (connected: boolean) => void }) {

@@ -1402,7 +1402,7 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
     const client = selectedWorkspaceEndpoint?.client ?? openworkClient;
     const workspaceId = runtimeWorkspaceId?.trim() ?? "";
     if (!client || !workspaceId) {
-      setLocalProviderError("OpenWork server is not connected for this workspace.");
+      setLocalProviderError("OpenLearn server is not connected for this workspace.");
       return;
     }
 
@@ -1899,7 +1899,7 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
     if (activeClient) void connectionsStore.refreshMcpServers();
   }, [activeClient, connectionsStore, selectedWorkspace?.id]);
 
-  const selectedWorkspaceName = selectedWorkspace?.displayNameResolved ?? t("session.workspace_fallback");
+  const selectedWorkspaceName = selectedWorkspace?.displayNameResolved ?? "";
   const workspaceOptions = workspaces.map((workspace) => ({
     id: workspace.id,
     name: workspace.displayNameResolved,
@@ -2234,7 +2234,7 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
     setRenameWorkspaceBusy(true);
     try {
       if (!openworkClient) {
-        toast.error("OpenWork server is unavailable. Reconnect the server before renaming workspaces.");
+        toast.error("OpenLearn server is unavailable. Reconnect the server before renaming workspaces.");
         return;
       }
       await openworkClient.updateWorkspaceDisplayName(renameWorkspaceId, trimmed);
@@ -2319,8 +2319,9 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
           <GeneralSettingsView
             onNavigateTab={(tab) => navigateSettingsPath(tab)}
             developerMode={developerMode}
-            onSendFeedback={() => platform.openLink(buildFeedbackUrl({ entrypoint: "settings" }))}
-            onReportIssue={() => platform.openLink("https://github.com/different-ai/openwork/issues/new?template=bug.yml")}
+            onSendFeedback={() => platform.openLink(buildFeedbackUrl())}
+            onReportIssue={() => platform.openLink(buildFeedbackUrl({ kind: "bug" }))}
+            profileClient={openworkClient}
           />
         );
       case "permissions":
@@ -2834,7 +2835,7 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
         onClose={() => setCommandPaletteOpen(false)}
         developerMode={developerMode}
         onToggleSidebar={toggleSidebar}
-        onOpenAutomations={() => navigate(automationsRoute())}
+        onOpenAutomations={openWorkServiceEnabled("cloud") ? () => navigate(automationsRoute()) : undefined}
         onCreateNewSession={() => void handleCreatePaletteSession()}
         onOpenSession={(workspaceId, sessionId) => {
           navigate(workspaceSessionRoute(workspaceId, sessionId));

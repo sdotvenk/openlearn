@@ -79,6 +79,21 @@ and picture card (`shell/profile-setup.tsx`, stored by the server in
 fonts and accent, and English strings that say OpenLearn. Other locales still
 say OpenWork.
 
+### OpenWork surfaces removed from the shell
+
+The app's first screen, sidebar and settings no longer show OpenWork:
+
+- The first screen asks "What do you want to learn?" with learning starters. The OpenWork Models hint, Cloud sign-in notice and remote access ask are gone.
+- The sidebar footer is the student's profile (it opens Settings) and a feedback button. There is no Cloud sign-in, docs link or Connect status.
+- Feedback and bug reports open a new issue on `sdotvenk/openlearn` (`apps/app/src/app/lib/feedback.ts`).
+- AI Providers lists only the keys on this device. The organization section and the OpenWork Models row are gone.
+- Library has no Cloud sign-in banner or locked hosted connectors. Advanced has no organization server or Cloud MCP diagnostics.
+- User-facing English strings that named the app say OpenLearn. Strings naming OpenWork's hosted services (Cloud, Den, Models, Gateway, Connect) are left for the code that is still to be deleted.
+
+### Shell theme
+
+`apps/app/src/styles/openlearn-theme.css` gives the inherited shell the studio's Slate and chalk palette: the neutral scales become paper-to-ink, the sidebar and title bar sit on the dotted board, and pages sit on a paper panel. Night mode uses the studio's warm night page. Keep this file when merging; take upstream's `colors.css` as is.
+
 ### App identity
 
 The packaged app is OpenLearn: app ID `io.github.sdotvenk.openlearn`, product

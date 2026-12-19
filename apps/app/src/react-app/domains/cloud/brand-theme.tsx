@@ -60,7 +60,7 @@ export function useBrandLogoUrl(): string | undefined {
 }
 
 export function useBrandAppName(): string {
-  return useOrgRestrictions().brandAppName ?? "OpenWork";
+  return useOrgRestrictions().brandAppName ?? "OpenLearn";
 }
 
 const POLICY_NOTIFICATION_DEDUPE = "desktop-policy-active";

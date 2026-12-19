@@ -48,7 +48,6 @@ import { providerFormState, type ProviderAnswers } from "./provider-methods";
 import { ProviderIcon } from "../../../design-system/provider-icon";
 import { OrganizationMark, ProviderSectionLabel, ProviderStatus, ProviderTile } from "../../settings/pages/provider-rows";
 import { autoProviderSubtitle } from "../../models/model-catalog";
-import { showsRetiredOpencodeZen } from "@/app/cloud/desktop-app-restrictions";
 import type { SecretFieldHandle } from "@/components/secret-field";
 import { SecretTextInput } from "../../../design-system/secret-text-input";
 import { reportActivationEvent } from "../../cloud/activation/use-activation";
@@ -814,8 +813,6 @@ export default function ProviderAuthModal(props: ProviderAuthModalProps) {
   const searchText = searchQuery.trim().toLowerCase();
   const showIncludedAuto = !props.hideOpenWorkModelsDeviceRow && Boolean(props.openWorkModelsState || props.connectedProviderIds.includes("openwork-free"))
     && (!searchText || "openwork models auto free".includes(searchText));
-  const showRetiredZen = showsRetiredOpencodeZen({ providerIds: entries.map((entry) => entry.id), query: searchText });
-
   const entrySubtitle = (entry: ProviderAuthEntry) => {
     if (entry.connected) return entry.methods.some((method) => method.type === "oauth") ? "Signed in on this device" : "API key on this device";
     const oauth = entry.methods.some((method) => method.type === "oauth");
@@ -936,18 +933,7 @@ export default function ProviderAuthModal(props: ProviderAuthModalProps) {
                     </div>
                   ) : null}
 
-                  {showRetiredZen ? (
-                    <div className="flex items-center gap-3 rounded-xl px-2 py-2" data-testid="retired-opencode-zen">
-                      <ProviderTile providerId="opencode" name="OpenCode Zen" size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-dls-text">OpenCode Zen</div>
-                        <div className="line-clamp-2 text-xs text-muted-foreground">Use OpenCode Go with your OpenCode key</div>
-                      </div>
-                      <ProviderStatus tone="locked">No longer offered</ProviderStatus>
-                    </div>
-                  ) : null}
-
-                  {!filteredEntries.length && !showIncludedAuto && !showRetiredZen ? (
+                  {!filteredEntries.length && !showIncludedAuto ? (
                     <div className="px-2 py-6 text-center text-sm text-muted-foreground">
                       {entries.length ? "No providers match your search." : "No providers available."}
                     </div>

@@ -363,7 +363,7 @@ test("a command can be remembered by ticking it, one already remembered says so,
   const ticks = () => [...container.querySelectorAll<HTMLElement>('[data-testid="session-computer-credential-remember"]')]
   expect(ticks()).toHaveLength(1)
   expect(rows(container).map((row) => row.querySelector('[data-testid="session-computer-credential-remembered"]')?.textContent ?? null))
-    .toEqual([null, "You asked OpenWork to remember this command. You are still asked before each use.", null])
+    .toEqual([null, "You asked OpenLearn to remember this command. You are still asked before each use.", null])
   expect(container.textContent).toContain("Remember this command for other chats. It is listed in Settings, and you are still asked each time.")
   const { answers, press } = answersFrom(container)
   try {

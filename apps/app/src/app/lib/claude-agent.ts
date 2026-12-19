@@ -20,7 +20,7 @@ export function parseClaudeAgentIntegrationList(value: unknown) {
   const list = claudeAgentIntegrationListSchema.safeParse(value);
   const item = list.success ? list.data.data.find((entry) => typeof entry === "object" && entry !== null && "id" in entry && entry.id === "claude-agent") : undefined;
   const parsed = claudeAgentIntegrationSchema.safeParse({ data: item });
-  if (!parsed.success) throw new Error("This server did not return supported Claude Code setup. Update OpenWork and check again.");
+  if (!parsed.success) throw new Error("This server did not return supported Claude Code setup. Update OpenLearn and check again.");
   return parsed.data.data;
 }
 

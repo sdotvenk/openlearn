@@ -363,7 +363,7 @@ export function SettingsSidebar(props: SettingsSidebarProps) {
               <span>{t("dashboard.back_to_app")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
-          <SidebarMenuItem>
+          {props.workspaces.length > 0 ? <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -385,7 +385,7 @@ export function SettingsSidebar(props: SettingsSidebarProps) {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          </SidebarMenuItem>
+          </SidebarMenuItem> : null}
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>

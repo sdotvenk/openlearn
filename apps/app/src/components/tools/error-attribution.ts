@@ -270,15 +270,15 @@ export function attributeChatToolError(errorText: string): ToolErrorAttribution 
   const providerCode = stringValue(diagnostic, "providerCode")
 
   if (
-    errorText.includes("OpenWork stopped waiting after")
+    /(?:OpenWork|OpenLearn) stopped waiting after/.test(errorText)
     || /The capability call exceeded \d+(?:\.\d+)?s\b/.test(errorText)
     || code === "MCP_LIFECYCLE_DEADLINE"
     || code === "MCP_REQUEST_TIMEOUT"
     || category === "lifecycle_deadline"
   ) {
     return confirmed(
-      "OpenWork timeout",
-      "OpenWork created this deadline. The external operation may still have completed, so verify its state before retrying.",
+      "OpenLearn timeout",
+      "OpenLearn created this deadline. The external operation may still have completed, so verify its state before retrying.",
     )
   }
 
@@ -287,7 +287,7 @@ export function attributeChatToolError(errorText: string): ToolErrorAttribution 
     || code === "MCP_URL_BLOCKED"
     || code === "MCP_FETCH_FORBIDDEN_PORT"
   ) {
-    return confirmed("Blocked by OpenWork", "OpenWork blocked the request before it was sent.")
+    return confirmed("Blocked by OpenLearn", "OpenLearn blocked the request before it was sent.")
   }
 
   if (httpStatus !== undefined && (httpStatus < 200 || httpStatus >= 300)) {
@@ -324,7 +324,7 @@ export function attributeChatToolError(errorText: string): ToolErrorAttribution 
 
 export function describeChatToolFailure(errorText: string): string {
   const attribution = attributeChatToolError(errorText)
-  if (attribution?.label === "Blocked by OpenWork") return "This action is blocked by your workspace settings."
+  if (attribution?.label === "Blocked by OpenLearn") return "This action is blocked by your workspace settings."
   if (/timeout|timed out|deadline|\b504\b/i.test(errorText)) return "The service didn’t respond in time. Check whether the action finished before trying again."
   if (/\b401\b|unauthorized|invalid[_ ]token|authentication required/i.test(errorText)) return "This connection needs attention. Check its sign-in settings."
   if (/\b403\b|forbidden|access[_ ]denied|insufficient[_ ]scope/i.test(errorText)) return "This connection doesn’t have access to the requested action."

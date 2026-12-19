@@ -10,9 +10,9 @@ const ownsDom = !GlobalRegistrator.isRegistered && typeof document === "undefine
 beforeAll(() => { if (ownsDom) GlobalRegistrator.register({ url: "http://localhost/" }); });
 afterAll(async () => { if (ownsDom) await GlobalRegistrator.unregister(); });
 
-test("Refresh OpenWork is an action the command palette offers", () => {
+test("Refresh OpenLearn is an action the command palette offers", () => {
   const action = APP_ACTIONS.find((entry) => entry.id === "app.refresh");
-  expect(action?.label).toBe("Refresh OpenWork");
+  expect(action?.label).toBe("Refresh OpenLearn");
   expect(action?.keywords).toContain("refetch");
 });
 

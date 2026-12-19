@@ -361,7 +361,7 @@ export function createConnectionsStore(options: {
     });
 
     if (hasOpenworkTarget && !canTryOpenworkServer) {
-      throw new Error("OpenWork server cannot read MCP config for this workspace.");
+      throw new Error("OpenLearn server cannot read MCP config for this workspace.");
     }
 
     if (!canTryOpenworkServer || !openworkClient || !openworkWorkspaceId) return null;
@@ -655,7 +655,7 @@ export function createConnectionsStore(options: {
       await resolveWritableOpenworkTarget();
 
     if (serverOnly && !canUseOpenworkServer) {
-      const error = "OpenWork server unavailable. MCP config is read-only.";
+      const error = "OpenLearn server unavailable. MCP config is read-only.";
       setStateField("mcpStatus", error);
       finishPerf(options.developerMode(), "mcp.connect", "blocked", startedAt, {
         reason: "openwork-server-unavailable",
@@ -664,7 +664,7 @@ export function createConnectionsStore(options: {
     }
 
     if (hasOpenworkTarget && !canUseOpenworkServer) {
-      const error = "OpenWork server MCP config is read-only.";
+      const error = "OpenLearn server MCP config is read-only.";
       setStateField("mcpStatus", error);
       finishPerf(options.developerMode(), "mcp.connect", "blocked", startedAt, {
         reason: "openwork-server-read-only",
@@ -730,7 +730,7 @@ export function createConnectionsStore(options: {
           throw new Error("OpenWork Connect MCP metadata is invalid.");
         }
         if (!canUseOpenworkServer || !openworkClient || !openworkWorkspaceId) {
-          throw new Error("OpenWork server is required to repair agent access to connected services.");
+          throw new Error("OpenLearn server is required to repair agent access to connected services.");
         }
         const context = await resolveCloudMcpOperationContext(null);
         if (!context) {
@@ -772,13 +772,13 @@ export function createConnectionsStore(options: {
 
       if (entry.managedOAuth) {
         if (!isDesktopRuntime()) {
-          throw new Error("OpenWork-managed MCP OAuth is currently available for local desktop workspaces only.");
+          throw new Error("OpenLearn-managed MCP OAuth is currently available for local desktop workspaces only.");
         }
         if (entryType !== "remote" || !entry.url) {
-          throw new Error("OpenWork-managed OAuth requires a remote MCP URL.");
+          throw new Error("OpenLearn-managed OAuth requires a remote MCP URL.");
         }
         if (!canUseOpenworkServer || !openworkClient || !openworkWorkspaceId) {
-          throw new Error("The local OpenWork server is required for managed MCP sign-in.");
+          throw new Error("The local OpenLearn server is required for managed MCP sign-in.");
         }
         const result = await openworkClient.addManagedMcp(openworkWorkspaceId, {
           name: slug,
@@ -838,7 +838,7 @@ export function createConnectionsStore(options: {
 
       if (entryType === "remote") {
         if (!resolvedUrl) {
-          throw new Error("Missing MCP URL. Is the OpenWork desktop app running?");
+          throw new Error("Missing MCP URL. Is the OpenLearn desktop app running?");
         }
         mcpEntryConfig["url"] = resolvedUrl;
         if (resolvedHeaders) {
@@ -1060,7 +1060,7 @@ export function createConnectionsStore(options: {
       try {
         const { openworkClient, openworkWorkspaceId, canUseOpenworkServer } = await resolveWritableOpenworkTarget();
         if (!canUseOpenworkServer || !openworkClient || !openworkWorkspaceId) {
-          throw new Error("The local OpenWork server is required for managed MCP sign-in.");
+          throw new Error("The local OpenLearn server is required for managed MCP sign-in.");
         }
         mutateState((current) => ({ ...current, mcpStatus: null, mcpConnectingName: entry.name }));
         const result = await openworkClient.connectManagedMcp(openworkWorkspaceId, entry.name);
@@ -1108,12 +1108,12 @@ export function createConnectionsStore(options: {
       await resolveWritableOpenworkTarget();
 
     if (serverOnly && !canUseOpenworkServer) {
-      setStateField("mcpStatus", "OpenWork server unavailable. MCP auth is read-only.");
+      setStateField("mcpStatus", "OpenLearn server unavailable. MCP auth is read-only.");
       return;
     }
 
     if (hasOpenworkTarget && !canUseOpenworkServer) {
-      setStateField("mcpStatus", "OpenWork server MCP auth is read-only.");
+      setStateField("mcpStatus", "OpenLearn server MCP auth is read-only.");
       return;
     }
 
@@ -1173,7 +1173,7 @@ export function createConnectionsStore(options: {
         await openworkClient.removeMcp(openworkWorkspaceId, name);
       } else {
         if (hasOpenworkTarget) {
-          setStateField("mcpStatus", "OpenWork server MCP config is read-only.");
+          setStateField("mcpStatus", "OpenLearn server MCP config is read-only.");
           return;
         }
         const projectDir = options.projectDir().trim();

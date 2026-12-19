@@ -258,7 +258,7 @@ export function OpenWorkAutomationProposalTool({ part }: { part: DynamicToolUIPa
     const where = targetsQuery.isLoading ? "Checking where this can run…" : canUse === "accounts"
       ? "In the cloud, using only your connected accounts."
       : placement === "cloud" ? "On your cloud computer, even when this computer is off."
-        : "On this computer. OpenWork needs to be open and connected at the scheduled time."
+        : "On this computer. OpenLearn needs to be open and connected at the scheduled time."
     return (
       <div className="not-prose w-full max-w-2xl space-y-3 rounded-2xl border border-dls-border bg-dls-surface px-4 py-3"
         data-openwork-automation-proposal data-automation-created={created ?? undefined} data-automation-model-resolution={resolved?.resolution}>

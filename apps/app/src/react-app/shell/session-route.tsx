@@ -156,6 +156,7 @@ import {
 import { usePendingComputerStore } from "@/react-app/domains/session/surface/composer/pending-computer-store";
 import { applyPendingSessionComputer } from "@/react-app/domains/session/surface/composer/use-session-computer";
 import { isDesktopProviderBlocked } from "@/app/cloud/desktop-app-restrictions";
+import { openWorkServiceEnabled } from "@/app/lib/openwork-deployment";
 import { useCheckDesktopRestriction, useOrgRestrictions } from "@/react-app/domains/cloud/desktop-config-provider";
 import { newChatDefaultModel, orgDefaultModelForEngine } from "@/react-app/domains/models/org-default-model";
 import { useRestrictionNotice } from "@/react-app/domains/cloud/restriction-notice-provider";
@@ -246,7 +247,6 @@ import {
   updateManagedDisabledProviders,
 } from "@/react-app/domains/connections/managed-engine-config";
 import { useMcpConnectedCount } from "@/react-app/domains/connections/use-mcp-connected-count";
-import { useSessionMcpMaintenance } from "@/react-app/domains/connections/use-session-mcp-maintenance";
 import { useCloudMcpSubmitReadiness } from "@/react-app/domains/connections/use-cloud-mcp-submit-readiness";
 import {
   IDLE_CLOUD_MCP_SUBMISSION_GATE_STATE,
@@ -388,7 +388,7 @@ function describeTaskCreateError(error: unknown) {
     lower.includes("internal_error") ||
     lower.includes("unexpected server error")
   ) {
-    return "OpenCode is unavailable for this workspace. Retry once it restarts, or restart OpenWork if the problem continues.";
+    return "OpenCode is unavailable for this workspace. Retry once it restarts, or restart OpenLearn if the problem continues.";
   }
   return message;
 }
@@ -487,7 +487,7 @@ export function SessionRoute() {
   const local = useLocal();
   const automationDeploymentEnabled = useAutomationDeploymentEnabled();
   const automationsEnabled = automationDeploymentEnabled;
-  const automationsSurfaceAvailable = cloudSurfaceAvailable({
+  const automationsSurfaceAvailable = openWorkServiceEnabled("cloud") && cloudSurfaceAvailable({
     deploymentEnabled: automationsEnabled,
     authChecking: denAuthChecking,
     signedIn: denAuth.isSignedIn,
@@ -771,16 +771,6 @@ export function SessionRoute() {
     globalModel: local.prefs.defaultModel,
     providerList: providerListQuery.isError ? undefined : providerListQuery.data,
   }), [connectSessionModel, workspaceDefault, connectOrgModel, local.prefs.defaultModel, providerListQuery.data, providerListQuery.isError]);
-  const sessionMcpMaintenance = useSessionMcpMaintenance({
-    cloudSignedIn: denAuth.isSignedIn,
-    cloudAuthStatus: denAuth.status,
-    client: selectedWorkspaceEndpoint?.client ?? null,
-    workspaceId: selectedWorkspaceEndpoint?.workspaceId ?? null,
-    opencodeClient,
-    directory: selectedWorkspaceRoot,
-    engineReloadBusy: reloadCoordinator.reloadBusy,
-    providerModel: cloudMcpProviderModel,
-  });
   const {
     state: cloudMcpSubmissionState,
     submit: submitWithCloudMcpReadiness,
@@ -2768,7 +2758,7 @@ export function SessionRoute() {
     setRenameWorkspaceBusy(true);
     try {
       if (!client) {
-        toast.error("OpenWork server is unavailable. Reconnect the server before renaming workspaces.");
+        toast.error("OpenLearn server is unavailable. Reconnect the server before renaming workspaces.");
         return;
       }
       await client.updateWorkspaceDisplayName(renameWorkspaceId, trimmed);
@@ -4005,7 +3995,7 @@ export function SessionRoute() {
           .catch(() => null);
       }
       if (!list) {
-        throw new Error("OpenWork server is unavailable. Start or reconnect the server before creating a workspace.");
+        throw new Error("OpenLearn server is unavailable. Start or reconnect the server before creating a workspace.");
       }
       const createdId = resolveWorkspaceListSelectedId(list) || list.workspaces[list.workspaces.length - 1]?.id || "";
       let targetWorkspaceId = createdId;
@@ -4217,7 +4207,7 @@ export function SessionRoute() {
       selectedWorkspaceRoot={selectedWorkspaceRoot}
     >
     <ModelPickerMediaContext.Provider value={modelPicker.mediaCapabilities}>
-    <ProfileSetupGate client={selectedWorkspaceEndpoint?.client ?? null} />
+    <ProfileSetupGate client={selectedWorkspaceEndpoint?.client ?? client ?? null} />
     <GatewayModelAccessProvider
       providers={gatewayConnectProviders}
       disabledProviders={disabledProviderIds}
@@ -4298,9 +4288,7 @@ export function SessionRoute() {
       mcpConnectedCount={mcpConnectedCount}
       onSendFeedback={() => {
         platform.openLink(
-          buildFeedbackUrl({
-            entrypoint: "status-bar",
-          }),
+          buildFeedbackUrl(),
         );
       }}
       onOpenSettings={() => handleOpenSettings("/settings/general")}
@@ -4591,8 +4579,6 @@ export function SessionRoute() {
       statusBar={{
         reloadBusy: reloadCoordinator.reloadBusy,
         reloadError: reloadCoordinator.reloadError,
-        openWorkConnectState: sessionMcpMaintenance,
-        onOpenDiagnostics: () => handleOpenSettings(developerMode ? "/settings/debug" : "/settings/advanced/agent-access"),
       }}
       notFoundMessage={activityRouteActive || standingChatSlot ? null : gatedRouteNotFoundMessage}
       mainContentTakeover={
@@ -4689,7 +4675,7 @@ export function SessionRoute() {
       onOpenSettings={(route) => handleOpenSettings(route ?? "/settings/general")}
       onOpenExtensions={(section) => handleOpenExtensions(section)}
       onToggleSidebar={toggleSidebar}
-      onOpenAutomations={() => navigate(automationsRoute())}
+      onOpenAutomations={automationsSurfaceAvailable ? () => navigate(automationsRoute()) : undefined}
       onOpenDashboard={() => navigate(dashboardRoute())}
       dashboardLabel={artifactsLabel}
       onCreateWorkspace={handleOpenCreateWorkspace}

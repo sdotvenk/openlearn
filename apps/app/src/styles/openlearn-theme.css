@@ -1,0 +1,224 @@
+/*
+ * OpenLearn's "Slate and chalk" theme for the app shell, matching the course
+ * studio (packages/learn-studio/src/theme.ts). The neutral Radix scales become
+ * warm paper-to-ink steps, so every inherited screen picks up the palette, and
+ * the window chrome (sidebar, title bar, settings navigation) sits on the board.
+ *
+ * Selectors use `html:root` / `html[data-theme="dark"]` so they outrank the
+ * `:root` rules in colors.css and index.css regardless of import order.
+ */
+
+html:root {
+  --ol-board: #1f3a35;
+  --ol-board-dots: #36504a;
+  --ol-board-raised: #2b4a44;
+  --ol-chalk: #f5f1e6;
+  --ol-chalk-dim: #9db5ae;
+  --ol-paper: #f7f3e8;
+  --ol-card: #ffffff;
+  --ol-ink: #1b2320;
+  --ol-muted: #5a645f;
+  --ol-line: #e4decf;
+  --ol-pencil: #f0a23a;
+  --ol-pencil-ink: #1b2320;
+
+  --slate-1: #fbf9f3;
+  --slate-2: #f7f3e8;
+  --slate-3: #f0eadb;
+  --slate-4: #e9e2d0;
+  --slate-5: #e4decf;
+  --slate-6: #dad3c1;
+  --slate-7: #ccc4b0;
+  --slate-8: #b5ad98;
+  --slate-9: #8a8c82;
+  --slate-10: #7e8178;
+  --slate-11: #5a645f;
+  --slate-12: #1b2320;
+  --slate-a1: rgb(27 35 32 / 0.012);
+  --slate-a2: rgb(27 35 32 / 0.024);
+  --slate-a3: rgb(27 35 32 / 0.06);
+  --slate-a4: rgb(27 35 32 / 0.09);
+  --slate-a5: rgb(27 35 32 / 0.12);
+  --slate-a6: rgb(27 35 32 / 0.15);
+  --slate-a7: rgb(27 35 32 / 0.19);
+  --slate-a8: rgb(27 35 32 / 0.27);
+  --slate-a9: rgb(27 35 32 / 0.45);
+  --slate-a10: rgb(27 35 32 / 0.49);
+  --slate-a11: rgb(27 35 32 / 0.61);
+  --slate-a12: rgb(27 35 32 / 0.88);
+
+  --gray-1: var(--slate-1);
+  --gray-2: var(--slate-2);
+  --gray-3: var(--slate-3);
+  --gray-4: var(--slate-4);
+  --gray-5: var(--slate-5);
+  --gray-6: var(--slate-6);
+  --gray-7: var(--slate-7);
+  --gray-8: var(--slate-8);
+  --gray-9: var(--slate-9);
+  --gray-10: var(--slate-10);
+  --gray-11: var(--slate-11);
+  --gray-12: var(--slate-12);
+  --gray-a1: var(--slate-a1);
+  --gray-a2: var(--slate-a2);
+  --gray-a3: var(--slate-a3);
+  --gray-a4: var(--slate-a4);
+  --gray-a5: var(--slate-a5);
+  --gray-a6: var(--slate-a6);
+  --gray-a7: var(--slate-a7);
+  --gray-a8: var(--slate-a8);
+  --gray-a9: var(--slate-a9);
+  --gray-a10: var(--slate-a10);
+  --gray-a11: var(--slate-a11);
+  --gray-a12: var(--slate-a12);
+
+  --background: var(--ol-paper);
+  --foreground: var(--ol-ink);
+  --card: var(--ol-card);
+  --card-foreground: var(--ol-ink);
+  --popover: var(--ol-card);
+  --popover-foreground: var(--ol-ink);
+  --popover-border: var(--ol-line);
+  --primary: var(--ol-board);
+  --primary-foreground: var(--ol-chalk);
+  --secondary: var(--slate-3);
+  --secondary-foreground: var(--ol-ink);
+  --muted: var(--slate-3);
+  --muted-foreground: var(--ol-muted);
+  --accent: var(--slate-3);
+  --accent-foreground: var(--ol-ink);
+  --border: var(--ol-line);
+  --input: var(--slate-6);
+  --ring: var(--ol-pencil);
+
+  --dls-surface: var(--ol-paper);
+  --dls-background: var(--ol-paper);
+  --dls-canvas: var(--ol-paper);
+  --dls-surface-muted: var(--slate-3);
+  --dls-border: var(--ol-line);
+  --dls-accent: var(--ol-board);
+  --dls-accent-hover: var(--ol-board-raised);
+  --dls-accent-fg: var(--ol-chalk);
+  --dls-accent-rgb: 31 58 53;
+  --dls-secondary-rgb: 90 100 95;
+  --dls-text-primary: var(--ol-ink);
+  --dls-text-secondary: var(--ol-muted);
+  --dls-hover: var(--slate-3);
+  --dls-active: var(--slate-5);
+  --dls-shell-shadow: 0 10px 30px rgb(15 30 26 / 0.18);
+  --dls-card-shadow: 0 6px 18px rgb(27 35 32 / 0.06);
+
+  /* The chrome is the board. */
+  --dls-app-bg: var(--ol-board);
+  --dls-sidebar: var(--ol-board);
+  --sidebar: var(--ol-board);
+  --sidebar-foreground: var(--ol-chalk);
+  --sidebar-primary: var(--ol-pencil);
+  --sidebar-primary-foreground: var(--ol-pencil-ink);
+  --sidebar-accent: rgb(245 241 230 / 0.1);
+  --sidebar-accent-foreground: var(--ol-chalk);
+  --sidebar-border: rgb(245 241 230 / 0.12);
+  --sidebar-ring: var(--ol-pencil);
+}
+
+html[data-theme="dark"] {
+  --ol-board: #13201e;
+  --ol-board-dots: #24332f;
+  --ol-board-raised: #1e2d2a;
+  --ol-chalk: #e6e9ec;
+  --ol-chalk-dim: #78858f;
+  --ol-paper: #1c2126;
+  --ol-card: #232a30;
+  --ol-ink: #e6e9ec;
+  --ol-muted: #9aa3ab;
+  --ol-line: #323b43;
+
+  --slate-1: #171b1f;
+  --slate-2: #1c2126;
+  --slate-3: #232a30;
+  --slate-4: #2a3238;
+  --slate-5: #323b43;
+  --slate-6: #3a444c;
+  --slate-7: #46515a;
+  --slate-8: #5a6670;
+  --slate-9: #6f7b84;
+  --slate-10: #7c8790;
+  --slate-11: #9aa3ab;
+  --slate-12: #e6e9ec;
+  --slate-a1: rgb(230 233 236 / 0.012);
+  --slate-a2: rgb(230 233 236 / 0.03);
+  --slate-a3: rgb(230 233 236 / 0.06);
+  --slate-a4: rgb(230 233 236 / 0.09);
+  --slate-a5: rgb(230 233 236 / 0.12);
+  --slate-a6: rgb(230 233 236 / 0.16);
+  --slate-a7: rgb(230 233 236 / 0.21);
+  --slate-a8: rgb(230 233 236 / 0.3);
+  --slate-a9: rgb(230 233 236 / 0.4);
+  --slate-a10: rgb(230 233 236 / 0.47);
+  --slate-a11: rgb(230 233 236 / 0.62);
+  --slate-a12: rgb(230 233 236 / 0.92);
+
+  --primary: var(--ol-pencil);
+  --primary-foreground: var(--ol-pencil-ink);
+  --dls-accent: var(--ol-pencil);
+  --dls-accent-hover: #f4b45c;
+  --dls-accent-fg: var(--ol-pencil-ink);
+  --dls-accent-rgb: 240 162 58;
+  --dls-secondary-rgb: 154 163 171;
+  --dls-shell-shadow: 0 18px 48px rgb(0 0 0 / 0.4);
+  --dls-card-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
+  --sidebar-accent: rgb(230 233 236 / 0.08);
+  --sidebar-border: rgb(230 233 236 / 0.1);
+}
+
+/*
+ * Inside the chrome, the general tokens flip to chalk-on-board so inherited
+ * components (buttons, muted labels, hovers) stay legible without edits.
+ */
+[data-sidebar="sidebar"],
+[data-session-header],
+[data-ol-chrome] {
+  --foreground: var(--ol-chalk);
+  --muted-foreground: var(--ol-chalk-dim);
+  --accent: rgb(245 241 230 / 0.1);
+  --accent-foreground: var(--ol-chalk);
+  --muted: rgb(245 241 230 / 0.08);
+  --border: rgb(245 241 230 / 0.14);
+  --input: rgb(245 241 230 / 0.2);
+  --dls-text-primary: var(--ol-chalk);
+  --dls-text-secondary: var(--ol-chalk-dim);
+  --dls-hover: rgb(245 241 230 / 0.1);
+  --dls-active: rgb(245 241 230 / 0.16);
+  --dls-border: rgb(245 241 230 / 0.14);
+  --gray-9: var(--ol-chalk-dim);
+  --gray-10: var(--ol-chalk-dim);
+  --gray-11: var(--ol-chalk-dim);
+  --gray-12: var(--ol-chalk);
+  color: var(--ol-chalk);
+}
+
+[data-session-header] {
+  --dls-surface: transparent;
+  border-color: transparent;
+}
+
+/* The board shows through every transparent layer, including the macOS window, which would otherwise show vibrancy. */
+html,
+html body,
+html.openwork-electron.openwork-platform-mac body,
+[data-sidebar="sidebar"] {
+  background-color: var(--ol-board);
+  background-image: radial-gradient(var(--ol-board-dots) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  background-attachment: fixed;
+}
+
+/* The session's inset paints the sidebar color; let the dotted board show through instead. */
+html [data-slot="sidebar-inset"]:has(> [data-session-header]),
+html [data-slot="sidebar-inset"]:has([data-session-pane]) {
+  background-color: transparent;
+}
+
+[data-slot="sidebar-container"] {
+  border-color: transparent;
+}

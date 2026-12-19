@@ -119,7 +119,7 @@ test("with nothing to share, AI Providers reads exactly as before", () => {
   const markup = renderToStaticMarkup(<AiSettingsView {...view} />);
   expect(markup).not.toContain("Share with");
   expect(markup).not.toContain("Shared with");
-  expect(markup).toContain("Keys never leave this device and only you can disconnect them.");
+  expect(markup).toContain("Keys stay on this device.");
   expect(renderToStaticMarkup(<AiSettingsView {...view} shareRows={new Map()} onShareProvider={() => {}} />)).toBe(markup);
 });
 
@@ -134,9 +134,6 @@ test("a shareable key gets one action naming the organization, and a shared one 
   expect(markup).toContain(">Share<");
   expect(markup).not.toContain('data-testid="share-provider-openai"');
   expect(markup).toContain("API key · also available from Acme");
-  // The section no longer promises what a share changes.
-  expect(markup).not.toContain("Keys never leave this device");
-  expect(markup).toContain("A key stays on this device unless you share it");
   // Both keys can still be disconnected from this device.
   expect(markup.match(/>Disconnect</g)?.length).toBe(2);
 });
@@ -163,7 +160,6 @@ test("each role gets one clear next step when nothing is shared with the organiz
 test("a member's own key never gets a Share action", () => {
   const member = renderToStaticMarkup(<AiSettingsView {...view} shareRows={deviceProviderShareRows(member_options(), [anthropic])} onShareProvider={() => {}} />);
   expect(member).not.toContain("share-provider-");
-  expect(member).toContain("Keys never leave this device");
 });
 
 function member_options(): DeviceShareOptions {

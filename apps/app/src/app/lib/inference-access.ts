@@ -62,7 +62,7 @@ function notOfferedCopy(code?: string | null) {
     case "free_not_enrolled": return { subtitle: "Not on for your organization yet", detail: "Your organization hasn’t turned on OpenWork Free yet. An admin can turn it on. Other models still work." };
     case "free_not_offered": case "admin_disabled": return { subtitle: "Unavailable for your account here", detail: "Ask your admin to check Free model access for your account." };
     case "managed_models_disabled_for_dpa": return { subtitle: "Not available for your organization", detail: "OpenWork Free isn’t available under your organization’s data agreement. Other models still work." };
-    case "desktop_app_required": return { subtitle: "Desktop app only", detail: "OpenWork Free works in the OpenWork desktop app. Other models still work." };
+    case "desktop_app_required": return { subtitle: "Desktop app only", detail: "OpenWork Free works in the OpenLearn desktop app. Other models still work." };
     default: return { subtitle: "Not available for this account", detail: "OpenWork Free isn’t available for this account. Other models still work." };
   }
 }
@@ -120,7 +120,7 @@ export async function preflightAutoSubmission(input: {
 export type AutoPickerState = "ready" | "exhausted" | "update_required" | "unavailable" | "sync" | "not_offered";
 export function autoUpdateTarget(minimumVersion?: string | null) {
   const version = minimumVersion?.trim().replace(/^v/, "");
-  return version ? `OpenWork v${version} or newer` : "OpenWork";
+  return version ? `OpenLearn v${version} or newer` : "OpenLearn";
 }
 export function autoPickerCopy(state: AutoPickerState, signedIn: boolean, minimumVersion?: string | null, code?: string | null, resetsAt?: string | null) {
   if (code === "email_verification_required") return { subtitle: "Verify your email", detail: "Verify your account email to use OpenWork Free.", action: null };
@@ -132,7 +132,7 @@ export function autoPickerCopy(state: AutoPickerState, signedIn: boolean, minimu
         detail: signedIn ? "This week’s free limit is used up. Pick another model to keep going." : "This week’s free limit is used up. Sign in for a larger free limit.",
         action: signedIn ? null : "Sign in" };
     }
-    case "update_required": return { subtitle: "Needs an OpenWork update", detail: minimumVersion?.trim() ? `Update to ${autoUpdateTarget(minimumVersion)} to keep using OpenWork Free. Your draft is kept.` : "Update OpenWork to keep using OpenWork Free. Your draft is kept.", action: "Update" };
+    case "update_required": return { subtitle: "Needs an OpenLearn update", detail: minimumVersion?.trim() ? `Update to ${autoUpdateTarget(minimumVersion)} to keep using OpenWork Free. Your draft is kept.` : "Update OpenLearn to keep using OpenWork Free. Your draft is kept.", action: "Update" };
     case "unavailable": return { subtitle: "Temporarily unavailable", detail: "OpenWork Free is having trouble right now. Other models still work.", action: "Retry" };
     case "sync": return { subtitle: "Finishing setup", detail: "OpenWork Free is almost ready. Reload the workspace if it doesn’t appear.", action: "Reload" };
     case "ready": return { subtitle: "Free with a usage limit", detail: "Free access ready", action: null };

@@ -341,7 +341,7 @@ export function OpenworkControlProvider({ children }: { children: ReactNode }) {
       resources: [{
         ref: `screen:${route}`,
         kind: "screen",
-        title: "OpenWork",
+        title: "OpenLearn",
         provider: { id: "openwork-ui", kind: "builtin" },
         state: { kind: "other", route },
       }],
@@ -550,7 +550,7 @@ export function OpenworkControlProvider({ children }: { children: ReactNode }) {
       return {
         ok: false,
         id: request.id,
-        error: `OpenWork context changed from revision ${request.expectedRevision} to ${revision}.`,
+        error: `OpenLearn context changed from revision ${request.expectedRevision} to ${revision}.`,
         code: "conflict",
         revision,
       };
@@ -826,8 +826,8 @@ export function OpenworkRouteControlActions() {
     },
     {
       id: "help.capabilities",
-      label: "What can OpenWork do?",
-      description: "List the main capabilities of OpenWork.",
+      label: "What can OpenLearn do?",
+      description: "List the main capabilities of OpenLearn.",
       kind: "query",
       effects: { data: "read", ui: "none", external: false },
       sideEffect: "none",

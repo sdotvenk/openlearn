@@ -176,7 +176,7 @@ function createChatTranscriptEvalMessages(sessionId: string) {
         },
         {
           type: "text",
-          text: "Your plan is drafted — details in [OpenWork](https://openworklabs.com). Search token: chat-transcript-proof.",
+          text: "Your plan is drafted — details in [OpenLearn](https://openworklabs.com). Search token: chat-transcript-proof.",
         },
       ],
       metadata: { opencode: { created: now + 1, completed: now + 95_001 } },
@@ -595,7 +595,7 @@ export function useSessionSurfaceEvals({
     return {
       id: "eval.text_activity.seed",
       label: "Seed text-first activity proof",
-      description: "Dev-only eval hook that renders one finished turn with commands, file reads and edits, a search, a failure, an OpenWork capability, a timed thought and a GitHub pull request link.",
+      description: "Dev-only eval hook that renders one finished turn with commands, file reads and edits, a search, a failure, an OpenLearn capability, a timed thought and a GitHub pull request link.",
       sideEffect: "mutation",
       disabled: !sessionId,
       execute: () => {

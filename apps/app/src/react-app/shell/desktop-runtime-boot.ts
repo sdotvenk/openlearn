@@ -109,13 +109,13 @@ export function useDesktopRuntimeBoot() {
             markReady();
             return;
           }
-          setPhase("starting-engine", "Starting OpenWork server");
+          setPhase("starting-engine", "Starting OpenLearn server");
           const serverInfo = await openworkServerRestart({ diagnosticsCause: "startup-recovery" }).catch((error) => {
             console.warn("[desktop-boot] openworkServerRestart failed:", error);
             return null;
           });
           if (!isOpenworkServerInfoLike(serverInfo) || !isOpenworkServerReady(serverInfo)) {
-            setError("OpenWork server did not finish starting. Please restart OpenWork.", "server_start_failed");
+            setError("OpenLearn server did not finish starting. Please restart OpenLearn.", "server_start_failed");
             return;
           }
           publishOpenworkServerInfo(serverInfo);
@@ -166,13 +166,13 @@ export function useDesktopRuntimeBoot() {
 
           if (boot.ok === false) {
             const step = boot.failureReason;
-            setError(boot.error || "Failed to start OpenWork runtime",
+            setError(boot.error || "Failed to start OpenLearn runtime",
               step === "workspace_bootstrap_failed" || step === "engine_start_failed" || step === "server_start_failed" ? step : failureReason);
             return;
           }
 
           if (!boot.skipped && !isOpenworkServerReady(boot.openworkServer)) {
-            setError("OpenWork server did not finish starting. Please restart OpenWork.", "server_start_failed");
+            setError("OpenLearn server did not finish starting. Please restart OpenLearn.", "server_start_failed");
             return;
           }
 

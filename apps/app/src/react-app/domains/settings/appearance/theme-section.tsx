@@ -32,7 +32,6 @@ export function ThemeSection(props: ThemeSectionProps) {
         setThemeMode={props.setThemeMode}
       />
 
-      <LayoutSectionItemFootnote>{t("settings.theme_system_hint")}</LayoutSectionItemFootnote>
     </LayoutSectionItem>
   );
 }
@@ -69,14 +68,14 @@ function ThemePicker(props: ThemePickerProps) {
         value="light"
         label={t("settings.theme_light")}
       >
-        <ThemePreview value="light" className="bg-white" />
+        <ThemePreview value="light" className="bg-[#F7F3E8] [box-shadow:inset_14px_0_0_#1F3A35]" />
         <ThemePickerLabel>{t("settings.theme_light")}</ThemePickerLabel>
       </ThemePickerItem>
       <ThemePickerItem
         value="dark"
         label={t("settings.theme_dark")}
       >
-        <ThemePreview value="dark" className="bg-black" />
+        <ThemePreview value="dark" className="bg-[#1C2126] [box-shadow:inset_14px_0_0_#13201E]" />
         <ThemePickerLabel>{t("settings.theme_dark")}</ThemePickerLabel>
       </ThemePickerItem>
     </ToggleGroup>
@@ -116,8 +115,8 @@ function ThemePreview(props: ThemePreviewProps) {
     >
       {props.value === "system" && (
         <div className="flex h-full">
-          <div className="w-1/2 bg-white" />
-          <div className="w-1/2 bg-black" />
+          <div className="w-1/2 bg-[#F7F3E8]" />
+          <div className="w-1/2 bg-[#1C2126]" />
         </div>
       )}
     </div>

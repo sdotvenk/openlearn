@@ -113,7 +113,7 @@ function genericSubmissionIssue(input?: {
     stage: input?.stage ?? "engine_delivery",
     retryable: input?.retryable ?? true,
     recommendedAction: input?.recommendedAction ?? "Retry, then open Settings → Connect if the problem continues.",
-    message: input?.message ?? "OpenWork could not verify connected service tools for the selected model.",
+    message: input?.message ?? "OpenLearn could not verify connected service tools for the selected model.",
   };
 }
 
@@ -176,8 +176,8 @@ function authResolutionIssue(input?: { timedOut?: boolean }): CloudMcpSubmission
       ? "cloud_mcp_auth_resolution_timeout"
       : "cloud_mcp_auth_resolution_failed",
     message: input?.timedOut
-      ? "OpenWork timed out while restoring connected service access."
-      : "OpenWork could not finish restoring connected service access.",
+      ? "OpenLearn timed out while restoring connected service access."
+      : "OpenLearn could not finish restoring connected service access.",
     recommendedAction: "Retry or open Settings → Connect.",
   });
 }
@@ -257,7 +257,7 @@ export function assessCloudMcpSubmissionReadiness(input: {
       issue: genericSubmissionIssue({
         code: "provider_tool_projection_unverified",
         stage: "provider_projection",
-        message: "OpenWork could not read tool capability information for the selected provider and model.",
+        message: "OpenLearn could not read tool capability information for the selected provider and model.",
         recommendedAction: "Retry, or check Settings → Advanced → Diagnostics if the problem continues.",
       }),
     };
@@ -277,7 +277,7 @@ export function assessCloudMcpSubmissionReadiness(input: {
           ? "The selected model was not found for this provider."
           : toolCallingUnavailable
             ? "The selected model does not support tool calling."
-            : "OpenWork could not confirm that the selected model supports tool calling.",
+            : "OpenLearn could not confirm that the selected model supports tool calling.",
         recommendedAction: modelMissing
           ? "Choose a model available from this provider, or check Settings → Advanced → Diagnostics."
           : "Choose a model with tool calling, or check Settings → Advanced → Diagnostics.",
@@ -292,7 +292,7 @@ export function assessCloudMcpSubmissionReadiness(input: {
         code: "provider_tool_projection_unverified",
         stage: "provider_projection",
         retryable: false,
-        message: "OpenWork received an unsupported tool capability result for the selected provider and model.",
+        message: "OpenLearn received an unsupported tool capability result for the selected provider and model.",
         recommendedAction: "Choose a model with tool calling, or check Settings → Advanced → Diagnostics.",
       }),
     };
@@ -320,7 +320,7 @@ export function assessCloudMcpSubmissionReadiness(input: {
 function timeoutIssue(): CloudMcpSubmissionIssue {
   return genericSubmissionIssue({
     code: "cloud_mcp_submission_timeout",
-    message: "OpenWork timed out while preparing connected service tools.",
+    message: "OpenLearn timed out while preparing connected service tools.",
   });
 }
 
@@ -346,7 +346,7 @@ function errorAssessment(error: unknown): CloudMcpSubmissionReadinessAssessment 
       ? timeoutIssue()
       : genericSubmissionIssue({
           code: "cloud_mcp_submission_check_failed",
-          message: "OpenWork could not check connected service tools before sending.",
+          message: "OpenLearn could not check connected service tools before sending.",
         }),
   };
 }

@@ -345,7 +345,7 @@ describe("MCP App startup scheduling", () => {
         callSpy.mockRejectedValueOnce(new OpenworkServerError(422, "stale_launch_context", "This App launch has expired."))
         await expect(host.bridges[0].oncalltool?.({ name: "read_summary" }, actionContext)).rejects.toThrow("expired")
         await settle(() => host.container.querySelector("iframe") === null)
-        expect(host.errorSpy.mock.calls.map(([message]) => message)).toContain("[OpenWork MCP App] MCP_APP_LAUNCH_CONTEXT_STALE")
+        expect(host.errorSpy.mock.calls.map(([message]) => message)).toContain("[OpenLearn MCP App] MCP_APP_LAUNCH_CONTEXT_STALE")
       } else {
         // A different document starts its own sandbox; the preview's call never runs.
         expect(host.srcAssignments).toHaveLength(2)

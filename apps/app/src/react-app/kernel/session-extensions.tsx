@@ -89,6 +89,10 @@ const SessionExtensionsContext = createContext<SessionExtensions>(NO_SESSION_EXT
 
 export const SessionExtensionsProvider = SessionExtensionsContext.Provider;
 
+export function sessionExtensionsAddHeader(extensions: SessionExtensions): boolean {
+  return extensions.HeaderTitle !== Passthrough;
+}
+
 export function useSessionExtensions(): SessionExtensions {
   return useContext(SessionExtensionsContext);
 }

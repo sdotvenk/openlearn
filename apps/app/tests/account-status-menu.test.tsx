@@ -69,7 +69,7 @@ test("the footer shows the student and opens settings, with no cloud sign-in", a
   expect(feedback).toBe(1);
 });
 
-test("without a profile the footer reads Settings", async () => {
+test("without a profile the footer still shows a profile entry", async () => {
   await render({ onSettings: () => {}, onFeedback: () => {} });
-  expect(host.querySelector('[data-testid="account-status-menu"]')?.textContent).toBe("Settings");
+  expect(host.querySelector('[data-testid="account-status-menu"]')?.textContent).toBe("Profile");
 });

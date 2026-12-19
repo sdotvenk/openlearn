@@ -1899,7 +1899,7 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
     if (activeClient) void connectionsStore.refreshMcpServers();
   }, [activeClient, connectionsStore, selectedWorkspace?.id]);
 
-  const selectedWorkspaceName = selectedWorkspace?.displayNameResolved ?? t("session.workspace_fallback");
+  const selectedWorkspaceName = selectedWorkspace?.displayNameResolved ?? "";
   const workspaceOptions = workspaces.map((workspace) => ({
     id: workspace.id,
     name: workspace.displayNameResolved,
@@ -2321,6 +2321,7 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
             developerMode={developerMode}
             onSendFeedback={() => platform.openLink(buildFeedbackUrl())}
             onReportIssue={() => platform.openLink(buildFeedbackUrl({ kind: "bug" }))}
+            profileClient={openworkClient}
           />
         );
       case "permissions":
@@ -2834,7 +2835,7 @@ function SettingsRouteContent(props: SettingsSurfaceProps = {}) {
         onClose={() => setCommandPaletteOpen(false)}
         developerMode={developerMode}
         onToggleSidebar={toggleSidebar}
-        onOpenAutomations={() => navigate(automationsRoute())}
+        onOpenAutomations={openWorkServiceEnabled("cloud") ? () => navigate(automationsRoute()) : undefined}
         onCreateNewSession={() => void handleCreatePaletteSession()}
         onOpenSession={(workspaceId, sessionId) => {
           navigate(workspaceSessionRoute(workspaceId, sessionId));

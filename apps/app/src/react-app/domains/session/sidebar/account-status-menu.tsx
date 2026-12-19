@@ -1,15 +1,14 @@
 /** @jsxImportSource react */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MessageCircleMore, Settings } from "lucide-react";
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { MessageCircleMore, Settings, UserRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
-import type { OpenLearnProfile, OpenworkServerStatus } from "../../../../app/lib/openwork-server";
+import type { OpenworkServerStatus } from "../../../../app/lib/openwork-server";
 import { useControlAction, type OpenworkControlAction } from "../../../shell/control/control-provider";
 import { useShellConfig } from "../../../shell/shell-config";
-import { OPENLEARN_PROFILE_QUERY_KEY, ProfileAvatar } from "../../../shell/profile-setup";
+import { ProfileAvatar, useOpenLearnProfile } from "../../../shell/profile-setup";
 
 const BOOT_STARTED_AT = Date.now();
 const INITIALIZING_MS = 15_000;
@@ -94,7 +93,7 @@ export type AccountStatusMenuProps = {
 export function AccountStatusMenu(props: AccountStatusMenuProps) {
   const { config: shellConfig } = useShellConfig();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const profile = useQuery<OpenLearnProfile | null>({ queryKey: OPENLEARN_PROFILE_QUERY_KEY, queryFn: skipToken });
+  const profile = useOpenLearnProfile();
   const [initializing, setInitializing] = useState(
     () => Date.now() - BOOT_STARTED_AT < INITIALIZING_MS,
   );
@@ -142,7 +141,7 @@ export function AccountStatusMenu(props: AccountStatusMenuProps) {
     })
     : null;
   const problem = runtimeStatus && runtimeStatus.variant !== "connected" ? runtimeStatus : null;
-  const name = profile.data?.name?.trim() ?? "";
+  const name = profile?.name.trim() ?? "";
 
   if (!showSettings && !showFeedback) return null;
 
@@ -154,22 +153,23 @@ export function AccountStatusMenu(props: AccountStatusMenuProps) {
           type="button"
           data-testid="account-status-menu"
           data-runtime-state={runtimeStatus?.variant}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg ps-1.5 pe-2 py-1.5 text-left transition-colors hover:bg-sidebar-accent max-lg:min-h-11"
+          className="group/profile flex min-w-0 flex-1 items-center gap-2 rounded-lg ps-1.5 pe-2 py-1.5 text-left transition-colors hover:bg-sidebar-accent max-lg:min-h-11"
           aria-label={t("status.settings")}
           title={problem ? [problem.label, problem.detail].filter(Boolean).join(" · ") : undefined}
           onClick={openSettings}
         >
           {name ? (
-            <ProfileAvatar name={name} picture={profile.data?.picture} size={24} />
+            <ProfileAvatar name={name} picture={profile?.picture} size={26} />
           ) : (
-            <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground">
-              <Settings size={15} />
+            <span className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-muted-foreground">
+              <UserRound size={15} />
             </span>
           )}
-          <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-sidebar-foreground">
-            {name || t("status.settings")}
+          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-sidebar-foreground">
+            {name || "Profile"}
           </span>
           {problem ? <StatusDot variant={problem.variant} /> : null}
+          <Settings size={14} aria-hidden="true" className="shrink-0 text-muted-foreground opacity-70 transition-opacity group-hover/profile:opacity-100" />
         </button>
       ) : <span className="flex-1" />}
       {showFeedback ? (

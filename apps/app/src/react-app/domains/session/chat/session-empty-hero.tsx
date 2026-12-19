@@ -15,6 +15,7 @@ import {
 } from "./new-task-composer";
 import { consumePendingChatSeed, pendingChatSeedEvent } from "./pending-chat-seed";
 import { hideEmptyHeroIntroduction } from "./empty-hero-introduction";
+import { useOpenLearnProfile } from "@/react-app/shell/profile-setup";
 
 type HeroSuggestion = {
   title: string;
@@ -53,6 +54,7 @@ export type SessionEmptyHeroProps = {
 };
 
 export function SessionEmptyHero(props: SessionEmptyHeroProps) {
+  const profile = useOpenLearnProfile();
   const persistedDraft = useNewTaskDraftState(props.composer?.draftScope, props.composer?.workspaceId, props.composer?.draftSessionId);
   const [prompt, setPromptState] = useState(() => (
     props.composer?.draftOwnerKey ? useComposerStateStore.getState().sessions[props.composer.draftOwnerKey]?.draft : undefined
@@ -121,6 +123,8 @@ export function SessionEmptyHero(props: SessionEmptyHeroProps) {
     }
   };
 
+  const firstName = profile?.name.trim().split(/\s+/)[0] ?? "";
+
   const fillPrompt = (value: string) => {
     setPrompt(value);
     window.dispatchEvent(new Event("openwork:focusPrompt"));
@@ -129,8 +133,8 @@ export function SessionEmptyHero(props: SessionEmptyHeroProps) {
   return (
     <div data-chat-empty-hero className="mx-auto flex w-full max-w-[640px] flex-col gap-6 px-4 max-lg:h-full max-lg:min-h-0 max-lg:gap-4 max-lg:overflow-y-auto max-lg:px-3 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-6">
       <div data-empty-greeting hidden={hideIntroduction} className="text-center max-lg:pt-6">
-        <h2 className="text-lg font-medium tracking-tight text-foreground">
-          What do you want to learn?
+        <h2 className="text-[28px] font-semibold leading-tight tracking-tight text-foreground max-lg:text-2xl">
+          {firstName ? `What do you want to learn, ${firstName}?` : "What do you want to learn?"}
         </h2>
       </div>
 

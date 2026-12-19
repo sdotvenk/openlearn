@@ -218,3 +218,7 @@ html [data-slot="sidebar-inset"]:has(> [data-session-header]),
 html [data-slot="sidebar-inset"]:has([data-session-pane]) {
   background-color: transparent;
 }
+
+[data-slot="sidebar-container"] {
+  border-color: transparent;
+}

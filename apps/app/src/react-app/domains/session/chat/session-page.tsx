@@ -1819,7 +1819,7 @@ export function SessionPage(props: SessionPageProps) {
                       : props.mainContentTitle
                       ? props.mainContentTitle
                       : showWorkspaceSetupEmptyState
-                      ? t("session.create_or_connect_workspace")
+                      ? ""
                       : selectedSessionTitle || t("session.default_title")}
                   </h1>}
                   {!props.primaryTitle && !props.mainContentTitle && !showWorkspaceSetupEmptyState ? (

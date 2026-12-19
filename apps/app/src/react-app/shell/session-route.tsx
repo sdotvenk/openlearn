@@ -156,6 +156,7 @@ import {
 import { usePendingComputerStore } from "@/react-app/domains/session/surface/composer/pending-computer-store";
 import { applyPendingSessionComputer } from "@/react-app/domains/session/surface/composer/use-session-computer";
 import { isDesktopProviderBlocked } from "@/app/cloud/desktop-app-restrictions";
+import { openWorkServiceEnabled } from "@/app/lib/openwork-deployment";
 import { useCheckDesktopRestriction, useOrgRestrictions } from "@/react-app/domains/cloud/desktop-config-provider";
 import { newChatDefaultModel, orgDefaultModelForEngine } from "@/react-app/domains/models/org-default-model";
 import { useRestrictionNotice } from "@/react-app/domains/cloud/restriction-notice-provider";
@@ -486,7 +487,7 @@ export function SessionRoute() {
   const local = useLocal();
   const automationDeploymentEnabled = useAutomationDeploymentEnabled();
   const automationsEnabled = automationDeploymentEnabled;
-  const automationsSurfaceAvailable = cloudSurfaceAvailable({
+  const automationsSurfaceAvailable = openWorkServiceEnabled("cloud") && cloudSurfaceAvailable({
     deploymentEnabled: automationsEnabled,
     authChecking: denAuthChecking,
     signedIn: denAuth.isSignedIn,
@@ -4206,7 +4207,7 @@ export function SessionRoute() {
       selectedWorkspaceRoot={selectedWorkspaceRoot}
     >
     <ModelPickerMediaContext.Provider value={modelPicker.mediaCapabilities}>
-    <ProfileSetupGate client={selectedWorkspaceEndpoint?.client ?? null} />
+    <ProfileSetupGate client={selectedWorkspaceEndpoint?.client ?? client ?? null} />
     <GatewayModelAccessProvider
       providers={gatewayConnectProviders}
       disabledProviders={disabledProviderIds}
@@ -4674,7 +4675,7 @@ export function SessionRoute() {
       onOpenSettings={(route) => handleOpenSettings(route ?? "/settings/general")}
       onOpenExtensions={(section) => handleOpenExtensions(section)}
       onToggleSidebar={toggleSidebar}
-      onOpenAutomations={() => navigate(automationsRoute())}
+      onOpenAutomations={automationsSurfaceAvailable ? () => navigate(automationsRoute()) : undefined}
       onOpenDashboard={() => navigate(dashboardRoute())}
       dashboardLabel={artifactsLabel}
       onCreateWorkspace={handleOpenCreateWorkspace}

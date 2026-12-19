@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { OpenLearnProfile, OpenworkServerClient } from "@/app/lib/openwork-server";
 import { BRAND_BUTTON_PRIMARY, BrandBoard, BrandHeading } from "./brand-board";
 
@@ -33,6 +33,10 @@ function markDone() {
   } finally {
     for (const listener of listeners) listener();
   }
+}
+
+export function useOpenLearnProfile(): OpenLearnProfile | null {
+  return useQuery<OpenLearnProfile | null>({ queryKey: OPENLEARN_PROFILE_QUERY_KEY, queryFn: skipToken }).data ?? null;
 }
 
 export function useProfileReady(): boolean {
@@ -138,10 +142,10 @@ export function ProfileSetup({ onSave }: { onSave: (profile: OpenLearnProfile) =
   );
 }
 
-export function ProfileSetupGate({ client }: { client: Pick<OpenworkServerClient, "getOpenLearnProfile" | "setOpenLearnProfile"> | null }) {
-  const finished = useProfileReady();
-  const queryClient = useQueryClient();
-  const profile = useQuery({
+type ProfileClient = Pick<OpenworkServerClient, "getOpenLearnProfile" | "setOpenLearnProfile">;
+
+function useOpenLearnProfileQuery(client: ProfileClient | null) {
+  return useQuery({
     queryKey: OPENLEARN_PROFILE_QUERY_KEY,
     enabled: Boolean(client),
     retry: false,
@@ -151,6 +155,79 @@ export function ProfileSetupGate({ client }: { client: Pick<OpenworkServerClient
       return stored;
     },
   });
+}
+
+export function ProfileEditor({ client }: { client: ProfileClient | null }) {
+  const queryClient = useQueryClient();
+  const profile = useOpenLearnProfileQuery(client);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const storedName = profile.data?.name ?? "";
+  const name = draft ?? storedName;
+
+  const save = async (next: OpenLearnProfile) => {
+    if (!client || !next.name.trim()) return;
+    try {
+      queryClient.setQueryData(OPENLEARN_PROFILE_QUERY_KEY, await client.setOpenLearnProfile({ ...next, name: next.name.trim() }));
+      markDone();
+      setDraft(null);
+      setError(null);
+    } catch {
+      setError("Couldn't save. Try again.");
+    }
+  };
+
+  const choosePicture = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      await save({ name, picture: await squarePicture(file) });
+    } catch {
+      setError("That image couldn't be opened.");
+    }
+  };
+
+  return (
+    <div data-testid="profile-editor" className="flex items-center gap-4 rounded-2xl border border-dls-border bg-card p-4">
+      <button
+        type="button"
+        aria-label={profile.data?.picture ? "Change picture" : "Add a picture"}
+        disabled={!client || !name.trim()}
+        onClick={() => fileRef.current?.click()}
+        className="rounded-full outline-offset-4 transition-opacity hover:opacity-85 disabled:opacity-60"
+      >
+        <ProfileAvatar name={name || "?"} picture={profile.data?.picture} size={56} />
+      </button>
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(event) => void choosePicture(event)} />
+      <div className="min-w-0 flex-1">
+        <input
+          aria-label="Your name"
+          placeholder="Your name"
+          value={name}
+          maxLength={80}
+          disabled={!client}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={() => {
+            if (draft !== null && draft.trim() && draft.trim() !== storedName) void save({ name: draft, picture: profile.data?.picture ?? null });
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            if (event.key === "Escape") setDraft(null);
+          }}
+          className="h-10 w-full rounded-lg border border-transparent bg-transparent px-2 text-[17px] font-semibold text-dls-text outline-none hover:border-dls-border focus:border-ring"
+        />
+        {error ? <p role="alert" className="px-2 text-[12px] text-red-11">{error}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+export function ProfileSetupGate({ client }: { client: ProfileClient | null }) {
+  const finished = useProfileReady();
+  const queryClient = useQueryClient();
+  const profile = useOpenLearnProfileQuery(client);
 
   if (!client || finished || !profile.isSuccess || profile.data) return null;
   return (

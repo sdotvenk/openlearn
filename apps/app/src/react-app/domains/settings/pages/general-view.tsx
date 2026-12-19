@@ -18,12 +18,15 @@ import {
 import { t } from "../../../../i18n";
 import type { SettingsTab } from "../../../../app/types";
 import { Button } from "@/components/ui/button";
+import type { OpenworkServerClient } from "@/app/lib/openwork-server";
+import { ProfileEditor } from "@/react-app/shell/profile-setup";
 
 export type GeneralSettingsViewProps = {
   onNavigateTab: (tab: SettingsTab) => void;
   developerMode: boolean;
   onSendFeedback: () => void;
   onReportIssue: () => void;
+  profileClient: OpenworkServerClient | null;
 };
 
 type SettingsCardDefinition = { tab: SettingsTab; icon: typeof Sparkles } & (
@@ -80,9 +83,10 @@ function SettingsCard(props: {
 export function GeneralSettingsView(props: GeneralSettingsViewProps) {
   return (
     <div className="w-full max-w-3xl space-y-8">
+      <ProfileEditor client={props.profileClient} />
       <div className="space-y-3">
         <div className="text-[11px] font-semibold uppercase tracking-[0.15em] text-dls-secondary">
-          Workspace
+          Course
         </div>
         <div className="grid grid-cols-2 gap-2">
           {workspaceCards.map((card) => (

@@ -108,7 +108,7 @@ import { createFileActionController, fileActionDesktopOs, fileActionRuntimeKey }
 import { SidePanel } from "../panel/side-panel";
 import { getSidePanelSessionKey } from "../panel/side-panel-session";
 import { PanelSessionProvider } from "@/react-app/kernel/panel-session-context";
-import { useSessionExtensions } from "@/react-app/kernel/session-extensions";
+import { sessionExtensionsAddHeader, useSessionExtensions } from "@/react-app/kernel/session-extensions";
 import { isFilesRailActive, openFileTabId, type EmptyPanelView } from "../panel/files-rail";
 import { useCreateTab, useOpenBrowserRailPane } from "../panel/use-side-panel-tabs";
 import { useBrowserPresentationController } from "../panel/use-browser-presentation";
@@ -1735,120 +1735,7 @@ export function SessionPage(props: SessionPageProps) {
     />
   ) : null;
 
-  const sessionHeader = sidebarOnlyChrome ? <div className="flex min-w-0 shrink-0 items-end gap-2 pe-2">
-            <MobileChatNavigation />
-            <extensions.HeaderTitle sessionId={props.selectedSessionId}>{null}</extensions.HeaderTitle>
-            <SessionHeaderComputerSlot slot="primary" className="titlebar-no-drag" />
-          </div> : <header
-            data-session-header
-            data-sidebar-hidden={!shellConfig.sidebar || !sidebarOpen || isMobile}
-            data-window-edge={flatPanes && sidePanelOpen ? "false" : undefined}
-            className={cn(
-              "window-titlebar relative flex shrink-0 items-center justify-between gap-3 border-b border-border bg-dls-surface px-3 electron:titlebar-drag @container/titlebar lg:px-4 mac:bg-transparent",
-              "[&_[data-session-centered-title]]:absolute [&_[data-session-centered-title]]:left-1/2 [&_[data-session-centered-title]]:max-w-[32%] [&_[data-session-centered-title]]:-translate-x-1/2 lg:[&_[data-session-title-panel-open=true]]:left-[calc(50%-9.375rem)]",
-              props.mainContentHeaderActionsRef ? "min-h-13" : flatPanes ? "lg:px-3" : compactChrome && !props.developerMode ? "lg:pr-2" : "lg:pr-1",
-              props.primarySurface !== "flat" && "lg:border-b-0",
-              (!shellConfig.sidebar || !sidebarOpen || isMobile) && "mac:mac-window-controls-inset",
-            )}
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              {shellConfig.sidebar ? <MainSidebarControls onOpenSessionSearch={props.sidebar.onOpenSessionSearch} /> : null}
-              {props.primaryHeader && !hasMainContentTakeover ? props.primaryHeader : null}
-              {!props.primaryHeader && parentSessionLink && !props.primarySlot && !hasMainContentTakeover ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 shrink-0 cursor-pointer gap-1 rounded-lg px-1.5 text-[12px] text-gray-10 transition-colors hover:bg-muted hover:text-foreground titlebar-no-drag"
-                        data-parent-session-back={parentSessionLink.sessionId}
-                        aria-label={`Back to ${parentSessionLink.title || "parent chat"}`}
-                        onClick={returnFromChild}
-                      >
-                        <ArrowLeft size={14} />
-                        <span className="max-w-40 truncate max-lg:hidden">
-                          {parentSessionLink.title || t("session.default_title")}
-                        </span>
-                      </Button>
-                    }
-                  />
-                  <TooltipContent>Back to parent chat</TooltipContent>
-                </Tooltip>
-              ) : null}
-              {props.primaryHeader && !hasMainContentTakeover ? null : <extensions.HeaderTitle
-                sessionId={props.primaryTitle || props.mainContentTitle ? null : props.selectedSessionId}
-                layout={compactHeaderTitle ? "compact" : undefined}
-              >
-                {compactHeaderTitle ? (
-                  <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-[13px] titlebar-no-drag" data-session-header-workspace={workspaceName}>
-                    <span className="max-w-40 shrink-0 truncate px-1 text-dls-secondary">{workspaceName}</span>
-                    <span aria-hidden="true" className="text-dls-secondary/50">/</span>
-                    {!showSessionHeaderFind && !props.currentSessionMenuActions ? (
-                      <h1 data-session-header-title className="truncate px-1.5 text-[13px] font-medium text-dls-text">{selectedSessionTitle || t("session.default_title")}</h1>
-                    ) : parentSideChatsEnabled ? <SessionTitleMenu main title={selectedSessionTitle || t("session.default_title")}
-                      sessionId={showSessionHeaderFind ? findButtonSessionId : null} actions={props.currentSessionMenuActions} /> : <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button variant="ghost" size="sm" className="h-7 min-w-0 gap-1 rounded-lg px-1.5 font-normal text-dls-text" aria-label={t("session_management.session_menu")} data-session-header-menu>
-                            <h1 data-session-header-title className="truncate text-[13px] font-medium">{selectedSessionTitle || t("session.default_title")}</h1>
-                            <ChevronDown className="size-3.5 shrink-0 text-dls-secondary" />
-                          </Button>
-                        }
-                      />
-                      <DropdownMenuContent align="start" className={cn("w-56", COMPACT_MENU_CONTENT_CLASS)}>
-                        {showSessionHeaderFind && findButtonSessionId ? (
-                          <DropdownMenuItem onClick={() => useSessionFindStore.getState().openFind({ sessionId: findButtonSessionId })}>
-                            <TextSearch className="size-4" />
-                            {t("session_management.find_in_conversation")}
-                            <DropdownMenuShortcut>{isMacPlatform() ? "⌘F" : "Ctrl+F"}</DropdownMenuShortcut>
-                          </DropdownMenuItem>
-                        ) : null}
-                        {showSessionHeaderFind && props.currentSessionMenuActions ? <DropdownMenuSeparator /> : null}
-                        {props.currentSessionMenuActions ? <ActionMenuItems actions={props.currentSessionMenuActions} variant="dropdown" /> : null}
-                      </DropdownMenuContent>
-                    </DropdownMenu>}
-                    <SessionHeaderOrigin local={sessionRunsLocally} connected={props.clientConnected} />
-                  </nav>
-                ) : <>
-                  {parentSideChatsEnabled && props.currentSessionMenuActions && !props.primaryTitle && !props.mainContentTitle && !hasMainContentTakeover
-                    ? <SessionTitleMenu main title={selectedSessionTitle || t("session.default_title")} sessionId={findButtonSessionId} actions={props.currentSessionMenuActions} />
-                    : <h1 data-session-header-title className={cn("truncate font-medium text-dls-text", !isElectronRuntime() && !props.primaryTitle && !props.mainContentTitle && "max-lg:hidden", props.mainContentHeaderActionsRef ? "text-base leading-6" : "text-[13px]")}>
-                    {props.primaryTitle
-                      ? props.primaryTitle
-                      : props.mainContentTitle
-                      ? props.mainContentTitle
-                      : showWorkspaceSetupEmptyState
-                      ? ""
-                      : selectedSessionTitle || t("session.default_title")}
-                  </h1>}
-                  {!props.primaryTitle && !props.mainContentTitle && !showWorkspaceSetupEmptyState ? (
-                    <span
-                      className="hidden min-w-0 shrink-0 items-center gap-1.5 text-[12px] text-dls-secondary lg:flex"
-                      data-session-header-workspace={workspaceName}
-                    >
-                      <span aria-hidden="true">·</span>
-                      <span className="max-w-40 truncate">{workspaceName}</span>
-                    </span>
-                  ) : null}
-                </>}
-              </extensions.HeaderTitle>}
-              <SessionHeaderComputerSlot slot="primary" className={cn("titlebar-no-drag", compactHeaderTitle && "-ms-1")} />
-              {props.developerMode && !props.mainContentHeaderActionsRef ? (
-                <span className="hidden text-[12px] text-dls-secondary lg:inline">
-                  {props.headerStatus}
-                </span>
-              ) : null}
-              {props.busyHint && !props.mainContentHeaderActionsRef ? (
-                <span className="hidden text-[12px] text-dls-secondary lg:inline">
-                  {props.busyHint}
-                </span>
-              ) : null}
-            </div>
-
-            {props.mainContentHeaderActionsRef ? (
-              <div ref={props.mainContentHeaderActionsRef} className="shrink-0 titlebar-no-drag" />
-            ) : <div className="flex shrink-0 items-center gap-1.5 text-gray-10 titlebar-no-drag">
+  const headerActions = <div className="flex shrink-0 items-center gap-1.5 text-gray-10 titlebar-no-drag">
               {sideChatActionsEnabled && canRenderSplitSurface && !props.primarySlot && !hasMainContentTakeover ? (
                 <Button variant="ghost" size="icon-sm" aria-label={t("session_management.maximize_main_chat")} title={t("session_management.maximize_main_chat")}
                   disabled={sidePanes.some(pane => !canCloseSideChatPane(pane, true))} onClick={maximizeMain}>
@@ -1983,7 +1870,124 @@ export function SessionPage(props: SessionPageProps) {
                 <TooltipContent>{sidePanelOpen ? "Close side panel" : "Open side panel"}</TooltipContent>
               </Tooltip>
               )}
-            </div>}
+            </div>;
+
+  const headerless = !sidebarOnlyChrome && shellConfig.sidebar && sidebarOpen && !isMobile && !props.mainContentHeaderActionsRef && !props.primaryHeader && !props.primarySlot && !props.primaryTitle && !props.mainContentTitle && !hasMainContentTakeover && !sessionExtensionsAddHeader(extensions);
+
+  const sessionHeader = headerless ? <div data-session-header aria-hidden="true" className="h-2 shrink-0 electron:titlebar-drag" /> : sidebarOnlyChrome ? <div className="flex min-w-0 shrink-0 items-end gap-2 pe-2">
+            <MobileChatNavigation />
+            <extensions.HeaderTitle sessionId={props.selectedSessionId}>{null}</extensions.HeaderTitle>
+            <SessionHeaderComputerSlot slot="primary" className="titlebar-no-drag" />
+          </div> : <header
+            data-session-header
+            data-sidebar-hidden={!shellConfig.sidebar || !sidebarOpen || isMobile}
+            data-window-edge={flatPanes && sidePanelOpen ? "false" : undefined}
+            className={cn(
+              "window-titlebar relative flex shrink-0 items-center justify-between gap-3 border-b border-border bg-dls-surface px-3 electron:titlebar-drag @container/titlebar lg:px-4 mac:bg-transparent",
+              "[&_[data-session-centered-title]]:absolute [&_[data-session-centered-title]]:left-1/2 [&_[data-session-centered-title]]:max-w-[32%] [&_[data-session-centered-title]]:-translate-x-1/2 lg:[&_[data-session-title-panel-open=true]]:left-[calc(50%-9.375rem)]",
+              props.mainContentHeaderActionsRef ? "min-h-13" : flatPanes ? "lg:px-3" : compactChrome && !props.developerMode ? "lg:pr-2" : "lg:pr-1",
+              props.primarySurface !== "flat" && "lg:border-b-0",
+              (!shellConfig.sidebar || !sidebarOpen || isMobile) && "mac:mac-window-controls-inset",
+            )}
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              {shellConfig.sidebar ? <MainSidebarControls onOpenSessionSearch={props.sidebar.onOpenSessionSearch} /> : null}
+              {props.primaryHeader && !hasMainContentTakeover ? props.primaryHeader : null}
+              {!props.primaryHeader && parentSessionLink && !props.primarySlot && !hasMainContentTakeover ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 shrink-0 cursor-pointer gap-1 rounded-lg px-1.5 text-[12px] text-gray-10 transition-colors hover:bg-muted hover:text-foreground titlebar-no-drag"
+                        data-parent-session-back={parentSessionLink.sessionId}
+                        aria-label={`Back to ${parentSessionLink.title || "parent chat"}`}
+                        onClick={returnFromChild}
+                      >
+                        <ArrowLeft size={14} />
+                        <span className="max-w-40 truncate max-lg:hidden">
+                          {parentSessionLink.title || t("session.default_title")}
+                        </span>
+                      </Button>
+                    }
+                  />
+                  <TooltipContent>Back to parent chat</TooltipContent>
+                </Tooltip>
+              ) : null}
+              {props.primaryHeader && !hasMainContentTakeover ? null : <extensions.HeaderTitle
+                sessionId={props.primaryTitle || props.mainContentTitle ? null : props.selectedSessionId}
+                layout={compactHeaderTitle ? "compact" : undefined}
+              >
+                {compactHeaderTitle ? (
+                  <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-[13px] titlebar-no-drag" data-session-header-workspace={workspaceName}>
+                    <span className="max-w-40 shrink-0 truncate px-1 text-dls-secondary">{workspaceName}</span>
+                    <span aria-hidden="true" className="text-dls-secondary/50">/</span>
+                    {!showSessionHeaderFind && !props.currentSessionMenuActions ? (
+                      <h1 data-session-header-title className="truncate px-1.5 text-[13px] font-medium text-dls-text">{selectedSessionTitle || t("session.default_title")}</h1>
+                    ) : parentSideChatsEnabled ? <SessionTitleMenu main title={selectedSessionTitle || t("session.default_title")}
+                      sessionId={showSessionHeaderFind ? findButtonSessionId : null} actions={props.currentSessionMenuActions} /> : <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button variant="ghost" size="sm" className="h-7 min-w-0 gap-1 rounded-lg px-1.5 font-normal text-dls-text" aria-label={t("session_management.session_menu")} data-session-header-menu>
+                            <h1 data-session-header-title className="truncate text-[13px] font-medium">{selectedSessionTitle || t("session.default_title")}</h1>
+                            <ChevronDown className="size-3.5 shrink-0 text-dls-secondary" />
+                          </Button>
+                        }
+                      />
+                      <DropdownMenuContent align="start" className={cn("w-56", COMPACT_MENU_CONTENT_CLASS)}>
+                        {showSessionHeaderFind && findButtonSessionId ? (
+                          <DropdownMenuItem onClick={() => useSessionFindStore.getState().openFind({ sessionId: findButtonSessionId })}>
+                            <TextSearch className="size-4" />
+                            {t("session_management.find_in_conversation")}
+                            <DropdownMenuShortcut>{isMacPlatform() ? "⌘F" : "Ctrl+F"}</DropdownMenuShortcut>
+                          </DropdownMenuItem>
+                        ) : null}
+                        {showSessionHeaderFind && props.currentSessionMenuActions ? <DropdownMenuSeparator /> : null}
+                        {props.currentSessionMenuActions ? <ActionMenuItems actions={props.currentSessionMenuActions} variant="dropdown" /> : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>}
+                    <SessionHeaderOrigin local={sessionRunsLocally} connected={props.clientConnected} />
+                  </nav>
+                ) : <>
+                  {parentSideChatsEnabled && props.currentSessionMenuActions && !props.primaryTitle && !props.mainContentTitle && !hasMainContentTakeover
+                    ? <SessionTitleMenu main title={selectedSessionTitle || t("session.default_title")} sessionId={findButtonSessionId} actions={props.currentSessionMenuActions} />
+                    : <h1 data-session-header-title className={cn("truncate font-medium text-dls-text", !isElectronRuntime() && !props.primaryTitle && !props.mainContentTitle && "max-lg:hidden", props.mainContentHeaderActionsRef ? "text-base leading-6" : "text-[13px]")}>
+                    {props.primaryTitle
+                      ? props.primaryTitle
+                      : props.mainContentTitle
+                      ? props.mainContentTitle
+                      : showWorkspaceSetupEmptyState
+                      ? ""
+                      : selectedSessionTitle || t("session.default_title")}
+                  </h1>}
+                  {!props.primaryTitle && !props.mainContentTitle && !showWorkspaceSetupEmptyState ? (
+                    <span
+                      className="hidden min-w-0 shrink-0 items-center gap-1.5 text-[12px] text-dls-secondary lg:flex"
+                      data-session-header-workspace={workspaceName}
+                    >
+                      <span aria-hidden="true">·</span>
+                      <span className="max-w-40 truncate">{workspaceName}</span>
+                    </span>
+                  ) : null}
+                </>}
+              </extensions.HeaderTitle>}
+              <SessionHeaderComputerSlot slot="primary" className={cn("titlebar-no-drag", compactHeaderTitle && "-ms-1")} />
+              {props.developerMode && !props.mainContentHeaderActionsRef ? (
+                <span className="hidden text-[12px] text-dls-secondary lg:inline">
+                  {props.headerStatus}
+                </span>
+              ) : null}
+              {props.busyHint && !props.mainContentHeaderActionsRef ? (
+                <span className="hidden text-[12px] text-dls-secondary lg:inline">
+                  {props.busyHint}
+                </span>
+              ) : null}
+            </div>
+
+            {props.mainContentHeaderActionsRef ? (
+              <div ref={props.mainContentHeaderActionsRef} className="shrink-0 titlebar-no-drag" />
+            ) : headerActions}
           </header>;
 
   return (
@@ -2106,7 +2110,11 @@ export function SessionPage(props: SessionPageProps) {
             className={cn("min-h-0 flex-1 max-lg:rounded-none", props.primarySurface !== "flat" && !flatPanes && "lg:rounded-[14px]")}
           >
             <ResizablePanel minSize={isMobile ? "0px" : "360px"} className="min-w-0">
-              <div data-session-column className="flex h-full min-w-0 flex-col">
+              <div data-session-column className="relative flex h-full min-w-0 flex-col">
+              {headerless ? <div data-session-floating-actions className={cn("absolute right-3 z-20", flatPanes ? "top-4" : "top-2")}>
+                <h1 className="sr-only">{selectedSessionTitle || t("session.default_title")}</h1>
+                {headerActions}
+              </div> : null}
               {flatPanes ? sessionHeader : null}
               <main data-session-pane className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-dls-surface", flatPanes && "lg:border lg:border-border lg:shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:lg:shadow-[0_10px_30px_rgba(0,0,0,0.45)]", flatPanes && (sidePanelOpen ? "lg:rounded-l-[14px] lg:border-r-0" : "lg:rounded-[14px]"), props.primarySurface !== "flat" && !flatPanes && "max-lg:rounded-none max-lg:border-0 max-lg:shadow-none lg:rounded-[14px] lg:border lg:border-border lg:shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:lg:shadow-[0_10px_30px_rgba(0,0,0,0.45)] mac:bg-dls-surface/85 mac:backdrop-blur-2xl mac:backdrop-saturate-150")}>
           {props.sandboxTrialNotice}

@@ -4,6 +4,7 @@ import { z } from "zod"
 import { assetUrl, post, request, speak, stopSpeaking } from "./bridge.js"
 import { blockSpec } from "./markup.js"
 import { renderMath } from "./math.js"
+import { StepTrack } from "../rare.js"
 
 
 const rich = z.string().max(4_000)
@@ -233,8 +234,28 @@ function CardsBlock({ spec }: { spec: z.infer<typeof cardsSpec> }) {
 }
 
 function ExampleBlock({ spec }: { spec: z.infer<typeof exampleSpec> }) {
-  const [shown, setShown] = useState(0)
   const total = spec.steps.length + (spec.answer ? 1 : 0)
+  const [shown, setShown] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [fill, setFill] = useState(0)
+  const reveal = (count: number) => { setShown(count); setFill(count >= total ? 1 : 0) }
+  useEffect(() => {
+    if (!playing) return
+    if (shown >= total) { setPlaying(false); setFill(1); return }
+    const words = (shown === 0 ? "" : `${spec.steps[shown - 1]?.body ?? ""} ${spec.steps[shown - 1]?.work ?? ""}`).replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length
+    const duration = shown === 0 ? 0 : Math.min(12_000, Math.max(3_000, words * 320))
+    const start = performance.now()
+    let frame = 0
+    const tick = (now: number) => {
+      const done = duration === 0 ? 1 : (now - start) / duration
+      if (done >= 1) { reveal(shown + 1); return }
+      setFill(done)
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [playing, shown])
+  const labels = [...spec.steps.map((step, index) => step.title ? step.title.replace(/<[^>]+>/g, "") : `Step ${index + 1}`), ...(spec.answer ? ["Answer"] : [])]
   return (
     <Frame kind="example" title={spec.title ?? "Worked example"}>
       <Rich as="div" className="ol-problem" html={spec.problem} />
@@ -245,12 +266,21 @@ function ExampleBlock({ spec }: { spec: z.infer<typeof exampleSpec> }) {
         ))}
       </ol>
       {spec.answer && shown > spec.steps.length ? <Rich as="div" className="ol-answer" html={spec.answer} /> : null}
-      {shown < total ? (
-        <div className="ol-block-tools">
-          <button type="button" onClick={() => setShown(shown + 1)}>{shown < spec.steps.length ? (shown === 0 ? "Show the first step" : "Next step") : "Show the answer"}</button>
-          <button type="button" onClick={() => setShown(total)}>Show all</button>
-        </div>
-      ) : null}
+      <div className="ol-block-tools">
+        <StepTrack
+          label="Steps"
+          count={total}
+          value={shown - 1}
+          fill={shown >= total ? 1 : fill}
+          playing={playing}
+          labels={labels}
+          onToggle={() => {
+            if (shown >= total && !playing) { reveal(0); setPlaying(true); return }
+            setPlaying(!playing)
+          }}
+          onSeek={(index) => { setPlaying(false); reveal(index + 1) }}
+        />
+      </div>
     </Frame>
   )
 }

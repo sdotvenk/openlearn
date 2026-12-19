@@ -9,6 +9,7 @@ import { z } from "zod"
 import "@openwork/learn-mcp/view/theme.css"
 import "katex/dist/katex.min.css"
 import "./studio.css"
+import "./rare.css"
 import { api, apiAssetDataUrl, apiParsed, launch, learnerSchema, studioStateSchema, type Handoff, type Shape, type StudioState } from "./api.js"
 import { BookView, chapterDocument } from "./book.js"
 import { CanvasView } from "./canvas.js"
@@ -343,9 +344,9 @@ function Studio() {
     else if (item.artifact === "canvas" && typeof detail.sceneId === "string") { setSceneId(detail.sceneId); go("canvas") }
     else if (item.artifact === "file" && typeof detail.path === "string") opener.openFile(detail.path)
   }
-  function askFromDock(text: string, role: Role, pick?: CanvasPick) {
+  function askFromDock(text: string, role: Role, pick?: CanvasPick, effort?: string) {
     if (tab !== "chat") setChatMode(chatMode === "closed" ? "bubble" : chatMode)
-    chat.send(text, { ...chatContext(), ...(pick ? { pick, scene: pick.scene } : {}) }, role)
+    chat.send(text, { ...chatContext(), ...(pick ? { pick, scene: pick.scene } : {}) }, role, effort)
     setCanvasPick(null)
   }
   const dockTitle = tab === "book" && bookFile ? chapterTitle(bookFile) : tab === "canvas" ? data.scenes.find((scene) => scene.id === sceneId)?.title ?? LABELS.canvas : tab === "home" ? shortTitle : LABELS[tab]
@@ -578,7 +579,7 @@ function Studio() {
       {adaptive && !focus ? (
         <>
           {dockMenu ? <SectionsMenu sections={menuSections} tools={menuTools} onClose={() => setDockMenu(false)} /> : null}
-          <Dock current={tab} recent={recent.map((entry): DockItem => ({ id: entry, label: LABELS[entry] }))} title={stage ? windowLabel(stage) : dockTitle} menuOpen={dockMenu} onMenu={() => setDockMenu(!dockMenu)} onGo={go} onSend={(text, role) => (tab === "voice" && voiceControl.current ? voiceControl.current.say(text) : askFromDock(text, role, canvasPick ?? undefined))} talk={tab === "voice" ? { active: voiceStatus === "listening" || voiceStatus === "speaking", toggle: () => voiceControl.current?.toggle() } : undefined} busy={chat.busy} placeholder={tab === "voice" ? "Talk, or type here" : canvasPick ? `Ask about ${canvasPick.label}` : tab === "book" && selection ? "Ask about this passage" : "Ask or say anything"} pickLabel={canvasPick?.label} onClearPick={() => setCanvasPick(null)} narrow={narrow} focusNonce={focusNonce} pins={dockPins} onPin={(key, anchor) => showOpenMenu(key, anchor, false)} onTitle={(anchor) => showOpenMenu(currentKey, anchor, true)} titleOpen={openFor?.current === true} currentPinned={pins.includes(currentKey)} />
+          <Dock current={tab} recent={recent.map((entry): DockItem => ({ id: entry, label: LABELS[entry] }))} title={stage ? windowLabel(stage) : dockTitle} menuOpen={dockMenu} onMenu={() => setDockMenu(!dockMenu)} onGo={go} onSend={(text, role, effort) => (tab === "voice" && voiceControl.current ? voiceControl.current.say(text) : askFromDock(text, role, canvasPick ?? undefined, effort))} talk={tab === "voice" ? { active: voiceStatus === "listening" || voiceStatus === "speaking", toggle: () => voiceControl.current?.toggle() } : undefined} busy={chat.busy} placeholder={tab === "voice" ? "Talk, or type here" : canvasPick ? `Ask about ${canvasPick.label}` : tab === "book" && selection ? "Ask about this passage" : "Ask or say anything"} pickLabel={canvasPick?.label} onClearPick={() => setCanvasPick(null)} narrow={narrow} focusNonce={focusNonce} pins={dockPins} onPin={(key, anchor) => showOpenMenu(key, anchor, false)} onTitle={(anchor) => showOpenMenu(currentKey, anchor, true)} titleOpen={openFor?.current === true} currentPinned={pins.includes(currentKey)} />
           {openFor ? <div className="open-menu-wrap" style={{ left: openFor.left }}><OpenMenu title={windowLabel(openFor.key)} anchor=".dock-title, .now-icon.pinned" current={openFor.current || openFor.key === currentKey} pinned={pins.includes(openFor.key)} canSplit={!narrow && openFor.key !== side && !openFor.current} canCanvas={canPlace(openFor.key)} onOpen={(mode) => openWindow(openFor.key, mode)} onPin={() => togglePin(openFor.key)} onClose={() => setOpenFor(null)} /></div> : null}
         </>
       ) : null}

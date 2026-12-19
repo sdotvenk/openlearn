@@ -85,11 +85,12 @@ export async function apiParsed<T>(schema: z.ZodType<T>, path: string, init: Api
 
 const streamLineSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("partial"), text: z.string() }),
+  z.object({ type: z.literal("step"), text: z.string() }),
   z.object({ type: z.literal("done"), result: z.unknown() }),
   z.object({ type: z.literal("error"), message: z.string() }),
 ])
 
-export async function apiStreamed<T>(schema: z.ZodType<T>, path: string, body: unknown, onPartial: (text: string) => void): Promise<T> {
+export async function apiStreamed<T>(schema: z.ZodType<T>, path: string, body: unknown, onPartial: (text: string) => void, onStep?: (text: string) => void): Promise<T> {
   const response = await fetch(`${base}/api${path}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/x-ndjson" }, body: JSON.stringify(body) })
   if (!response.ok || !response.body || !(response.headers.get("content-type") ?? "").includes("ndjson")) {
     const data: unknown = await response.json().catch(() => null)
@@ -107,6 +108,7 @@ export async function apiStreamed<T>(schema: z.ZodType<T>, path: string, body: u
       if (!line.trim()) continue
       const event = streamLineSchema.parse(JSON.parse(line))
       if (event.type === "partial") onPartial(event.text)
+      else if (event.type === "step") onStep?.(event.text)
       else if (event.type === "done") return schema.parse(event.result)
       else throw new StudioApiError(event.message, 500, null)
     }

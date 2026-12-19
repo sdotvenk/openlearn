@@ -5,6 +5,9 @@ import { artifactIcon } from "./artifacts.js"
 import type { Role } from "./chat.js"
 import { Icon, type Section } from "./icons.js"
 import { ModelLogo } from "./models.js"
+import { ChargeBars, useHoldToCharge } from "./rare.js"
+
+const effortName = (effort: string | undefined) => (effort ? effort.charAt(0).toUpperCase() + effort.slice(1) : "Normal")
 
 export type Layout = "classic" | "adaptive"
 
@@ -229,7 +232,7 @@ export function Dock(props: {
   menuOpen: boolean
   onMenu: () => void
   onGo: (section: Section) => void
-  onSend: (text: string, role: Role) => void
+  onSend: (text: string, role: Role, effort?: string) => void
   busy: boolean
   placeholder: string
   pickLabel?: string
@@ -259,11 +262,14 @@ export function Dock(props: {
     box.style.height = "auto"
     box.style.height = `${Math.min(box.scrollHeight, 120)}px`
   }, [text])
-  const submit = () => {
+  const [efforts, setEfforts] = useState<string[]>([])
+  const levels: (string | undefined)[] = [undefined, ...efforts.slice(-2)]
+  const submit = (level = 0) => {
     if (!text.trim() || props.busy) return
-    props.onSend(text.trim(), role)
+    props.onSend(text.trim(), role, levels[level])
     setText("")
   }
+  const hold = useHoldToCharge(levels.length, submit, Boolean(text.trim()) && !props.busy)
   const pinnedSections = new Set(props.pins.map((pin) => pin.key))
   const others = props.recent.filter((item) => item.id !== props.current && !pinnedSections.has(`section:${item.id}`)).slice(0, props.narrow ? 0 : Math.max(0, 3 - props.pins.length))
   return (
@@ -296,13 +302,18 @@ export function Dock(props: {
               </span>
             ) : null}
           </span>
-          <ModelLogo top={props.narrow ? (
+          <ModelLogo onEfforts={setEfforts} top={props.narrow ? (
             <span className="mode-rows" role="radiogroup" aria-label="Mode">
               {ROLES.map((entry) => <button key={entry} type="button" role="radio" aria-checked={entry === role} className="menu-row" onClick={() => setRole(entry)}>{ROLE_LABELS[entry]}</button>)}
             </span>
           ) : undefined} />
           {props.talk ? <button type="button" className={props.talk.active ? "dock-round talk on" : "dock-round talk"} aria-label={props.talk.active ? "Stop" : "Talk"} aria-pressed={props.talk.active} onClick={props.talk.toggle}><Icon name="mic" /></button> : voice.supported ? <button type="button" className={voice.listening ? "dock-round talk on" : "dock-round talk"} aria-label={voice.listening ? "Stop" : "Talk"} aria-pressed={voice.listening} onClick={() => (voice.listening ? voice.stop() : voice.start())}><Icon name="mic" /></button> : null}
-          {voice.listening ? null : <button type="submit" className="dock-round send" aria-label="Send" disabled={!text.trim() || props.busy}><Icon name="send" /></button>}
+          {voice.listening ? null : (
+            <button type="button" className={hold.charge ? `dock-round send charging level-${hold.charge.level}` : "dock-round send"} style={hold.charge ? { background: `conic-gradient(var(--hl) ${Math.round(hold.charge.fill * 360)}deg, color-mix(in srgb, var(--hl) 45%, var(--board)) 0)` } : undefined} aria-label={hold.charge ? `Send, ${effortName(levels[hold.charge.level])}` : "Send"} title={hold.charge ? effortName(levels[hold.charge.level]) : undefined} disabled={!text.trim() || props.busy} {...hold.handlers}>
+              <Icon name="send" />
+              {hold.charge ? <><ChargeBars levels={levels.length} level={hold.charge.level} /><span className="charge-name" aria-hidden="true">{effortName(levels[hold.charge.level])}</span></> : null}
+            </button>
+          )}
         </form>
       </nav>
     </div>

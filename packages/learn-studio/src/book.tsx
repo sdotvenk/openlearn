@@ -6,6 +6,8 @@ import { speakForBook, stopBookSpeech } from "./book-speech.js"
 import { BLOCK_GALLERY_FILE, blockGalleryHtml } from "./gallery.js"
 import { Contents, type OutlineChapter, type Spot } from "./library.js"
 import { MindMap } from "./mindmap.js"
+import { ProgressPill, StepTrack } from "./rare.js"
+import { canReadAloud, readSectionsSchema, useReadAloud } from "./read-aloud.js"
 import { readingCss, SPACINGS, WIDTHS, type Reading } from "./reading.js"
 
 const speakRequestSchema = z.object({ text: z.string().max(4000), lang: z.string().max(40).optional(), rate: z.number().min(0.5).max(1.5).optional(), voice: z.number().int().min(0).max(20).optional() })
@@ -46,6 +48,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
   const pending = useRef(new Map<string, Pending>())
   const [tocOpen, setTocOpen] = useState(() => !window.matchMedia("(max-width: 700px)").matches)
   const [current, setCurrent] = useState<string | undefined>(undefined)
+  const [frac, setFrac] = useState(0)
   const [mapOpen, setMapOpen] = useState(false)
   const ready = useRef(false)
   const goal = useRef(props.target?.olId)
@@ -72,6 +75,8 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
   const [readingOpen, setReadingOpen] = useState(false)
 
   const toFrame = (message: Record<string, unknown>) => frame.current?.contentWindow?.postMessage(message, "*")
+  const reader = useReadAloud((index) => toFrame({ type: "read-mark", index }))
+  useEffect(() => { reader.close() }, [file, props.revision])
   useEffect(() => {
     goal.current = props.target?.olId
     if (ready.current && goal.current) toFrame({ type: "goto", olId: goal.current })
@@ -97,7 +102,14 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
         if (goal.current) toFrame({ type: "goto", olId: goal.current })
         toFrame({ type: "style", css: readingRef.current })
       }
-      if (data.type === "position" && "olId" in data) setCurrent(String(data.olId))
+      if (data.type === "position" && "olId" in data) {
+        setCurrent(String(data.olId))
+        setFrac("frac" in data && typeof data.frac === "number" ? data.frac : 0)
+      }
+      if (data.type === "read-text" && "sections" in data) {
+        const sections = readSectionsSchema.safeParse(data.sections)
+        if (sections.success) reader.load(sections.data)
+      }
       if ("requestId" in data && (data.type === "asset" || data.type === "speak" || data.type === "cards-add")) {
         const requestId = String(data.requestId)
         const reply = (task: Promise<unknown>) => task.then(
@@ -185,7 +197,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
   const columns = props.aside ? (minimized ? `${lead} 0px 0px minmax(0, 1fr)` : sideMin ? `${lead} minmax(0, 1fr) 0px 44px` : `${lead} minmax(0, ${1 - asideShare}fr) 12px minmax(0, ${asideShare}fr)`) : `${lead} minmax(0, 1fr)`
   return (
     <div className={props.aside ? "book with-aside" : showToc ? "book with-toc" : "book"} ref={split} style={{ gridTemplateColumns: columns }}>
-      {props.compact ? <span /> : showToc && props.outline ? <Contents outline={props.outline} file={file} current={current} mapOpen={mapOpen} onMap={() => setMapOpen(!mapOpen)} onGo={go} onCollapse={() => setTocOpen(false)} /> : (
+      {props.compact ? <span /> : showToc && props.outline ? <Contents outline={props.outline} file={file} current={current} frac={frac} onGo={go} onCollapse={() => setTocOpen(false)} /> : (
         <nav className="chapters" aria-label="Chapters">
           {minimized ? <button type="button" className="rail-open" aria-label="Back to the book" title="Book" onClick={() => setShrunk("none")}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14" /></svg></button> : null}
           {props.outline?.length && !props.aside ? <button type="button" className="rail-open" aria-label="Show contents" title="Contents" onClick={() => setTocOpen(true)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg></button> : null}
@@ -196,17 +208,27 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
       )}
       <div className={minimized ? "page minimized" : "page"}>
         <div className="crumbs">
-          {!showToc && props.outline?.length ? <button type="button" className={mapOpen ? "icon-only crumb-map on" : "icon-only crumb-map"} aria-pressed={mapOpen} aria-label="Map" title="Map" onClick={() => setMapOpen(!mapOpen)}><svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2.2" /><circle cx="19" cy="5" r="2.2" /><circle cx="19" cy="12" r="2.2" /><circle cx="19" cy="19" r="2.2" /><path d="M7 12h10M7.2 11c4-1 4-6 9.6-6M7.2 13c4 1 4 6 9.6 6" /></svg></button> : null}
-          {mapOpen ? <span className="crumb-path"><span className="crumb current">Map</span></span> : null}
           <span className="crumb-path" hidden={mapOpen}>
             {chapter ? <button type="button" className="crumb" onClick={() => go({ file, olId: chapter.sections[0]?.olId })}><span className="crumb-n">{chapter.number}</span>{chapter.title}</button> : <span className="crumb">{props.chapters.find((entry) => entry.file === file)?.title ?? ""}</span>}
-            {section ? <><span className="crumb-sep" aria-hidden="true">›</span><span className="crumb current"><span className="crumb-n">{section.number}</span>{section.title}</span></> : null}
           </span>
+          {chapter?.sections.length ? (
+            <>
+              <span className="crumb-sep" aria-hidden="true" hidden={mapOpen}>›</span>
+              <ProgressPill
+                n={mapOpen ? undefined : (section ?? chapter.sections[0])?.number}
+                label={mapOpen ? "Map" : (section ?? chapter.sections[0])?.title ?? chapter.title}
+                progress={(Math.max(0, chapter.sections.findIndex((entry) => entry.olId === current)) + frac) / chapter.sections.length}
+                rows={chapter.sections.map((entry) => ({ key: entry.olId, n: entry.number, label: entry.title, active: !mapOpen && entry.olId === (section ?? chapter.sections[0])?.olId, run: () => go({ file, olId: entry.olId }) }))}
+                tail={props.outline?.length ? { key: "map", label: "Map", active: mapOpen, run: () => setMapOpen(!mapOpen) } : undefined}
+              />
+            </>
+          ) : null}
           <span className="push" />
+          {reader.sections ? <StepTrack label="Read aloud" count={reader.sections.length} value={reader.step} fill={reader.fill} playing={reader.playing} onToggle={reader.toggle} onSeek={reader.seek} labels={reader.sections.map((entry) => entry.title)} /> : null}
           {props.reading && props.onReading ? (
             <div className="tool">
               <button type="button" className={readingOpen ? "icon-only reading-button on" : "icon-only reading-button"} aria-label="Reading" title="Reading" aria-expanded={readingOpen} onClick={() => setReadingOpen(!readingOpen)}>Aa</button>
-              {readingOpen ? <ReadingPopover reading={props.reading} onChange={props.onReading} onClose={() => setReadingOpen(false)} /> : null}
+              {readingOpen ? <ReadingPopover reading={props.reading} onChange={props.onReading} onClose={() => setReadingOpen(false)} listening={Boolean(reader.sections)} onListen={props.sound && canReadAloud() && file !== BLOCK_GALLERY_FILE ? () => { setReadingOpen(false); if (reader.sections) reader.close(); else toFrame({ type: "read-text" }) } : undefined} /> : null}
             </div>
           ) : null}
           {props.apps?.length && !props.aside ? props.apps.map((app) => <button key={app.id} type="button" className="page-app" title={app.title} aria-label={app.title} onClick={() => props.onOpenApp?.(app.id)}>{app.glyph}</button>) : null}
@@ -265,7 +287,7 @@ export function BookView(props: { chapters: Chapter[]; initial?: string; sound: 
 const WIDTH_LABELS: Record<Reading["width"], string> = { narrow: "Narrow", wide: "Wide", full: "Full" }
 const SPACING_LABELS: Record<Reading["spacing"], string> = { compact: "Compact", comfortable: "Regular", airy: "Airy" }
 
-function ReadingPopover(props: { reading: Reading; onChange: (next: Reading) => void; onClose: () => void }) {
+function ReadingPopover(props: { reading: Reading; onChange: (next: Reading) => void; onClose: () => void; listening: boolean; onListen?: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") props.onClose() }
@@ -288,6 +310,7 @@ function ReadingPopover(props: { reading: Reading; onChange: (next: Reading) => 
       <div className="seg on-paper" role="group" aria-label="Spacing">
         {SPACINGS.map((spacing) => <button key={spacing} type="button" aria-pressed={props.reading.spacing === spacing} onClick={() => set({ spacing })}>{SPACING_LABELS[spacing]}</button>)}
       </div>
+      {props.onListen ? <button type="button" className={props.listening ? "read-aloud on" : "read-aloud"} aria-pressed={props.listening} onClick={props.onListen}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></svg>{props.listening ? "Stop reading" : "Read aloud"}</button> : null}
     </div>
   )
 }

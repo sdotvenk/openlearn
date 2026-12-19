@@ -24,3 +24,12 @@ path = ["packages/ui/src/react/models-dev-logos.ts", "packages/ui/src/react/mode
 precedence = "override"
 SPDX-FileCopyrightText = "2025 models.dev"
 SPDX-License-Identifier = "MIT"
+
+# Motion components ported from Rare UI (https://rareui.com). Its license asks
+# for a visible credit, which the README carries, and forbids reselling the
+# components on their own.
+[[annotations]]
+path = ["packages/learn-studio/src/rare.tsx", "packages/learn-studio/src/rare.css"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Swami Malode"
+SPDX-License-Identifier = "LicenseRef-RareUI"

@@ -3,13 +3,14 @@ import viewCss from "@openwork/learn-mcp/view/theme.css?inline"
 import blocksCss from "./blocks.css?inline"
 import bookCss from "./book.css?inline"
 import kitCss from "./kit.css?inline"
+import rareCss from "../rare.css?inline"
 import { enhance, patchChildren } from "./enhance.js"
 import { startApp } from "./app-page.js"
 import { inApp, post } from "./bridge.js"
 
 function installStyles() {
   const style = document.createElement("style")
-  style.textContent = `${katexCss}\n${viewCss}\n${blocksCss}\n${kitCss}\n${bookCss}`
+  style.textContent = `${katexCss}\n${viewCss}\n${blocksCss}\n${kitCss}\n${rareCss}\n${bookCss}`
   document.head.prepend(style)
 }
 
@@ -101,6 +102,8 @@ function startBook() {
     }
     if (data.type === "remove-preview" && "requestId" in data) previewFor(String(data.requestId))?.remove()
     if (data.type === "goto" && "olId" in data) goTo(String(data.olId))
+    if (data.type === "read-text") post({ type: "read-text", sections: readableSections() })
+    if (data.type === "read-mark" && "index" in data) markReading(Number(data.index))
     if (data.type === "theme" && "css" in data && typeof data.css === "string") {
       let theme = document.querySelector<HTMLStyleElement>("style[data-openlearn-theme]")
       if (!theme) {
@@ -121,6 +124,35 @@ function startBook() {
     }
   })
 
+  function readableSections(): { olId: string; title: string; parts: string[] }[] {
+    const sections: { olId: string; title: string; parts: string[] }[] = []
+    let count = 0
+    for (const element of document.querySelectorAll<HTMLElement>("h1, h2[data-ol-id], h3[data-ol-id], p, li, blockquote, figcaption")) {
+      if (element.closest(".ol-preview, nav, [aria-hidden='true']")) continue
+      if (element.matches("h1, h2, h3")) {
+        sections.push({ olId: element.dataset.olId ?? "", title: (element.textContent ?? "").trim(), parts: [] })
+        continue
+      }
+      if (element.matches("li") && element.querySelector("p")) continue
+      const text = (element.textContent ?? "").replace(/\s+/g, " ").trim()
+      if (!text) continue
+      if (!sections.length) sections.push({ olId: "", title: document.title, parts: [] })
+      element.dataset.olRead = String(count)
+      count += 1
+      sections.at(-1)?.parts.push(text)
+    }
+    return sections.filter((section) => section.parts.length)
+  }
+
+  function markReading(index: number) {
+    document.querySelectorAll(".ol-reading").forEach((element) => element.classList.remove("ol-reading"))
+    if (index < 0) return
+    const target = document.querySelector<HTMLElement>(`[data-ol-read="${index}"]`)
+    if (!target) return
+    target.classList.add("ol-reading")
+    target.scrollIntoView({ block: "center", behavior: "smooth" })
+  }
+
   function goTo(olId: string) {
     const target = document.querySelector<HTMLElement>(`[data-ol-id="${CSS.escape(olId)}"]`)
     if (!target) return
@@ -135,19 +167,34 @@ function startBook() {
     const headings = [...document.querySelectorAll<HTMLElement>("h2[data-ol-id], h3[data-ol-id]")]
     if (!headings.length) return
     let last = ""
+    let lastFrac = -1
+    let queued = false
     const report = () => {
-      let current = headings[0]
-      for (const heading of headings) {
-        if (heading.getBoundingClientRect().top < 120) current = heading
-        else break
-      }
-      const olId = current?.dataset.olId ?? ""
-      if (olId && olId !== last) {
+      queued = false
+      const root = document.scrollingElement ?? document.documentElement
+      const remaining = Math.max(0, root.scrollHeight - window.innerHeight - window.scrollY)
+      const line = Math.min(120, window.scrollY)
+      const anchor = line + Math.max(0, window.innerHeight - line - remaining)
+      const tops = headings.map((heading) => heading.getBoundingClientRect().top)
+      let index = 0
+      tops.forEach((top, at) => { if (top <= anchor) index = at })
+      const here = tops[index] ?? 0
+      const next = tops[index + 1] ?? here + Math.max(1, root.scrollHeight - window.scrollY - here)
+      const frac = Math.round(Math.max(0, Math.min(1, (anchor - here) / Math.max(1, next - here))) * 100) / 100
+      const olId = headings[index]?.dataset.olId ?? ""
+      if (olId && (olId !== last || frac !== lastFrac)) {
         last = olId
-        post({ type: "position", olId })
+        lastFrac = frac
+        post({ type: "position", olId, frac })
       }
     }
-    window.addEventListener("scroll", report, { passive: true })
+    const queue = () => {
+      if (queued) return
+      queued = true
+      requestAnimationFrame(report)
+    }
+    window.addEventListener("scroll", queue, { passive: true })
+    window.addEventListener("resize", queue)
     report()
   }
 

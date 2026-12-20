@@ -103,7 +103,7 @@ function useDismiss(open: boolean, close: () => void) {
   return box
 }
 
-export function ModelLogo(props: { top?: ReactNode }) {
+export function ModelLogo(props: { top?: ReactNode; onEfforts?: (efforts: string[]) => void }) {
   const [list, setList] = useState<z.infer<typeof listSchema> | null>(null)
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState("")
@@ -124,11 +124,13 @@ export function ModelLogo(props: { top?: ReactNode }) {
     return [...byProvider.entries()]
   }, [list, filter])
 
+  const variants = (list?.models.find((model) => same(model, list.current))?.variants ?? []).join("\n")
+  useEffect(() => { props.onEfforts?.(variants ? variants.split("\n") : []) }, [variants])
+
   if (!list || (!list.models.length && !list.current)) return null
   const current = list.models.find((model) => same(model, list.current))
   const name = current?.name ?? list.current?.modelID ?? "Model"
   const variant = list.current?.variant
-  const efforts: (string | undefined)[] = current?.variants.length ? [undefined, ...current.variants] : []
 
   const save = (model: Model, nextVariant: string | undefined, keepOpen: boolean) => {
     setSaving(true)
@@ -148,11 +150,6 @@ export function ModelLogo(props: { top?: ReactNode }) {
       {open ? (
         <span className="dock-model-menu sheet" role="menu" aria-label="Model">
           {props.top}
-          {efforts.length ? (
-            <span className="effort-row" role="radiogroup" aria-label="Effort">
-              {efforts.map((entry) => <button key={entry ?? "default"} type="button" role="radio" aria-checked={entry === variant} className={entry === variant ? "seg on" : "seg"} disabled={saving || !current} onClick={() => current && save(current, entry, true)}>{effortLabel(entry)}</button>)}
-            </span>
-          ) : null}
           {list.models.length > 8 ? <input className="model-filter" aria-label="Find a model" placeholder="Find a model" value={filter} autoFocus onChange={(event) => setFilter(event.target.value)} /> : null}
           <span className="model-scroll">
             {groups.map(([provider, models]) => (

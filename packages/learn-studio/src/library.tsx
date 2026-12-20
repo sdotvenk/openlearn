@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import katex from "katex"
 import { z } from "zod"
 import { apiDownload, apiParsed } from "./api.js"
+import { ReadingRail } from "./rare.js"
 
 const sectionSchema = z.object({ olId: z.string(), level: z.union([z.literal(2), z.literal(3)]), number: z.string(), title: z.string() })
 const entrySchema = z.object({ olId: z.string(), number: z.string(), label: z.string(), tex: z.string().optional(), section: z.string() })
@@ -140,32 +141,37 @@ export function SearchPalette(props: { outline: OutlineChapter[]; files: Materia
   )
 }
 
-export function Contents(props: { outline: OutlineChapter[]; file: string; current?: string; mapOpen: boolean; onMap: () => void; onGo: (spot: Spot) => void; onCollapse: () => void }) {
+export function Contents(props: { outline: OutlineChapter[]; file: string; current?: string; frac?: number; onGo: (spot: Spot) => void; onCollapse: () => void }) {
   const active = useRef<HTMLButtonElement>(null)
+  const rows = useRef<HTMLDivElement>(null)
   useEffect(() => { active.current?.scrollIntoView({ block: "nearest" }) }, [props.current, props.file])
+  const order = props.outline.flatMap((chapter) => [chapter.file, ...(chapter.file === props.file ? chapter.sections.map((section) => `${chapter.file}#${section.olId}`) : [])])
+  const at = Math.max(0, props.current ? order.indexOf(`${props.file}#${props.current}`) : order.indexOf(props.file))
   return (
     <nav className="contents" aria-label="Contents">
       <div className="contents-head">
         <span className="contents-title">Contents</span>
-        <button type="button" className={props.mapOpen ? "icon-only on" : "icon-only"} aria-pressed={props.mapOpen} aria-label="Map" title="Map" onClick={props.onMap}><svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2.2" /><circle cx="19" cy="5" r="2.2" /><circle cx="19" cy="12" r="2.2" /><circle cx="19" cy="19" r="2.2" /><path d="M7 12h10M7.2 11c4-1 4-6 9.6-6M7.2 13c4 1 4 6 9.6 6" /></svg></button>
         <button type="button" className="icon-only" aria-label="Hide contents" title="Hide contents" onClick={props.onCollapse}><svg className="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
       </div>
       <div className="contents-list">
-        {props.outline.map((chapter) => {
-          const here = chapter.file === props.file
-          return (
-            <div key={chapter.file} className={here ? "toc-chapter here" : "toc-chapter"}>
-              <button type="button" ref={here && !props.current ? active : undefined} className={here ? "toc-row chapter active" : "toc-row chapter"} aria-current={here ? "page" : undefined} onClick={() => props.onGo({ file: chapter.file })}>
-                <span className="toc-n">{chapter.number}</span><span>{chapter.title}</span>
-              </button>
-              {here ? chapter.sections.map((section) => (
-                <button key={section.olId} type="button" ref={props.current === section.olId ? active : undefined} className={`toc-row level-${section.level}${props.current === section.olId ? " active" : ""}`} onClick={() => props.onGo({ file: chapter.file, olId: section.olId })}>
-                  <span className="toc-n">{section.number}</span><span>{section.title}</span>
+        <div className="rail-list" ref={rows}>
+          <ReadingRail list={rows} at={at + (props.current ? props.frac ?? 0 : 0)} layout={`${props.file}|${order.length}`} />
+          {props.outline.map((chapter) => {
+            const here = chapter.file === props.file
+            return (
+              <div key={chapter.file} className={here ? "toc-chapter here" : "toc-chapter"}>
+                <button type="button" data-rail="0" ref={here && !props.current ? active : undefined} className={here ? "toc-row chapter active" : "toc-row chapter"} aria-current={here ? "page" : undefined} onClick={() => props.onGo({ file: chapter.file })}>
+                  <span className="toc-n">{chapter.number}</span><span>{chapter.title}</span>
                 </button>
-              )) : null}
-            </div>
-          )
-        })}
+                {here ? chapter.sections.map((section) => (
+                  <button key={section.olId} type="button" data-rail={section.level - 1} ref={props.current === section.olId ? active : undefined} className={`toc-row level-${section.level}${props.current === section.olId ? " active" : ""}`} aria-current={props.current === section.olId ? "location" : undefined} onClick={() => props.onGo({ file: chapter.file, olId: section.olId })}>
+                    <span className="toc-n">{section.number}</span><span>{section.title}</span>
+                  </button>
+                )) : null}
+              </div>
+            )
+          })}
+        </div>
       </div>
     </nav>
   )

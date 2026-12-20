@@ -101,6 +101,8 @@ This repository uses a directory-split license, similar to GitLab:
 
 Versions released before this license was adopted remain under their original license (FSL-1.1-MIT). See [pricing](https://openworklabs.com/pricing) and the [subscription terms](https://openworklabs.com/terms/subscription).
 
+The OpenLearn studio's reading rail, progress pill, tutor status line, step player, voice orb and hold-to-think send button are ported from [Rare UI](https://rareui.com) by Swami Malode, under its MIT, Commons Clause and attribution license ([LICENSES/LicenseRef-RareUI.txt](LICENSES/LicenseRef-RareUI.txt)).
+
 ## Documentation
 
 [Read the OpenWork docs.](https://openworklabs.com/docs)

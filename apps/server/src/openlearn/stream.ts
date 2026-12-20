@@ -32,17 +32,22 @@ export function wantsStream(request: Request): boolean {
   return (request.headers.get("accept") ?? "").includes("application/x-ndjson");
 }
 
-export function ndjsonResponse<T>(run: (emit: (partial: string) => void) => Promise<T>): Response {
+export function ndjsonResponse<T>(run: (emit: (partial: string) => void, step: (text: string) => void) => Promise<T>): Response {
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const line = (value: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`));
       let last = "";
+      let lastStep = "";
       try {
         const result = await run((partial) => {
           if (partial === last) return;
           last = partial;
           line({ type: "partial", text: partial });
+        }, (text) => {
+          if (!text || text === lastStep) return;
+          lastStep = text;
+          line({ type: "step", text });
         });
         line({ type: "done", result });
       } catch (error) {

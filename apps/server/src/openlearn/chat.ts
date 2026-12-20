@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createHeadlessThreadClient, type HeadlessThreadSnapshot } from "@openwork/headless-threads";
+import { createHeadlessThreadClient, latestStep, type HeadlessThreadModel, type HeadlessThreadSnapshot } from "@openwork/headless-threads";
+import { readWorkspaceDefaultModel } from "../workspace-default-model.js";
 import { z } from "zod";
 import type { ServerConfig } from "../types.js";
 import { listApps, type CourseAppSummary } from "./app-store.js";
@@ -33,6 +34,7 @@ export const chatTurnSchema = z.object({
     pick: z.object({ scene: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), id: z.string().max(64), detail: z.string().max(2000).optional() }).optional(),
   }).default({ apps: [] }),
   role: z.enum(["professor", "ta", "tutor", "open", "custom"]).optional(),
+  effort: z.string().trim().min(1).max(200).optional(),
   localHour: z.number().int().min(0).max(23).optional(),
 });
 
@@ -102,18 +104,48 @@ export function changedApps(before: CourseAppSummary[], after: CourseAppSummary[
   return after.filter((app) => seen.get(app.id) !== app.updatedAt);
 }
 
-export async function runChatTurn(config: ServerConfig, workspace: { id: string; path: string }, turn: ChatTurn, signal?: AbortSignal, onReply?: (text: string) => void): Promise<{ reply: string; threadId: string; apps: CourseAppSummary[] }> {
+const COURSE_STEPS: Record<string, string> = {
+  app_save: "Building an app",
+  app_state: "Checking an app",
+  canvas_layout: "Arranging the canvas",
+  canvas_read: "Looking at the canvas",
+  canvas_run: "Working on the canvas",
+  course_graph: "Checking the course map",
+  course_rules: "Checking your study rules",
+  media_save: "Making media",
+  sources_status: "Checking your sources",
+  sources_sync: "Reading your sources",
+};
+const PRESENT: [RegExp, string][] = [[/^Read /, "Reading "], [/^Wrote /, "Writing "], [/^Edited /, "Editing "], [/^Searched /, "Searching "], [/^Ran /, "Running "], [/^Opened /, "Opening "], [/^Asked a helper/, "Asking a helper"], [/^Updated the plan$/, "Planning"]];
+
+export function tutorStep(sentence: string | null): string {
+  if (!sentence) return "";
+  const tool = /^Used (?:[a-z0-9-]+_)?([a-z]+_[a-z]+)$/i.exec(sentence)?.[1];
+  if (tool) return COURSE_STEPS[tool] ?? "";
+  if (/^Used /.test(sentence)) return "";
+  const rule = PRESENT.find(([pattern]) => pattern.test(sentence));
+  return rule ? sentence.replace(rule[0], rule[1]) : sentence;
+}
+
+export async function turnModel(config: ServerConfig, workspaceId: string, effort: string | undefined): Promise<HeadlessThreadModel | null> {
+  if (!effort) return null;
+  const { model } = await readWorkspaceDefaultModel(config, workspaceId);
+  return model ? { providerId: model.providerID, modelId: model.modelID, variant: effort } : null;
+}
+
+export async function runChatTurn(config: ServerConfig, workspace: { id: string; path: string }, turn: ChatTurn, signal?: AbortSignal, onReply?: (text: string) => void, onStep?: (text: string) => void): Promise<{ reply: string; threadId: string; apps: CourseAppSummary[] }> {
   const before = await listApps(workspace.path);
   const threads = createHeadlessThreadClient({ baseUrl: `http://127.0.0.1:${config.port}`, workspaceId: workspace.id, token: config.token });
   const first = !turn.threadId;
   const extras = await chatExtras(workspace.path, turn, first);
-  const accepted = turn.threadId ? await threads.sendTurn(turn.threadId, { prompt: chatPrompt(turn, false, extras), signal }) : null;
-  const threadId = accepted ? accepted.threadId : (await threads.createThread({ title: `Studio: ${turn.text.slice(0, 60)}`, prompt: chatPrompt(turn, true, extras), signal })).id;
+  const model = await turnModel(config, workspace.id, turn.effort);
+  const accepted = turn.threadId ? await threads.sendTurn(turn.threadId, { prompt: chatPrompt(turn, false, extras), signal, ...(model ? { model } : {}) }) : null;
+  const threadId = accepted ? accepted.threadId : (await threads.createThread({ title: `Studio: ${turn.text.slice(0, 60)}`, prompt: chatPrompt(turn, true, extras), signal, ...(model ? { model } : {}) })).id;
   if (first) {
     await recordActivity(workspace.path, { surface: "web", kind: "tutor", summary: `Studio chat: ${turn.text.slice(0, 500)}`, format: "chat", ...(turn.localHour === undefined ? {} : { localHour: turn.localHour }) });
   }
   const since = { messageCountBefore: accepted?.messageCountBefore ?? 0, messageId: accepted?.messageId ?? null };
-  const waited = await threads.waitForThread(threadId, { timeoutMs: 300_000, signal, since, ...(onReply ? { pollIntervalMs: 250, onSnapshot: (snapshot: HeadlessThreadSnapshot) => onReply(replySoFar(snapshot, since)) } : {}) });
+  const waited = await threads.waitForThread(threadId, { timeoutMs: 300_000, signal, since, ...(onReply ? { pollIntervalMs: 250, onSnapshot: (snapshot: HeadlessThreadSnapshot) => { onReply(replySoFar(snapshot, since)); onStep?.(tutorStep(latestStep(snapshot.messages))) } } : {}) });
   if (waited.outcome !== "settled") throw new Error(`The tutor did not finish (${waited.outcome}).`);
   const transcript = await threads.exportTranscript(threadId, { signal });
   return { reply: transcript.finalAssistantText.trim(), threadId, apps: changedApps(before, await listApps(workspace.path)) };

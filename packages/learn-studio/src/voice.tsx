@@ -3,6 +3,7 @@ import { matchVoiceCommand, normalizeSpeech, voiceActSchema, type VoiceAct, type
 import { z } from "zod"
 import { apiParsed } from "./api.js"
 import { ModelChip } from "./models.js"
+import { ChalkOrb, TutorStatus } from "./rare.js"
 import { deviceId } from "./context.js"
 import { AppFrame, AppHostContext, appSummarySchema, deleteApp, keepApp, type AppLink, type AppSummary, type AppVoice } from "./apps.js"
 
@@ -278,6 +279,8 @@ export function VoiceView(props: { sound: boolean; moving: boolean; apps: AppSum
   }
 
   useEffect(() => { props.onStatus?.(status) }, [status])
+  const [thinkingSince, setThinkingSince] = useState(0)
+  useEffect(() => { if (status === "thinking") setThinkingSince(Date.now()) }, [status])
   if (props.control) props.control.current = {
     say: (text) => { if (text.trim() && state.current.status !== "thinking") { spoke.current = false; route(text) } },
     toggle: () => (state.current.status === "listening" || state.current.status === "speaking" ? stop() : listen()),
@@ -288,6 +291,7 @@ export function VoiceView(props: { sound: boolean; moving: boolean; apps: AppSum
   const active = status === "listening" || status === "speaking"
   const micButton = (className: string) => (
     <button type="button" className={`${className} ${status}`} aria-label={active ? "Stop" : "Talk"} disabled={status === "thinking" || !canListen.current} onClick={() => (active ? stop() : listen())}>
+      {className === "mic" ? <ChalkOrb lively={status !== "idle"} /> : null}
       {active ? STOP : MIC}
     </button>
   )
@@ -321,7 +325,7 @@ export function VoiceView(props: { sound: boolean; moving: boolean; apps: AppSum
           <div className={`dock-pill ${status}${props.docked ? " caption-only" : ""}`}>
             {props.docked ? null : micButton("dock-mic")}
             {status === "thinking"
-              ? <span className="dock-line"><span className="typing" aria-label="Working"><span /><span /><span /></span></span>
+              ? <span className="dock-line"><TutorStatus since={thinkingSince || Date.now()} /></span>
               : line
                 ? <span key={line.kind === "heard" ? "heard" : caption?.nonce} className={`dock-line ${line.kind}`}>{line.kind === "command" ? <span className="dock-chip">{line.text}</span> : line.text}</span>
                 : props.docked ? <span className="dock-line heard">{label}</span> : (
@@ -366,7 +370,7 @@ export function VoiceView(props: { sound: boolean; moving: boolean; apps: AppSum
               </div>
             ))}
             {interim ? <div className="chat-turn student interim"><p>{interim}</p></div> : null}
-            {status === "thinking" ? <div className="chat-turn tutor"><span className="typing" aria-label="Working"><span /><span /><span /></span></div> : null}
+            {status === "thinking" ? <div className="chat-turn tutor"><TutorStatus since={thinkingSince || Date.now()} /></div> : null}
           </div>
         </div>
       )}
@@ -375,7 +379,7 @@ export function VoiceView(props: { sound: boolean; moving: boolean; apps: AppSum
           {empty ? (
             <div className="voice-hero">
               {micButton("mic")}
-              <p className="voice-status">{label}</p>
+              <p className="voice-status">{status === "thinking" ? <TutorStatus since={thinkingSince || Date.now()} /> : label}</p>
             </div>
           ) : null}
           {error ? <p className="voice-error" role="alert">{error}</p> : null}

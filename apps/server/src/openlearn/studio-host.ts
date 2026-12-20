@@ -282,7 +282,7 @@ export function registerOpenLearnStudioRoutes(routes: Route[], config: ServerCon
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/chat", "none", async (ctx) => {
     const workspace = await course(ctx);
     const input = parse(chatTurnSchema, await body(ctx));
-    if (wantsStream(ctx.request)) return ndjsonResponse((emit) => runChatTurn(config, workspace, input, ctx.request.signal, emit));
+    if (wantsStream(ctx.request)) return ndjsonResponse((emit, step) => runChatTurn(config, workspace, input, ctx.request.signal, emit, step));
     return json(await guard(() => runChatTurn(config, workspace, input, ctx.request.signal)));
   });
   addRoute(routes, "POST", "/openlearn/studio/:ws/api/apps/:id/state", "none", async (ctx) => {

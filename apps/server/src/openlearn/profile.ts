@@ -12,9 +12,12 @@ export const learnerProfileSchema = z.object({
 
 export type LearnerProfile = z.infer<typeof learnerProfileSchema>;
 
+export function openlearnConfigDir(env: NodeJS.ProcessEnv = process.env): string {
+  return env.OPENLEARN_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(env.HOME || homedir(), ".config"), "openlearn");
+}
+
 export function learnerProfilePath(env: NodeJS.ProcessEnv = process.env): string {
-  const base = env.OPENLEARN_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(env.HOME || homedir(), ".config"), "openlearn");
-  return join(base, "profile.json");
+  return join(openlearnConfigDir(env), "profile.json");
 }
 
 export async function readLearnerProfile(path = learnerProfilePath()): Promise<LearnerProfile | null> {

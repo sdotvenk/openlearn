@@ -35,6 +35,7 @@ import { runtimeStorageDir } from "./runtime-db.js";
 import { keepOpenworkRuntimeConfigFileFresh, writeOpenworkRuntimeConfigFile } from "./openwork-runtime-config.js";
 import { migrateOpenworkCloudMcpRuntimeConfig } from "./cloud-mcp-health.js";
 import { migrateWorkspaceRuntimeConfigToEngineGlobal } from "./runtime-opencode-config-store.js";
+import { restoreFreeModelsInheritedFromOpenWork } from "./openlearn/inherited-settings.js";
 import { resolveOpencodeModelsUrl } from "./opencode-models-url.js";
 import type { LocalManagedMcpVaultKeyProvider, ServerConfig } from "./types.js";
 
@@ -181,6 +182,7 @@ export async function startEmbeddedServer(options: EmbeddedServerOptions): Promi
     await ensureLocalWorkspaceFiles(config.workspaces);
     await migrateOpenworkCloudMcpRuntimeConfig(config);
     await migrateWorkspaceRuntimeConfigToEngineGlobal(config);
+    await restoreFreeModelsInheritedFromOpenWork(config);
   }
 
   const manageEngine = !config.opencodeBaseUrl && options.manageOpencode === true

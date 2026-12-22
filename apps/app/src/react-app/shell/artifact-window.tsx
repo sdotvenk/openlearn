@@ -106,7 +106,7 @@ export function ArtifactWindow({ title, artifactKey, active = true, controlConta
       <TooltipTrigger render={<Button ref={trigger} variant="ghost" size="icon-sm" aria-label="Open in new window" aria-disabled={!enabled || opening} onClick={open}>
         {enabled ? <AppWindow className="size-4" /> : <LockKeyhole className="size-4 text-muted-foreground" />}
       </Button>} />
-      <TooltipContent>{enabled ? "Open in new window" : "Artifact windows are off. Ask your OpenWork administrator about access."}</TooltipContent>
+      <TooltipContent>{enabled ? "Open in new window" : "Artifact windows are off. Ask your OpenLearn administrator about access."}</TooltipContent>
     </Tooltip>
   ) : null;
 
@@ -123,7 +123,7 @@ export function ArtifactWindow({ title, artifactKey, active = true, controlConta
             <header className="window-titlebar flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 electron:titlebar-drag mac:mac-window-controls-inset">
               <span className="truncate text-sm font-medium">{title}</span>
               <Button variant="ghost" size="sm" className="shrink-0 titlebar-no-drag" onClick={returnToOpenWork}>
-                <PanelRight className="size-4" />Return to OpenWork
+                <PanelRight className="size-4" />Return to OpenLearn
               </Button>
             </header>
             <div className="flex min-h-0 flex-1 flex-col overflow-auto">{children(null, true)}</div>

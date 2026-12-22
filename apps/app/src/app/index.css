@@ -83,6 +83,23 @@ html.openwork-electron.openwork-platform-mac:not([data-window-fullscreen="true"]
   padding-left: max(--spacing(2), var(--window-controls-left));
 }
 
+html.openwork-electron.openwork-platform-mac:not([data-window-fullscreen="true"]) [data-session-floating-navigation][data-sidebar-hidden="true"] {
+  left: calc(var(--window-controls-left) - --spacing(2));
+  top: 2px;
+}
+
+html.openwork-electron:is(.openwork-platform-windows, .openwork-platform-linux) [data-session-floating-actions] {
+  right: max(--spacing(3), calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
+}
+
+html.openwork-electron:is(.openwork-platform-windows, .openwork-platform-linux) [data-session-drag-strip][data-panel-open="true"] {
+  height: var(--window-titlebar-height);
+}
+
+html.openwork-electron:is(.openwork-platform-windows, .openwork-platform-linux) [data-session-floating-navigation][data-sidebar-hidden="true"] {
+  left: max(--spacing(3), env(titlebar-area-x, 0px));
+}
+
 /* The overlay may be on either side, according to the native desktop settings. */
 html.openwork-electron:is(.openwork-platform-windows, .openwork-platform-linux) [data-session-header]:not([data-window-edge="false"]),
 html.openwork-electron:is(.openwork-platform-windows, .openwork-platform-linux) [data-panel-titlebar],

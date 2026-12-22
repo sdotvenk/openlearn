@@ -74,7 +74,7 @@ function sessionPageProps(sessionId: string): SessionPageProps {
   };
 }
 
-test("Sam can open an agent’s details from the compact chat header without replacing the ordinary chat breadcrumb", async () => {
+test("Sam can open an agent’s details from the compact chat header while an ordinary chat has no header bar", async () => {
   const { createRoot } = await import("react-dom/client");
   const { createDenClient } = await import("../src/app/lib/den");
   const { useAgentChatStore } = await import("../src/react-app/domains/agents/agent-chat-store");
@@ -152,10 +152,9 @@ test("Sam can open an agent’s details from the compact chat header without rep
   try {
     useAgentChatStore.getState().open({ ...runtime, sessionId: agentSession.id, agentId: detail.agent.id });
     await render(ordinarySession.id);
-    const breadcrumb = container.querySelector('[data-session-header] nav[aria-label="Breadcrumb"]');
-    expect(breadcrumb?.textContent).toContain(workspace.name);
-    expect(breadcrumb?.querySelector("[data-session-header-title]")?.textContent).toBe(ordinarySession.title);
-    expect(container.querySelector("[data-session-header] [data-agent-header]")).toBeNull();
+    expect(container.querySelector("[data-session-header]")).toBeNull();
+    expect(container.querySelector("[data-session-column] h1")?.textContent).toBe(ordinarySession.title);
+    expect(container.querySelector('[data-session-floating-actions] [aria-label="Open side panel"]')).not.toBeNull();
     expect(panel()).toBeNull();
 
     await render(agentSession.id);

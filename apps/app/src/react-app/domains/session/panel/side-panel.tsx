@@ -794,14 +794,14 @@ export function SidePanel({
   return (
     <TooltipProvider delay={1000}>
       <div
-        className="flex h-full flex-col"
+        className="relative flex h-full flex-col"
         onKeyDownCapture={(event) => {
           if (!handlePanelEscape(event.key, onClose)) return;
           event.preventDefault();
           event.stopPropagation();
         }}
       >
-        {titlebar || !(tabs.length === 1 && (activeTab?.type === "mcp-app" || activeTab?.type === "remote-thread")) ? <SidePaneTitlebar titlebar={Boolean(titlebar)} onClose={onClose}>
+        {titlebar || !(tabs.length === 1 && (activeTab?.type === "mcp-app" || activeTab?.type === "remote-thread")) ? <SidePaneTitlebar titlebar={Boolean(titlebar)} floating={!activeTab} onClose={onClose}>
             <SidePaneTabs titlebar={Boolean(titlebar)}>
               <PanelTabList
                 values={tabs.map((tab) => tab.id)}
@@ -838,15 +838,6 @@ export function SidePanel({
                 />
                 <TooltipContent>{compactChrome ? "Choose panel destination" : "New tab"}</TooltipContent>
               </Tooltip>
-            ) : !activeTab && !titlebar ? (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={onClose}
-                aria-label="Close panel"
-              >
-                <X />
-              </Button>
             ) : null}
         </SidePaneTitlebar> : null}
         <SidePaneCard titlebar={Boolean(titlebar)}>

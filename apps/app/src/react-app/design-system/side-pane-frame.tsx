@@ -4,15 +4,16 @@ import type { ComponentProps, ReactNode, Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export function SidePaneTitlebar({ titlebar, children, onClose }: {
+export function SidePaneTitlebar({ titlebar, floating = false, children, onClose }: {
   titlebar: boolean;
+  floating?: boolean;
   children: ReactNode;
   onClose?: () => void;
 }) {
   return (
     <div
       data-panel-titlebar-row={titlebar ? "" : undefined}
-      className={cn("shrink-0", titlebar ? null : "border-b border-border bg-background mac:bg-background/80 mac:backdrop-blur-2xl mac:backdrop-saturate-150")}
+      className={cn("shrink-0", titlebar ? null : floating ? "absolute right-0 top-0 z-10" : "border-b border-border bg-background mac:bg-background/80 mac:backdrop-blur-2xl mac:backdrop-saturate-150")}
     >
       <div
         data-panel-titlebar={titlebar ? "" : undefined}
@@ -20,12 +21,12 @@ export function SidePaneTitlebar({ titlebar, children, onClose }: {
           "flex items-center gap-1",
           titlebar
             ? "window-titlebar pe-2 electron:titlebar-drag [&_[data-panel-tab-active=true]]:bg-dls-surface [&_[data-panel-tab-active=true]]:shadow-sm"
-            : "h-10 border-b border-border/60 px-2",
+            : floating ? "h-10 px-2" : "h-10 border-b border-border/60 px-2",
         )}
       >
         {titlebar ? <span data-panel-titlebar-separator aria-hidden="true" className="me-1 h-4 w-px shrink-0 bg-foreground/20" /> : null}
         {children}
-        {titlebar && onClose ? (
+        {onClose ? (
           <Button
             variant="ghost"
             size="icon-sm"

@@ -12,8 +12,9 @@ import { isAutoRouterModel, managesOwnBehavior, type ModelPickerCatalogState, ty
 
 const chordClass = "hidden shrink-0 rounded border border-border/70 bg-muted/40 px-1.5 py-0.5 font-sans text-xs leading-none text-muted-foreground sm:inline-flex";
 
-export function ModelPickerFooter({ effortButtonRef, effortLabel, effortShortcut, canChangeEffort, onOpenEffort, fast, onConnectProvider }: {
+export function ModelPickerFooter({ effortButtonRef, effortLabel, effortShortcut, canChangeEffort, showEffort = true, onOpenEffort, fast, onConnectProvider }: {
   effortButtonRef?: React.Ref<HTMLButtonElement>;
+  showEffort?: boolean;
   effortLabel: string;
   effortShortcut: string;
   canChangeEffort: boolean;
@@ -22,13 +23,13 @@ export function ModelPickerFooter({ effortButtonRef, effortLabel, effortShortcut
   onConnectProvider?: () => void;
 }) {
   return <div className="border-t border-border p-1.5" data-testid="model-behavior-rows">
-    <button ref={effortButtonRef} type="button" data-testid="model-effort" disabled={!canChangeEffort} onClick={onOpenEffort}
+    {showEffort ? <button ref={effortButtonRef} type="button" data-testid="model-effort" disabled={!canChangeEffort} onClick={onOpenEffort}
       className="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent">
       <span className="min-w-0 flex-1">Effort</span>
       <span className="max-w-32 truncate text-muted-foreground">{effortLabel}</span>
       <kbd className={chordClass}>{effortShortcut}</kbd>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
-    </button>
+    </button> : null}
     {fast ? <div className="flex h-9 items-center gap-2.5 px-2 text-sm" title={FAST_PRICING_WARNING}>
       <span className="min-w-0 flex-1">Fast mode</span>
       <kbd className={chordClass}>{fast.shortcut}</kbd>
@@ -100,7 +101,7 @@ export function ModelPickerPanel(props: ModelPickerPanelProps) {
     focusAlternative={props.focusAlternative} catalogState={props.catalogState} retainedSelection={props.retainedSelection} onConnectProvider={props.onConnectProvider}
     onOpenProviderSettings={props.onOpenProviderSettings} onSetWorkspaceDefault={props.onSetWorkspaceDefault} currentBehaviorValue={behaviorValue}
     openWorkModelsSyncing={props.autoVisible && props.openWorkModelsSyncing} onReloadWorkspace={props.onReloadWorkspace} onRetryAuto={props.catalogState.onRetry} footer={<>
-      <ModelPickerFooter effortButtonRef={effortButtonRef} effortLabel={effortValueLabel} effortShortcut={thinkingModeShortcutLabel(shortcutOs)} canChangeEffort={canChangeEffort} onOpenEffort={() => setEffort(true)}
+      <ModelPickerFooter effortButtonRef={effortButtonRef} effortLabel={effortValueLabel} effortShortcut={thinkingModeShortcutLabel(shortcutOs)} canChangeEffort={canChangeEffort} showEffort={hasEffort || autoSelected} onOpenEffort={() => setEffort(true)}
         fast={selected && onBehaviorChange && !autoSelected && controls.hasFast ? { on: controls.fast, shortcut: fastModeShortcutLabel(shortcutOs), disabled: controls.toggleValue === undefined,
           onToggle: () => { if (controls.toggleValue !== undefined) onBehaviorChange(controls.toggleValue); } } : undefined}
         onConnectProvider={props.onConnectProvider} />

@@ -27,6 +27,7 @@ import { runtimeStorageDir } from "./runtime-db.js";
 import { keepOpenworkRuntimeConfigFileFresh, writeOpenworkRuntimeConfigFile } from "./openwork-runtime-config.js";
 import { migrateOpenworkCloudMcpRuntimeConfig } from "./cloud-mcp-health.js";
 import { migrateWorkspaceRuntimeConfigToEngineGlobal } from "./runtime-opencode-config-store.js";
+import { restoreFreeModelsInheritedFromOpenWork } from "./openlearn/inherited-settings.js";
 import { resolveOpencodeModelsUrl } from "./opencode-models-url.js";
 import { isCourseWorkspace } from "./openlearn/course.js";
 import { studioUrl } from "./openlearn/studio-host.js";
@@ -127,6 +128,7 @@ if (!config.readOnly) {
   await ensureLocalWorkspaceFiles(config.workspaces);
   await migrateOpenworkCloudMcpRuntimeConfig(config);
   await migrateWorkspaceRuntimeConfigToEngineGlobal(config);
+  await restoreFreeModelsInheritedFromOpenWork(config);
 }
 
 const manageEngine = !config.opencodeBaseUrl && process.env.OPENWORK_MANAGE_OPENCODE === "1"

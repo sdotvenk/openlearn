@@ -85,6 +85,13 @@ type TreeMenu = {
   open: boolean;
 };
 
+const ENGINE_CONFIG_FILES = new Set(["opencode.json", "opencode.jsonc"]);
+
+function isEngineConfigPath(path: string) {
+  const normalized = path.replace(/\\/g, "/").replace(/^\.\//, "");
+  return normalized === ".opencode" || normalized.startsWith(".opencode/") || ENGINE_CONFIG_FILES.has(normalized);
+}
+
 export function WorkspaceFileTree({ client, workspaceId, workspaceName, selectedPath, onOpenFile, fileActions, unifiedMenu, className }: WorkspaceFileTreeProps) {
   const showNativeMenu = useNativeContextMenu();
   const showNativeMenuRef = useRef(showNativeMenu);
@@ -97,7 +104,8 @@ export function WorkspaceFileTree({ client, workspaceId, workspaceName, selected
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
-  const entries = query.data?.items ?? NO_ENTRIES;
+  const items = query.data?.items;
+  const entries = useMemo(() => items ? items.filter((entry) => !isEngineConfigPath(entry.path)) : NO_ENTRIES, [items]);
   const entriesByPath = useMemo(() => new Map(entries.map((entry) => [entry.path, entry])), [entries]);
   const entriesByPathRef = useRef(entriesByPath);
   entriesByPathRef.current = entriesByPath;

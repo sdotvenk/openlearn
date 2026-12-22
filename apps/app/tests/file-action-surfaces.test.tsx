@@ -390,7 +390,7 @@ test("the viewer and the Working folder host both wire their catalog menu behind
       onOpenFile={onOpen} fileActionController={f.controller} unifiedFileActionsEnabled={flag} />);
     const folderRow = () => query(`[data-item-path="${path}"]`, required(container.querySelector("file-tree-container")?.shadowRoot));
     await eventually(() => expect(folderRow()).toBeTruthy());
-    expect(container.textContent).toContain("Working folder");
+    expect(container.textContent).toContain("Course folder");
     await rightClick(folderRow());
     await eventually(() => expect(labels()).toEqual(flag ? ["Open in panel", "Download", "Copy path"] : []));
     await press(flag ? item("Copy path") : folderRow(), "Escape");

@@ -66,15 +66,15 @@ describe("menu for several selected sessions", () => {
     const calls: boolean[] = [];
     const actions = buildSelectedSessionsMenuActions({ ...base, archivedCount: 1, onArchive: (archived) => calls.push(archived) });
     const archive = item(actions, "selection-archive");
-    expect(archive.label).toBe("Archive 2 sessions");
+    expect(archive.label).toBe("Archive 2 chats");
     archive.onSelect?.();
     expect(calls).toEqual([true]);
   });
 
   test("an all-archived selection offers Unarchive, an all-pinned one offers Unpin", () => {
     const actions = buildSelectedSessionsMenuActions({ ...base, archivedCount: 3, pinnedCount: 3, onArchive: () => {} });
-    expect(item(actions, "selection-archive").label).toBe("Unarchive 3 sessions");
-    expect(item(actions, "selection-pin").label).toBe("Unpin 3 sessions");
+    expect(item(actions, "selection-archive").label).toBe("Unarchive 3 chats");
+    expect(item(actions, "selection-pin").label).toBe("Unpin 3 chats");
   });
 
   test("Move to group only appears for one workspace; Archive only when archiving is wired", () => {

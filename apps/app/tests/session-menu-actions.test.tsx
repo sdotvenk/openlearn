@@ -40,8 +40,8 @@ describe("human session actions share one menu/palette definition", () => {
     for (const [menuId, paletteId] of [["pin", "session.pin.toggle"], ["rename", "session.rename"], ["archive", "session.archive"], ["delete", "session.delete"]]) {
       expect(palette.find((entry) => entry.id === paletteId)?.title).toBe(item(menu, menuId).label);
     }
-    expect(item(menu, "archive").label).toBe(isArchived ? "Unarchive session" : "Archive session");
-    expect(item(menu, "pin").label).toBe("Unpin session");
+    expect(item(menu, "archive").label).toBe(isArchived ? "Unarchive chat" : "Archive chat");
+    expect(item(menu, "pin").label).toBe("Unpin chat");
     expect(item(menu, "delete").variant).toBe("destructive");
     expect(palette.every((entry) => entry.detail?.includes("Main conversation"))).toBe(true);
   });
@@ -69,7 +69,7 @@ describe("human session actions share one menu/palette definition", () => {
     expect(await dispatchMenuAction(menu, "archive")).toBe(false);
     const callback = mock(() => {});
     const close = mock(() => {});
-    const disabled: MenuAction[] = [{ type: "item", id: "archive", label: "Archive session", disabled: true, disabledReason: "Workspace is offline", onSelect: callback }];
+    const disabled: MenuAction[] = [{ type: "item", id: "archive", label: "Archive chat", disabled: true, disabledReason: "Workspace is offline", onSelect: callback }];
     const palette = sessionMenuActionsToPalette(disabled, "Main", close);
     expect(palette[0]).toMatchObject({ disabled: true, detail: "Main — Workspace is offline" });
     palette[0]?.action();

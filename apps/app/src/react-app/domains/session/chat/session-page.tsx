@@ -1695,18 +1695,22 @@ export function SessionPage(props: SessionPageProps) {
   const deleteBlockedBySideChats = Boolean(sessionActionTarget && props.parentSideChatIndex?.byWorkspace
     .get(sessionActionTarget.workspaceId)?.childrenOf(sessionActionTarget.sessionId).length);
 
+  const headerless = !sidebarOnlyChrome && !isMobile && !props.mainContentHeaderActionsRef && !props.primaryHeader && !props.primarySlot && !props.primaryTitle && !props.mainContentTitle && !hasMainContentTakeover && !sessionExtensionsAddHeader(extensions, props.selectedSessionId);
+  const flatPanel = flatPanes && !headerless;
+  const mainSidebarHidden = !shellConfig.sidebar || !sidebarOpen || isMobile;
+
   const sidePanelContent = extensionSidePane ? (
-    <extensionSidePane.Pane sessionId={extensionSidePane.sessionId} titlebar={flatPanes} onClose={closeRightPane} />
+    <extensionSidePane.Pane sessionId={extensionSidePane.sessionId} titlebar={flatPanel} onClose={closeRightPane} />
   ) : activeSidePanel === "extensions" && props.settingsSlot ? (
-    <div className={cn("flex h-full min-h-0 flex-col", !flatPanes && "bg-background")}>
-      {flatPanes ? (
+    <div className={cn("flex h-full min-h-0 flex-col", !flatPanel && "bg-background")}>
+      {flatPanel ? (
         <div data-panel-titlebar className="window-titlebar flex shrink-0 items-center justify-end px-2 electron:titlebar-drag">
           <Button variant="ghost" size="icon-sm" className="rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground titlebar-no-drag" aria-label="Close side panel" title="Close side panel" onClick={closeRightPane}>
             <PanelRight size={16} />
           </Button>
         </div>
       ) : null}
-      <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto", flatPanes && "rounded-r-[14px] border border-border bg-dls-surface shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]")}>{props.settingsSlot}</div>
+      <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto", flatPanel && "rounded-r-[14px] border border-border bg-dls-surface shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]")}>{props.settingsSlot}</div>
     </div>
   ) : activeSidePanel === "panel" ? (
     <SidePanel
@@ -1720,7 +1724,7 @@ export function SessionPage(props: SessionPageProps) {
       fileActionController={fileActionController}
       onClose={closeRightPane}
       compactChrome={compactChrome}
-      titlebar={flatPanes}
+      titlebar={flatPanel}
       files={compactChrome ? artifactFileTargets : undefined}
       onOpenFile={compactChrome ? openArtifactTarget : undefined}
       onOpenBrowser={compactChrome && browserPresentation.enabled && browserPresentation.mode === "floating" ? browserPresentation.toggle : undefined}
@@ -1842,7 +1846,7 @@ export function SessionPage(props: SessionPageProps) {
               {!isElectronRuntime() && props.openworkServerClient ? <CloudComputerControl client={props.openworkServerClient} /> : null}
               {computerUse && props.selectedSessionId ? <ComputerControl key={props.selectedSessionId} sessionId={props.selectedSessionId} /> : null}
               {startSideChatButton}
-              {flatPanes && sidePanelOpen ? null : (
+              {(flatPanes || headerless) && sidePanelOpen ? null : (
               <Tooltip>
                 <TooltipTrigger
                   render={
@@ -1872,49 +1876,49 @@ export function SessionPage(props: SessionPageProps) {
               )}
             </div>;
 
-  const headerless = !sidebarOnlyChrome && shellConfig.sidebar && sidebarOpen && !isMobile && !props.mainContentHeaderActionsRef && !props.primaryHeader && !props.primarySlot && !props.primaryTitle && !props.mainContentTitle && !hasMainContentTakeover && !sessionExtensionsAddHeader(extensions);
+  const parentBackButton = !props.primaryHeader && parentSessionLink && !props.primarySlot && !hasMainContentTakeover ? (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 shrink-0 cursor-pointer gap-1 rounded-lg px-1.5 text-[12px] text-gray-10 transition-colors hover:bg-muted hover:text-foreground titlebar-no-drag"
+            data-parent-session-back={parentSessionLink.sessionId}
+            aria-label={`Back to ${parentSessionLink.title || "parent chat"}`}
+            onClick={returnFromChild}
+          >
+            <ArrowLeft size={14} />
+            <span className="max-w-40 truncate max-lg:hidden">
+              {parentSessionLink.title || t("session.default_title")}
+            </span>
+          </Button>
+        }
+      />
+      <TooltipContent>Back to parent chat</TooltipContent>
+    </Tooltip>
+  ) : null;
 
-  const sessionHeader = headerless ? <div data-session-header aria-hidden="true" className="h-2 shrink-0 electron:titlebar-drag" /> : sidebarOnlyChrome ? <div className="flex min-w-0 shrink-0 items-end gap-2 pe-2">
+  const sessionHeader = headerless ? <div data-session-drag-strip data-panel-open={sidePanelOpen} aria-hidden="true" className="h-2 shrink-0 electron:titlebar-drag" /> : sidebarOnlyChrome ? <div className="flex min-w-0 shrink-0 items-end gap-2 pe-2">
             <MobileChatNavigation />
             <extensions.HeaderTitle sessionId={props.selectedSessionId}>{null}</extensions.HeaderTitle>
             <SessionHeaderComputerSlot slot="primary" className="titlebar-no-drag" />
           </div> : <header
             data-session-header
-            data-sidebar-hidden={!shellConfig.sidebar || !sidebarOpen || isMobile}
+            data-sidebar-hidden={mainSidebarHidden}
             data-window-edge={flatPanes && sidePanelOpen ? "false" : undefined}
             className={cn(
               "window-titlebar relative flex shrink-0 items-center justify-between gap-3 border-b border-border bg-dls-surface px-3 electron:titlebar-drag @container/titlebar lg:px-4 mac:bg-transparent",
               "[&_[data-session-centered-title]]:absolute [&_[data-session-centered-title]]:left-1/2 [&_[data-session-centered-title]]:max-w-[32%] [&_[data-session-centered-title]]:-translate-x-1/2 lg:[&_[data-session-title-panel-open=true]]:left-[calc(50%-9.375rem)]",
               props.mainContentHeaderActionsRef ? "min-h-13" : flatPanes ? "lg:px-3" : compactChrome && !props.developerMode ? "lg:pr-2" : "lg:pr-1",
               props.primarySurface !== "flat" && "lg:border-b-0",
-              (!shellConfig.sidebar || !sidebarOpen || isMobile) && "mac:mac-window-controls-inset",
+              mainSidebarHidden && "mac:mac-window-controls-inset",
             )}
           >
             <div className="flex min-w-0 items-center gap-3">
               {shellConfig.sidebar ? <MainSidebarControls onOpenSessionSearch={props.sidebar.onOpenSessionSearch} /> : null}
               {props.primaryHeader && !hasMainContentTakeover ? props.primaryHeader : null}
-              {!props.primaryHeader && parentSessionLink && !props.primarySlot && !hasMainContentTakeover ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 shrink-0 cursor-pointer gap-1 rounded-lg px-1.5 text-[12px] text-gray-10 transition-colors hover:bg-muted hover:text-foreground titlebar-no-drag"
-                        data-parent-session-back={parentSessionLink.sessionId}
-                        aria-label={`Back to ${parentSessionLink.title || "parent chat"}`}
-                        onClick={returnFromChild}
-                      >
-                        <ArrowLeft size={14} />
-                        <span className="max-w-40 truncate max-lg:hidden">
-                          {parentSessionLink.title || t("session.default_title")}
-                        </span>
-                      </Button>
-                    }
-                  />
-                  <TooltipContent>Back to parent chat</TooltipContent>
-                </Tooltip>
-              ) : null}
+              {parentBackButton}
               {props.primaryHeader && !hasMainContentTakeover ? null : <extensions.HeaderTitle
                 sessionId={props.primaryTitle || props.mainContentTitle ? null : props.selectedSessionId}
                 layout={compactHeaderTitle ? "compact" : undefined}
@@ -2100,7 +2104,7 @@ export function SessionPage(props: SessionPageProps) {
         >
           <DebugRailProvider>
           <FloatingSlotProvider>
-          {flatPanes ? null : sessionHeader}
+          {flatPanel ? null : sessionHeader}
 
           <div className={cn("flex min-h-0 flex-1 max-lg:p-0", props.primarySurface !== "flat" && "lg:pb-2 lg:pl-2", props.primarySurface !== "flat" && compactChrome && !props.developerMode && "lg:pr-2")}>
           <ResizablePanelGroup
@@ -2111,12 +2115,20 @@ export function SessionPage(props: SessionPageProps) {
           >
             <ResizablePanel minSize={isMobile ? "0px" : "360px"} className="min-w-0">
               <div data-session-column className="relative flex h-full min-w-0 flex-col">
-              {headerless ? <div data-session-floating-actions className={cn("absolute right-3 z-20", flatPanes ? "top-4" : "top-2")}>
+              {headerless ? <>
                 <h1 className="sr-only">{selectedSessionTitle || t("session.default_title")}</h1>
-                {headerActions}
-              </div> : null}
-              {flatPanes ? sessionHeader : null}
-              <main data-session-pane className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-dls-surface", flatPanes && "lg:border lg:border-border lg:shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:lg:shadow-[0_10px_30px_rgba(0,0,0,0.45)]", flatPanes && (sidePanelOpen ? "lg:rounded-l-[14px] lg:border-r-0" : "lg:rounded-[14px]"), props.primarySurface !== "flat" && !flatPanes && "max-lg:rounded-none max-lg:border-0 max-lg:shadow-none lg:rounded-[14px] lg:border lg:border-border lg:shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:lg:shadow-[0_10px_30px_rgba(0,0,0,0.45)] mac:bg-dls-surface/85 mac:backdrop-blur-2xl mac:backdrop-saturate-150")}>
+                {(shellConfig.sidebar && mainSidebarHidden) || parentSessionLink ? (
+                  <div data-session-floating-navigation data-sidebar-hidden={mainSidebarHidden} className="absolute left-3 top-2 z-20 flex items-center gap-1 rounded-lg bg-dls-surface titlebar-no-drag">
+                    {shellConfig.sidebar ? <MainSidebarControls onOpenSessionSearch={props.sidebar.onOpenSessionSearch} /> : null}
+                    {parentBackButton}
+                  </div>
+                ) : null}
+                <div data-session-floating-actions className="absolute right-3 top-2 z-20 rounded-lg bg-dls-surface">
+                  {headerActions}
+                </div>
+              </> : null}
+              {flatPanel ? sessionHeader : null}
+              <main data-session-pane className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-dls-surface", flatPanes && "lg:border lg:border-border lg:shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:lg:shadow-[0_10px_30px_rgba(0,0,0,0.45)]", flatPanes && (sidePanelOpen && flatPanel ? "lg:rounded-l-[14px] lg:border-r-0" : "lg:rounded-[14px]"), props.primarySurface !== "flat" && !flatPanes && "max-lg:rounded-none max-lg:border-0 max-lg:shadow-none lg:rounded-[14px] lg:border lg:border-border lg:shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:lg:shadow-[0_10px_30px_rgba(0,0,0,0.45)] mac:bg-dls-surface/85 mac:backdrop-blur-2xl mac:backdrop-saturate-150")}>
           {props.sandboxTrialNotice}
           {showNarrowPaneSwitcher ? (
             <NarrowPaneSwitcher
@@ -2358,7 +2370,7 @@ export function SessionPage(props: SessionPageProps) {
             </ResizablePanel>
               {sidePanelOpen && !isMobile ? (
               <>
-                <ResizableHandle withHandle aria-label="Resize side panel" className={cn("hidden bg-transparent transition-colors hover:bg-border focus-visible:bg-border lg:flex [&>div]:opacity-0 [&>div]:transition-opacity hover:[&>div]:opacity-100 focus-visible:[&>div]:opacity-100", flatPanes && "lg:w-0")} />
+                <ResizableHandle withHandle aria-label="Resize side panel" className={cn("hidden bg-transparent transition-colors hover:bg-border focus-visible:bg-border lg:flex [&>div]:opacity-0 [&>div]:transition-opacity hover:[&>div]:opacity-100 focus-visible:[&>div]:opacity-100", flatPanel && "lg:w-0")} />
                 <ResizablePanel
                   panelRef={browserPanelRef}
                   defaultSize={`${extensionSidePane
@@ -2366,9 +2378,9 @@ export function SessionPage(props: SessionPageProps) {
                     : activeSidePanel === "extensions" ? Math.max(browserPanelDefaultWidth, 480) : browserPanelDefaultWidth}px`}
                   minSize={!extensionSidePane && activeSidePanel === "extensions" ? "420px" : "320px"}
                   maxSize="70%"
-                  className={cn("min-h-0 overflow-hidden lg:flex lg:flex-col", !flatPanes && "pl-2")}
+                  className={cn("min-h-0 overflow-hidden lg:flex lg:flex-col", !flatPanel && "pl-2")}
                 >
-                  <div className={cn("flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden", flatPanes ? null : "rounded-[14px] border border-border bg-dls-surface shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)] mac:bg-dls-surface/85 mac:backdrop-blur-2xl mac:backdrop-saturate-150")}>
+                  <div className={cn("flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden", flatPanel ? null : "rounded-[14px] border border-border bg-dls-surface shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]", !flatPanes && "mac:bg-dls-surface/85 mac:backdrop-blur-2xl mac:backdrop-saturate-150")}>
                     {sidePanelContent}
                   </div>
                 </ResizablePanel>

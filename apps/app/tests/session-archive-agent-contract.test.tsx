@@ -804,7 +804,7 @@ describe("session.archive", () => {
     await until(() => dialog() !== null, "side chat work guard");
     expect(dialogText()).toContain("one of its side chats is still working or waiting");
     expect(engine.requests.some(path => path.endsWith("/abort"))).toBe(false);
-    const keep = [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Keep session open");
+    const keep = [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Keep chat open");
     if (!keep) throw new Error("Missing cancel action");
     await act(async () => { keep.click(); });
     expect(await result).toEqual({ kind: "cancelled" });
@@ -821,16 +821,16 @@ describe("session.archive", () => {
     await until(() => dialog() !== null, "the still-working dialog");
     expect(outcome).toBeNull();
     const text = dialogText();
-    expect(text).toContain("This session is still working: Payroll import");
-    expect(text).toContain("Stop the current task and archive?");
+    expect(text).toContain("This chat is still working: Payroll import");
+    expect(text).toContain("Stop the current chat and archive?");
     expect(text).not.toContain("Requested by");
     expect(text).not.toContain("Session ID");
     expect(text).not.toContain("ses_target");
     expect(dialog()?.querySelectorAll("dl").length).toBe(0);
-    expect([...document.querySelectorAll('[role="alertdialog"] button')].map((button) => button.textContent?.trim())).toEqual(["Keep session open", "Stop and archive"]);
+    expect([...document.querySelectorAll('[role="alertdialog"] button')].map((button) => button.textContent?.trim())).toEqual(["Keep chat open", "Stop and archive"]);
 
-    const keep = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Keep session open");
-    if (!keep) throw new Error("Keep session open is missing");
+    const keep = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Keep chat open");
+    if (!keep) throw new Error("Keep chat open is missing");
     await act(async () => { keep.click(); });
     await until(() => outcome !== null, "cancel to resolve");
     expect(outcome).toEqual({ kind: "cancelled" });

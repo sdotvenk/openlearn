@@ -76,6 +76,7 @@ import {
 import type { McpServerEntry, McpStatusMap } from "../../../../app/types";
 import { isDesktopRuntime, isWindowsPlatform } from "../../../../app/utils";
 import { t } from "../../../../i18n";
+import { openWorkServiceEnabled } from "@/app/lib/openwork-deployment";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -582,7 +583,8 @@ export function McpView(props: McpViewProps) {
     libraryAddAction(kind, libraryAddOptions) !== null
   ));
   const inventoryError = props.inventoryError ?? props.orgMcpError ?? null;
-  const cloudIssue = denAuth.status === "checking"
+  const cloudLibrary = openWorkServiceEnabled("cloud");
+  const cloudIssue = !cloudLibrary ? undefined : denAuth.status === "checking"
     ? t("den.checking_session")
     : denAuth.status === "unavailable"
       ? t("extensions.cloud_unavailable")
@@ -592,10 +594,11 @@ export function McpView(props: McpViewProps) {
           ? t("extensions.cloud_choose_org")
           : undefined;
   const addDisabledReason = cloudIssue ?? (!props.createLibraryItem ? t("extensions.cloud_unavailable") : undefined);
-  const signedOut = !libraryCloudSignedIn && denAuth.status !== "checking";
-  const addControl = signedOut ? null : (
+  const signedOut = cloudLibrary && !libraryCloudSignedIn && denAuth.status !== "checking";
+  const localAddKinds = libraryAddKindsForFilter("all").filter((kind) => libraryAddAction(kind, libraryAddOptions) !== null);
+  const addControl = signedOut || (!cloudLibrary && localAddKinds.length === 0) ? null : (
     <LibraryAddControl
-      kinds={libraryAddKindsForFilter("all")}
+      kinds={cloudLibrary ? libraryAddKindsForFilter("all") : localAddKinds}
       connectorCues={connectorCues}
       variant="default"
       pending={denAuth.status === "checking"}
@@ -1983,7 +1986,7 @@ export function McpView(props: McpViewProps) {
           cloudIssue={cloudIssue}
           onAdd={!addDisabledReason && libraryAddKinds[0] ? () => handleAddKind(libraryAddKinds[0]) : undefined}
           onClearSearch={() => setSearch("")}
-          onOpenCloudAccount={!libraryCloudSignedIn || !activeOrganizationId ? props.onOpenCloudAccount : undefined}
+          onOpenCloudAccount={cloudLibrary && (!libraryCloudSignedIn || !activeOrganizationId) ? props.onOpenCloudAccount : undefined}
           onRefresh={denAuth.status === "unavailable" || inventoryError ? props.onRefresh : undefined}
           error={inventoryError}
         />
@@ -2162,7 +2165,7 @@ export function McpView(props: McpViewProps) {
         />
       ) : null}
 
-      <div className="mb-5 flex flex-wrap items-center gap-1.5" aria-label={t("extensions.filters_label")}>
+      <div className="@container/library mb-5 flex flex-wrap items-center gap-1.5" aria-label={t("extensions.filters_label")}>
         {libraryInventoryFilters({ models: Boolean(props.libraryModels) }).map((f) => {
           const selected = filter === f;
           return (
@@ -2201,8 +2204,8 @@ export function McpView(props: McpViewProps) {
             </button>
           </>
         ) : null}
-        <div className="ml-auto flex items-center gap-1">
-          <div className="mr-1 w-[min(220px,40vw)]">
+        <div className="flex w-full items-center gap-1 pt-1.5 @[560px]/library:ml-auto @[560px]/library:w-auto @[560px]/library:pt-0">
+          <div className="mr-1 min-w-0 flex-1 @[560px]/library:w-[220px] @[560px]/library:flex-none">
             <SettingsListSearchInput
               containerClassName="h-[30px] rounded-lg bg-background hover:bg-background"
               placeholder={t("extensions.search_placeholder")}
@@ -2416,16 +2419,13 @@ export function LibraryEmptyState(props: {
       ? t("extensions.cloud_unavailable")
       : props.cloudIssue && category !== "all"
         ? t("extensions.cloud_library_title")
-        : t(category === "skill" ? "extensions.empty_skill_title" : category === "plugin" ? "extensions.empty_plugin_title" : category === "model" ? "extensions.empty_model_title" : "extensions.empty_all_title");
-  const description = props.searching
-    ? t("extensions.empty_filtered_hint")
-    : props.error || (category !== "all" ? props.cloudIssue : undefined)
-      || t(category === "skill" ? "extensions.empty_skill_hint" : category === "plugin" ? "extensions.empty_plugin_hint" : category === "model" ? "extensions.empty_model_hint" : "extensions.empty_all_hint");
+        : t(category === "skill" ? "extensions.empty_skill_title" : category === "plugin" ? "extensions.empty_plugin_title" : category === "model" ? "extensions.empty_model_title" : category === "connection" ? "extensions.empty_connector_title" : "extensions.empty_all_title");
+  const description = props.searching ? null : props.error || (category !== "all" ? props.cloudIssue : undefined) || null;
   const addKind = libraryAddKindsForFilter(category)[0];
   return (
     <div className="flex flex-col items-center gap-3 rounded-[10px] border border-dashed border-dls-border bg-dls-surface px-6 py-12 text-center">
       <h2 className="text-[15px] font-medium text-dls-text">{title}</h2>
-      <p className="max-w-md text-[13px] text-dls-secondary">{description}</p>
+      {description ? <p className="max-w-md text-[13px] text-dls-secondary">{description}</p> : null}
       {props.searching ? (
         <Button variant="outline" onClick={props.onClearSearch}>{t("extensions.clear_filters")}</Button>
       ) : props.onRefresh ? (
@@ -2666,7 +2666,6 @@ export function McpAdvancedConfigSection(props: {
           <Settings2 size={16} className="text-dls-secondary" />
           <div className="text-left">
             <div className="text-sm font-medium text-dls-text">{t("mcp.advanced_settings")}</div>
-            <div className="text-xs text-dls-secondary">{t("mcp.advanced_settings_hint")}</div>
           </div>
         </div>
         <div className={`transition-transform ${props.open ? "rotate-180" : ""}`}>

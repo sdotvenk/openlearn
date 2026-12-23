@@ -35,7 +35,7 @@ export function AgentSidePane({ sessionId, titlebar, onClose }: { sessionId: str
   return (
     <TooltipProvider delay={1000}>
       <div className="flex h-full flex-col" data-agent-side-pane={sessionId}>
-        <SidePaneTitlebar titlebar={titlebar} onClose={onClose}>
+        <SidePaneTitlebar titlebar={titlebar} onClose={titlebar ? onClose : undefined}>
           <div ref={tabs} data-agent-side-pane-tabs="" className={titlebar ? "flex min-w-0 items-center gap-1 titlebar-no-drag" : "flex min-w-0 flex-1 items-center gap-1"} />
         </SidePaneTitlebar>
         <SidePaneCard titlebar={titlebar} ref={body} />

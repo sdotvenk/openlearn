@@ -800,14 +800,14 @@ export default function ProviderAuthModal(props: ProviderAuthModalProps) {
       return "Use OpenAI's device flow when the local browser callback is unreliable.";
     }
     if (method.type === "oauth") {
-      return "Continue in the browser and let OpenWork finish the connection automatically.";
+      return "Continue in the browser and let OpenLearn finish the connection automatically.";
     }
     if (method.type === "cloud") return "Managed by your organization.";
     if (method.type === "external") return "Use your Claude plan through Claude Code on this computer.";
     if (isOpencodeZenProvider(entry.id)) {
       return "Sign in to OpenCode Zen with an API key to unlock paid models alongside the free tier.";
     }
-    return "Paste a secret key that OpenWork stores locally on this device.";
+    return "Paste a secret key that OpenLearn stores locally on this device.";
   };
 
   const searchText = searchQuery.trim().toLowerCase();
@@ -989,7 +989,7 @@ export default function ProviderAuthModal(props: ProviderAuthModalProps) {
                       <Loader2 className="size-4 shrink-0 animate-spin text-gray-10" aria-hidden />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm text-gray-12">Continue in your browser</div>
-                        <div className="text-xs text-gray-10 text-pretty">Sign in to Claude there. OpenWork connects by itself when you're done.</div>
+                        <div className="text-xs text-gray-10 text-pretty">Sign in to Claude there. OpenLearn connects by itself when you're done.</div>
                       </div>
                       <Button variant="outline" size="sm" className="shrink-0" onClick={() => void props.onCancelClaudeAgentSignIn?.()}>
                         Cancel
@@ -998,7 +998,7 @@ export default function ProviderAuthModal(props: ProviderAuthModalProps) {
                   ) : claudeMissing ? (
                     <div className="rounded-xl border border-gray-6/70 bg-gray-2/40 p-3" role="status" data-testid="claude-code-missing">
                       <div className="text-sm text-gray-12">Claude Code is not on this computer yet</div>
-                      <div className="text-xs text-gray-10 text-pretty">Install it from Anthropic. OpenWork finds it by itself once it's installed.</div>
+                      <div className="text-xs text-gray-10 text-pretty">Install it from Anthropic. OpenLearn finds it by itself once it's installed.</div>
                     </div>
                   ) : claudeCanSignIn ? (claudeFound && !claudeChecking ? (
                     <div className="flex items-center gap-2 text-xs text-gray-10" role="status" data-testid="claude-code-found">

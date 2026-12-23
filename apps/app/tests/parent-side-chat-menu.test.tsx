@@ -54,7 +54,7 @@ test("the side title and quick controls invoke side actions, never the main chat
   });
   await render(<WorkbenchPaneHeader pane="secondary" session={target} workspaceTitle="Other" showWorkspace={false} focused canFind
     actions={actions} parentSideChats onArchive={onArchive} onFocus={() => {}} onClose={close} onExpand={openAsMain} />);
-  const openMenu = () => press("button", "Side notes: Session menu");
+  const openMenu = () => press("button", "Side notes: Chat menu");
   await openMenu();
   await press("[role=menuitem]", "Find in conversation");
   expect(useSessionFindStore.getState().sessionId).toBe("side");
@@ -72,7 +72,7 @@ test("the side title and quick controls invoke side actions, never the main chat
   await press("[role=menuitem]", "Open full screen");
   await press("button", "Open full screen");
   expect(openAsMain).toHaveBeenCalledTimes(2);
-  await press("button", "Archive session");
+  await press("button", "Archive chat");
   expect(archive).toHaveBeenCalledWith("side", "other");
   await press("button", "Close pane");
   expect(close).toHaveBeenCalledTimes(1);
@@ -81,7 +81,7 @@ test("the side title and quick controls invoke side actions, never the main chat
 test("a draft has no archive or title menu and cannot be opened as main", async () => {
   await render(<WorkbenchPaneHeader pane="secondary" session={{ sessionId: "draft", title: "Draft" }} workspaceTitle="Main"
     showWorkspace={false} focused onFocus={() => {}} onClose={() => {}} parentSideChats />);
-  expect(document.querySelector('[aria-label="Archive session"]')).toBeNull();
+  expect(document.querySelector('[aria-label="Archive chat"]')).toBeNull();
   expect(document.querySelector('[aria-haspopup="menu"]')).toBeNull();
   expect(document.querySelector('[aria-label="Open full screen"]')).toHaveProperty("disabled", true);
 });

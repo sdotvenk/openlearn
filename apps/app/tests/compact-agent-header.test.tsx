@@ -74,7 +74,7 @@ function sessionPageProps(sessionId: string): SessionPageProps {
   };
 }
 
-test("Sam can open an agent’s details from the compact chat header without replacing the ordinary chat breadcrumb", async () => {
+test("Sam can open an agent’s details from the compact chat header while an ordinary chat has no header bar", async () => {
   const { createRoot } = await import("react-dom/client");
   const { createDenClient } = await import("../src/app/lib/den");
   const { useAgentChatStore } = await import("../src/react-app/domains/agents/agent-chat-store");
@@ -152,10 +152,9 @@ test("Sam can open an agent’s details from the compact chat header without rep
   try {
     useAgentChatStore.getState().open({ ...runtime, sessionId: agentSession.id, agentId: detail.agent.id });
     await render(ordinarySession.id);
-    const breadcrumb = container.querySelector('[data-session-header] nav[aria-label="Breadcrumb"]');
-    expect(breadcrumb?.textContent).toContain(workspace.name);
-    expect(breadcrumb?.querySelector("[data-session-header-title]")?.textContent).toBe(ordinarySession.title);
-    expect(container.querySelector("[data-session-header] [data-agent-header]")).toBeNull();
+    expect(container.querySelector("[data-session-header]")).toBeNull();
+    expect(container.querySelector("[data-session-column] h1")?.textContent).toBe(ordinarySession.title);
+    expect(container.querySelector('[data-session-floating-actions] [aria-label="Open side panel"]')).not.toBeNull();
     expect(panel()).toBeNull();
 
     await render(agentSession.id);
@@ -287,7 +286,7 @@ test.each([
         </DenAuthContext.Provider></PlatformProvider>
       </ShellConfigProvider></BootStateProvider></QueryClientProvider>));
       const sideButtons = '[data-workbench-pane-header="secondary"] button';
-      const sideMenu = '[aria-label="Side research: Session menu"]';
+      const sideMenu = '[aria-label="Side research: Chat menu"]';
       expect(Boolean(document.querySelector(sideMenu))).toBe(sideChatActions || parentSideChats);
       expect(Boolean(document.querySelector('[aria-label="Show only the main chat"]'))).toBe(sideChatActions);
       expect(Boolean(document.querySelector('[data-start-side-chat-button]'))).toBe(parentSideChats || sideChatActions);
@@ -316,14 +315,14 @@ test.each([
         });
       }
       if (sideChatActions) {
-        await click(sideButtons, "Side research: Session menu");
+        await click(sideButtons, "Side research: Chat menu");
         await click("[role=menuitem]", "Rename");
         expect(document.querySelector('[role=dialog] input')?.getAttribute("value")).toBe(side.title);
         await click('[role=dialog] button', "Cancel");
-        await click(sideButtons, "Archive session");
+        await click(sideButtons, "Archive chat");
         expect(archive.mock.calls).toEqual([[side.sessionId, true, workspace.id]]);
       } else {
-        expect(document.querySelector('[data-workbench-pane-header="secondary"] [aria-label="Archive session"]')).toBeNull();
+        expect(document.querySelector('[data-workbench-pane-header="secondary"] [aria-label="Archive chat"]')).toBeNull();
       }
       await act(async () => document.querySelector<HTMLElement>(sideButtons)?.focus());
       await pressArchive();
@@ -361,7 +360,7 @@ test.each([
       expect(useWorkbenchStore.getState().primary?.sessionId).toBe(main.sessionId);
       expect(useWorkbenchStore.getState().secondary?.sessionId).toBe(side.sessionId);
       if (!sideChatActions) {
-        await click(sideButtons, "Side research: Session menu");
+        await click(sideButtons, "Side research: Chat menu");
         expect(document.querySelector('[role=menuitem]')?.textContent).toContain("Make top-level chat");
         await click('[role=menuitem]', "Make top-level chat", "Escape");
       }
@@ -375,18 +374,18 @@ test.each([
       expect(remove).not.toHaveBeenCalled();
       expect(archive.mock.calls.at(-1)).toEqual([main.sessionId, true, workspace.id]);
       if (!sideChatActions) {
-        await click(sideButtons, "Side research: Session menu");
+        await click(sideButtons, "Side research: Chat menu");
         await click("[role=menuitem]", "Make top-level chat");
         expect(promote).toHaveBeenCalledWith(workspace.id, side.sessionId);
         expect(document.querySelector(sideMenu)).toBeNull();
         return;
       }
 
-      await click('[data-workbench-pane-header="secondary"] button', "Side research: Session menu");
+      await click('[data-workbench-pane-header="secondary"] button', "Side research: Chat menu");
       await click('[role=menuitem]', "Move to group", "ArrowRight");
       await click('[role=menuitem]', "Review group");
       expect(promote).toHaveBeenCalledWith(workspace.id, side.sessionId, { showUndo: false });
-      await click(sideButtons, "Side research: Session menu");
+      await click(sideButtons, "Side research: Chat menu");
       await click("[role=menuitem]", "Return to Weekly notes");
       expect(returnToParent).toHaveBeenCalledWith(workspace.id, side.sessionId);
       expect(useSessionManagementStore.getState().groupsByWorkspace[workspace.id]?.assignments[side.sessionId]).toBe("review");

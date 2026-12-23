@@ -132,9 +132,8 @@ function CompactFileRow({ target, onOpenFile, controller, surface }: {
   );
 }
 
-function FileSection({ title, description, files, onOpenFile, controller, surface }: {
+function FileSection({ title, files, onOpenFile, controller, surface }: {
   title: string;
-  description: string;
   files: OpenTarget[];
   onOpenFile: (target: OpenTarget) => void;
   controller?: OpenTargetFileActionController;
@@ -146,7 +145,6 @@ function FileSection({ title, description, files, onOpenFile, controller, surfac
         <h3 className="text-sm font-medium text-foreground">{title}</h3>
         <span className="shrink-0 text-xs text-muted-foreground">{files.length === 1 ? "1 file" : `${files.length} files`}</span>
       </div>
-      <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{description}</p>
       <div className="mt-3 overflow-hidden rounded-xl border border-border bg-background">
         {files.map((target) => controller ? (
           <CompactFileRow key={target.id} target={target} onOpenFile={onOpenFile} controller={controller} surface={surface} />
@@ -178,20 +176,17 @@ function CompactFiles({ files, onOpenFile, onBack, workspaceTree, fileActionCont
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-6 pt-3">
       <Button variant="ghost" size="xs" className="-ms-2 w-fit gap-1.5 text-muted-foreground" onClick={onBack}>
         <ArrowLeft />
-        All destinations
+        Back
       </Button>
       <h2 className="mt-4 text-lg font-semibold text-foreground">Files</h2>
-      <p className="mt-1 text-sm leading-6 text-muted-foreground">
-        Files and artifacts your agent created or used in this session.
-      </p>
       <div className="mt-6">
         {files.length > 0 && onOpenFile ? (
           <>
             {sessionFiles.length > 0 ? (
-              <FileSection title="In this session" description="Created or changed while you worked here." files={sessionFiles} onOpenFile={onOpenFile} controller={fileActionController} surface="session-file-row" />
+              <FileSection title="In this chat" files={sessionFiles} onOpenFile={onOpenFile} controller={fileActionController} surface="session-file-row" />
             ) : null}
             {workspaceFiles.length > 0 ? (
-              <FileSection title="In your workspace" description="Files in this workspace that the session referenced." files={workspaceFiles} onOpenFile={onOpenFile} controller={fileActionController} surface="workspace-file-row" />
+              <FileSection title="In this course" files={workspaceFiles} onOpenFile={onOpenFile} controller={fileActionController} surface="workspace-file-row" />
             ) : null}
           </>
         ) : (
@@ -200,15 +195,13 @@ function CompactFiles({ files, onOpenFile, onBack, workspaceTree, fileActionCont
               <FileText aria-hidden="true" />
             </span>
             <span className="min-w-0">
-              <span className="block text-sm text-foreground">No files from this session yet</span>
-              <span className="block text-xs text-muted-foreground">Files your agent creates or changes will show up here.</span>
+              <span className="block text-sm text-foreground">No files from this chat yet</span>
             </span>
           </div>
         )}
         {workspaceTree ? (
           <section className="mt-6">
-            <h3 className="text-sm font-medium text-foreground">Working folder</h3>
-            <p className="mt-0.5 text-xs leading-5 text-muted-foreground">Everything in the folder this session works in.</p>
+            <h3 className="text-sm font-medium text-foreground">Course folder</h3>
             <div className="mt-3">{workspaceTree}</div>
           </section>
         ) : null}
@@ -265,16 +258,13 @@ export function PanelEmpty({
           onClick={onShowChooser}
         >
           <ArrowLeft />
-          All destinations
+          Back
         </Button>
         <div className="m-auto max-w-sm text-center">
           <span className="mx-auto mb-4 flex size-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
             <FileText aria-hidden="true" />
           </span>
           <h2 className="text-base font-medium text-foreground">No files or artifacts yet</h2>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Files and artifacts created in this session will appear here automatically.
-          </p>
         </div>
       </div>
     );
